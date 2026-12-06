@@ -176,7 +176,7 @@ internal static class WebSession
         parts.Registrations.Root = root;
         string? record = null;
         if (AttachRecords.TryWrite(identity, root, composition.SettingsFolder, out string? recordPath,
-            out string? recordProblem))
+            out string? recordProblem, seams.AttachFolder))
         {
             record = recordPath;
         }

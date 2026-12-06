@@ -62,32 +62,30 @@ internal static class ProgramInfo
     #region Rows
 
     /// <summary>The rows in order: version, application name, display name, runtime, operating system and architecture,
-    /// start mode,
-    /// license state, plugin counts, then one row per plugin with its state.</summary>
+    /// start mode, license state, and when <paramref name="plugins"/> is not <see langword="null"/>, plugin counts
+    /// followed by one row per plugin with its state.</summary>
     /// <param name="t">The texts of the window language.</param>
     /// <param name="identity">The identity.</param>
     /// <param name="mode">The start mode.</param>
     /// <param name="gate">The license gate: its hash.</param>
-    /// <param name="plugins">The plugin rows, in the order the Plugins page lists them.</param>
+    /// <param name="plugins">The plugin rows in list order, or <see langword="null"/> when plugins are off.</param>
     /// <returns>The rows.</returns>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>Omitted validation: the state of <paramref name="gate"/> is not checked. About is the only caller and
-    /// renders only
-    /// after acceptance (no window shows a page before; <c>Shell._ShowPage</c>), and the gate never closes again, so
-    /// the license row
-    /// always states <see cref="BaseTexts.Accepted"/> (accepted for good or for this run alike) and the counts row
-    /// always counts.</remarks>
+    /// renders only after acceptance (no window shows a page before; <c>Shell._ShowPage</c>), and the gate never closes
+    /// again, so the license row always states <see cref="BaseTexts.Accepted"/> (accepted for good or for this run
+    /// alike).</remarks>
     internal static IReadOnlyList<AboutRow> Rows(BaseTexts t, ApplicationIdentity identity, StartMode mode,
-        LicenseGate gate, IReadOnlyList<PluginRow> plugins)
+        LicenseGate gate, IReadOnlyList<PluginRow>? plugins)
     {
         ArgumentNullException.ThrowIfNull(t);
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(plugins);
 
-        string counts = t.PluginCounts(_Count(plugins, PluginState.Loaded), _Count(plugins, PluginState.Failed), _Count(
-            plugins, PluginState.Skipped));
-        List<AboutRow> rows = new(8 + plugins.Count)
+        int capacity = plugins is null
+            ? 7
+            : 8 + plugins.Count;
+        List<AboutRow> rows = new(capacity)
         {
             new(VersionKey, t.Version, identity.Version),
             new(ApplicationKey, t.ApplicationName, identity.Name),
@@ -99,18 +97,26 @@ internal static class ProgramInfo
 
             // The short hash carries its own sha256 prefix (LicenseHash.Short), so the row names the algorithm once.
             new(LicenseKey, t.LicenseState, Invariant($"{t.Accepted} · {LicenseHash.Short(gate.Hash)}")),
-            new(PluginsKey, t.PluginsTitle, counts),
         };
 
-        // Each plugin as people know it: its UI name and its state word, then a failure or skip reason without any
-        // path.
-        foreach (PluginRow plugin in plugins)
+        if (plugins is not null)
         {
-            string word = t.Word(PluginsPage.StateValueOf(plugin.State));
-            string value = string.IsNullOrWhiteSpace(plugin.Reason)
-                ? word
-                : Invariant($"{word} · {WithoutPaths(plugin.Reason)}");
-            rows.Add(new AboutRow(PluginKey, plugin.UiName, value));
+            string counts = t.PluginCounts(
+                _Count(plugins, PluginState.Loaded),
+                _Count(plugins, PluginState.Failed),
+                _Count(plugins, PluginState.Skipped));
+            rows.Add(new AboutRow(PluginsKey, t.PluginsTitle, counts));
+
+            // Each plugin as people know it: its UI name and its state word, then a failure or skip reason without any
+            // path.
+            foreach (PluginRow plugin in plugins)
+            {
+                string word = t.Word(PluginsPage.StateValueOf(plugin.State));
+                string value = string.IsNullOrWhiteSpace(plugin.Reason)
+                    ? word
+                    : Invariant($"{word} · {WithoutPaths(plugin.Reason)}");
+                rows.Add(new AboutRow(PluginKey, plugin.UiName, value));
+            }
         }
 
         return rows;

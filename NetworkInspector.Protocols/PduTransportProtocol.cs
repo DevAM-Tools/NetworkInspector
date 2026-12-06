@@ -93,7 +93,8 @@ public sealed partial class PduTransportProtocol : IProtocol
 
     #region Settings
 
-    [StringSetting("pdu_transport.config_file", "Configuration File", "pdu_transport", Default = "")]
+    [PathSetting("pdu_transport.config_file", "Configuration File", "pdu_transport", SettingPathKind.ExistingFile,
+        Filters = ["*.json"], AllowRelative = true, Default = "")]
     private string? _ConfigFile;
 
     // The widths of the ID and length fields are settings. Only 1, 2 and 4 bytes are accepted (checked in

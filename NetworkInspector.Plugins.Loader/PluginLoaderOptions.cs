@@ -22,4 +22,13 @@ namespace NetworkInspector.Plugins.Loader;
 /// <param name="Texts">Hit sentences with the application's change hint.</param>
 public sealed record PluginLoaderOptions(string ScanCacheFile, string ApplicationName, SemanticVersion HostVersion,
     IReadOnlyList<PluginKind> Kinds, IReadOnlyList<Type> BuiltInPlugins, PluginLoaderLimits Limits,
-        PluginLimitTexts Texts);
+        PluginLimitTexts Texts)
+{
+    /// <summary>Optional path refusal callback asked with the full path of each configured entry and discovered
+    /// <c>.dll</c> before any file-system call. Returning a non-empty reason skips touching the path and records a
+    /// failed scan row with that reason; returning <see langword="null"/> allows the path.</summary>
+    public Func<string, string?>? PathRefusal { get; init; }
+
+    /// <summary>Internal file-system seam for scanner tests.</summary>
+    internal IScanFiles? Files { get; init; }
+}

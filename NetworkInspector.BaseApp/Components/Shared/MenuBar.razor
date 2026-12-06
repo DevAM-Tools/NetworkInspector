@@ -9,7 +9,8 @@
             @if (root.Role == MenuItemRole.Submenu)
             {
                 <button type="button" class="ni-menubar-item" role="menuitem" aria-haspopup="menu" aria-expanded="false"
-                        tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key">@root.Label</button>
+                        tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key" data-tip="@root.Tooltip"
+                        aria-description="@root.Tooltip">@root.Label</button>
                 <ul class="ni-menu-list" role="menu" aria-label="@root.Label" hidden>
                     @foreach (MenuNode child in root.Children)
                     {
@@ -19,8 +20,9 @@
             }
             else
             {
-                <button type="button" class="ni-menubar-item" role="menuitem" tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key"
-                        @onclick="() => _RunAsync(root)">@root.Label</button>
+                <button type="button" class="ni-menubar-item" role="menuitem" aria-disabled="@(root.Enabled ? null : "true")"
+                        tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key" data-tip="@_TipOf(root)"
+                        aria-description="@_TipOf(root)" @onclick="() => _RunAsync(root)">@root.Label</button>
             }
         </li>
     }
@@ -34,7 +36,7 @@
         {
             <li role="none" @key="node.Key">
                 <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="-1"
-                        data-menu="@node.Key">
+                        data-menu="@node.Key" data-tip="@node.Tooltip" aria-description="@node.Tooltip">
                     <span class="ni-menu-item-label">@node.Label</span>
                     <IconView Name="@Icons.Expand" />
                 </button>
@@ -49,7 +51,9 @@
         else
         {
             <li role="none" @key="node.Key">
-                <button type="button" class="ni-menu-item" role="menuitem" tabindex="-1" data-menu="@node.Key" @onclick="() => _RunAsync(node)">
+                <button type="button" class="ni-menu-item" role="menuitem" aria-disabled="@(node.Enabled ? null : "true")"
+                        tabindex="-1" data-menu="@node.Key" data-tip="@_TipOf(node)" aria-description="@_TipOf(node)"
+                        @onclick="() => _RunAsync(node)">
                     <span class="ni-menu-item-label">@node.Label</span>
                 </button>
             </li>

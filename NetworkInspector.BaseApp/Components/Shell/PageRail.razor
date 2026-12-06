@@ -31,7 +31,8 @@
     private RenderFragment _EntryView(PageDeclaration entry) => __builder =>
     {
         <a class="ni-menu-entry" href="@_Href(entry)" data-page="@entry.Id" aria-current="@(_IsOpen(entry) ? "page" : null)"
-           aria-disabled="@(_Enabled(entry) ? null : "true")" data-tip="@_TipFor(entry)" aria-label="@_NameFor(entry)" @key="entry"
+           aria-disabled="@(_Enabled(entry) ? null : "true")" data-tip="@_TipFor(entry)" aria-label="@_NameFor(entry)"
+           aria-description="@_DescriptionFor(entry)" @key="entry"
            @onclick="@(e => _OnEntryClickAsync(e, entry))">
             <IconView Name="@_IconFor(entry)" />
             <span class="ni-menu-label" data-tip-overflow>@_TitleOf(entry)</span>

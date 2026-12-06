@@ -111,7 +111,7 @@ public sealed class StopTwiceTests
     public async Task SignalWhilePluginsStartEndsInOrderWithCodeZero()
     {
         HeldStartPlugin.Reset();
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.EnablePlugins()
             .AddBuiltIn<HeldStartPlugin>(),
             new ManualTimers());
 

@@ -18,7 +18,7 @@
         <ul class="ni-menu-list ni-menu-inline" role="menu" aria-label="@_T.AppMenu" data-menu-inline @ref="_Root">
             <li role="none">
                 <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="0"
-                        data-menu="@_DrawerMenuKey">
+                        data-menu="@_DrawerMenuKey" data-tip="@_T.AppMenuDrawerTip" aria-description="@_T.AppMenuDrawerTip">
                     <span class="ni-menu-chevron">
                         <span class="ni-menu-chevron-closed"><IconView Name="@Icons.Expand" /></span>
                         <span class="ni-menu-chevron-open"><IconView Name="@Icons.Collapse" /></span>
@@ -46,7 +46,7 @@ else
                    opening; data-menu-defer makes shell.js leave the opening to this component, which opens the menu only after
                    the rebuilt tree rendered (never the tree of an earlier opening). *@
                 <button type="button" class="ni-app-menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false"
-                        data-tip="@_T.AppMenu" tabindex="0" data-test="app-menu" data-menu-defer @onclick="_Reopen" @onkeydown="_ReopenByKey">
+                        data-tip="@_T.AppMenu" aria-description="@_T.AppMenu" tabindex="0" data-test="app-menu" data-menu-defer @onclick="_Reopen" @onkeydown="_ReopenByKey">
                     <IconView Name="@Icons.Menu" />
                     <span class="ni-app-menu-name">@_Composition.Identity.DisplayName</span>
                     <span class="ni-visually-hidden">@_T.AppMenu</span>
@@ -78,7 +78,7 @@ else
                (AppMenuSubmenu), and one without an icon keeps no room for it. *@
             <li role="none" @key="node.Key">
                 <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false"
-                        tabindex="@(tabStop ? "0" : "-1")" data-menu="@node.Key" data-tip="@node.Tooltip">
+                        tabindex="@(tabStop ? "0" : "-1")" data-menu="@node.Key" data-tip="@node.Tooltip" aria-description="@node.Tooltip">
                     @if (InDrawer)
                     {
                         @* The drawer's branch opens in place, so its chevron stands first in its line, as every expander of the base does.
@@ -116,7 +116,7 @@ else
         {
             <li role="none" @key="node.Key">
                 <button type="button" class="ni-menu-item" role="@_RoleOf(node)" aria-checked="@_CheckedOf(node)"
-                        aria-disabled="@(node.Enabled ? null : "true")" data-tip="@_TipOf(node)" tabindex="@(tabStop ? "0" : "-1")"
+                        aria-disabled="@(node.Enabled ? null : "true")" data-tip="@_TipOf(node)" aria-description="@_TipOf(node)" tabindex="@(tabStop ? "0" : "-1")"
                         data-menu="@node.Key" @onclick="() => _RunAsync(node)">
                     <span class="ni-menu-check">
                         @if (node.Checked)

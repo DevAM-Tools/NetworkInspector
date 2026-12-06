@@ -6,7 +6,7 @@ the base pages; every application states who it is and adds what it needs.
 ## User stories
 
 - As an application developer, I create an empty project, reference the base package, state my identity, and run it, so
-    that I get a working shell before I write my own content. → REQ-BASE-EXTEND, REQ-BASE-MINIMAL-START
+    that I get a working shell before I write my own content. → REQ-BASE-EXTEND, REQ-BASE-MINIMAL-PAGES
 - As an application developer, I build a command-line tool without UI on the same core, so that my tool shares settings,
     plugins, and commands with the UI application. → REQ-BASE-UI-FREE-CORE
 
@@ -75,11 +75,11 @@ the base pages; every application states who it is and adds what it needs.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Pages/ProgramInfo.cs`](../../NetworkInspector.BaseApp/Components/Pages/ProgramInfo.cs) `ProgramInfo.Rows`, [`NetworkInspector.BaseApp/Components/App.razor.cs`](../../NetworkInspector.BaseApp/Components/App.razor.cs) `App`
-- **REQ-BASE-MINIMAL-START** — The system shall give an application without own content the license gate, plugin
-    loading, settings, profiles, messages, jobs, commands, agent surfaces, and the base pages Welcome, Messages, Jobs,
-    Commands, Plugins, Settings, and About with the licenses.
-  - **Done when:** A user starts the minimal test application, accepts the licenses, and opens each of the seven base
-    pages from the page rail.
+- **REQ-BASE-MINIMAL-PAGES** — The system shall give an application without own content the license gate, settings,
+    profiles, messages, jobs, commands, agent surfaces, and the six base pages Welcome, Messages, Jobs, Commands,
+    Settings, and About with the licenses; turning plugins on adds plugin loading and the Plugins page.
+  - **Done when:** A user starts the minimal test application, accepts the licenses, and opens each of the six base
+    pages from the page rail without seeing Plugins.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/BaseApplicationBuilder.cs`](../../NetworkInspector.BaseApp/BaseApplicationBuilder.cs) `BaseApplicationBuilder.Build`, [`NetworkInspector.BaseApp.UiTest.Apps/Minimal.Application/Program.cs`](../../NetworkInspector.BaseApp.UiTest.Apps/Minimal.Application/Program.cs)
@@ -173,6 +173,11 @@ the base pages; every application states who it is and adds what it needs.
   - **Built in:** [`NetworkInspector.BaseApp.Core/BaseAppLimits.cs`](../../NetworkInspector.BaseApp.Core/BaseAppLimits.cs) `BaseAppLimits.All`; [`NetworkInspector.BaseApp/Components/Pages/Settings/SettingsPage.razor.cs`](../../NetworkInspector.BaseApp/Components/Pages/Settings/SettingsPage.razor.cs) `SettingsPage` (group Limits)
 
 ## Retired
+
+- **REQ-BASE-MINIMAL-START** — The system shall give an application without own content the license gate, plugin
+    loading, settings, profiles, messages, jobs, commands, agent surfaces, and the base pages Welcome, Messages, Jobs,
+    Commands, Plugins, Settings, and About with the licenses.
+  - **State:** retired · **Replaced by:** REQ-BASE-MINIMAL-PAGES · **Why:** plugins are opt-in via `EnablePlugins`.
 
 - **REQ-BASE-SAMPLE-TRYOUT** — The sample application shall make every base feature tryable from its own UI: it loads its
     demo plugin by default, and a Demo group in the page rail lets a person create messages of each type, start, stop, and

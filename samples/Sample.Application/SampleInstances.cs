@@ -183,9 +183,11 @@ internal sealed class SampleInstances : IHostedService, IDisposable
     internal static void RegisterCounterScope(SettingsRegistrar registrar)
     {
         registrar.RegisterGroup("counter", "Counter", "The settings of one counter instance.");
-        _ = registrar.RegisterSetting(Setting.I64(StepKey, "Step", "counter", 1, 1, 1_000, "How much one add counts."));
+        _ = registrar.RegisterSetting(Setting.I64(StepKey, "Step", "counter", 1, 1, 1_000, "How much one add counts.",
+            placeholder: "e.g. 1"));
         _ = registrar.RegisterSetting(Setting.I64(ResetValueKey, "Reset value", "counter", 0, 0, 1_000_000,
-            "The value a restart sets this counter to; a change takes effect at the counter's next restart.", SettingActivation.SessionReset));
+            "The value a restart sets this counter to; a change takes effect at the counter's next restart.",
+            SettingActivation.SessionReset, placeholder: "e.g. 0"));
     }
 
     #endregion

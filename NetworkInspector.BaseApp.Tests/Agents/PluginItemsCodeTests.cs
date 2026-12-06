@@ -97,7 +97,7 @@ public sealed class PluginItemsCodeTests
     [Test]
     public async Task WebBuilderRecordsMenuEntriesStatusItemsAndWelcomeContentWithTheirDescriptions()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.EnablePlugins()
             .AddBuiltIn<ItemsWebPlugin>());
         await sample.AcceptLicensesAsync();
 

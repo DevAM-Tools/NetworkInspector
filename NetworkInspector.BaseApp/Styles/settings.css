@@ -101,7 +101,8 @@
    head ends in a line. The group's radius rounds the head's top corners too. */
 .ni-settings-group-head {
   display: flex;
-  gap: var(--space-8);
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
   align-items: center;
   width: 100%;
   min-height: max(var(--control), var(--target));
@@ -126,6 +127,19 @@
 
 .ni-settings-group-count {
   color: var(--muted);
+}
+
+/* One-line group description under the head's title; contain: inline-size stops unwrapped text from widening the Settings column. */
+.ni-settings-group-desc {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  contain: inline-size;
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ni-chip {
@@ -317,6 +331,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
+}
+
+.ni-profiles-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+/* On a Settings scope tab, the tab carries the full tooltip (badge line + scope line), so pointer events hit the tab. */
+.ni-tab .ni-badge-instance {
+  pointer-events: none;
 }
 
 /* A profile is one line at every width: the name (or its rename field) takes the room the chip and the three tools leave and cuts

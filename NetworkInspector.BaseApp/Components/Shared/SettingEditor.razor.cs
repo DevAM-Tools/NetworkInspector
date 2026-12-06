@@ -11,8 +11,9 @@ namespace NetworkInspector.BaseApp.Components.Shared;
 /// description is visible text
 /// (one line with a tooltip in a compact row), and the problem sentence sits next to the field. The move tools of a
 /// list say why they are
-/// disabled at the ends; a path list adds a placeholder and Folder… and File… buttons that open the file browser for
-/// its key. The
+/// disabled at the ends; a path or path-list row gets picker buttons (<see cref="PickersOf"/>) matching its declared
+/// <see cref="SettingRow.PathKind"/> and passes its <see cref="SettingRow.PathFilters"/>, start folder, and suggested
+/// file name to the file browser. The
 /// UI scale choice carries the window's scale note (<see cref="BaseTexts.ScaleShownNote"/>), which the shell script
 /// shows while the
 /// window is too narrow for the chosen scale.</summary>
@@ -24,23 +25,11 @@ public partial class SettingEditor
     /// <summary>The next id of this process.</summary>
     private static long _NextId;
 
-    /// <summary>The key of the plugin path list, whose file browser filters to plugin files.</summary>
-    private const string _PluginPaths = "plugins.paths";
-
     /// <summary>The key of the UI scale, whose choice carries the scale note of the window.</summary>
     /// <remarks>
     /// Sync: <c>ScaleRule.Key</c> in NetworkInspector.BaseApp.Core/UserSettings/ScaleRule.cs (internal there; the web
     /// package sees no internal of the core).</remarks>
     private const string _ScaleKey = "ui.scale";
-
-    /// <summary>The keys whose list entries are fully qualified paths.</summary>
-    private static readonly FrozenSet<string> _PathLists = FrozenSet.Create(StringComparer.Ordinal,
-        _PluginPaths, "access.agentReadFolders", "access.agentWriteFolders");
-
-    /// <summary>The type filter of the plugin path list's file browser, in both modes: a plugin is a <c>.dll</c> file,
-    /// and a folder
-    /// shows which plugin files it holds; the browser's filter list still offers All files.</summary>
-    private static readonly IReadOnlyList<string> _PluginFileFilter = ["*.dll"];
 
     /// <summary>The id stem of this editor.</summary>
     private readonly long _Id = Interlocked.Increment(ref _NextId);
@@ -110,8 +99,11 @@ public partial class SettingEditor
     /// <summary>The typed new entry of a list editor.</summary>
     private string _NewItem = string.Empty;
 
-    /// <summary>A problem the editor found itself (a duplicate or relative list entry), or null.</summary>
+    /// <summary>A problem the editor found itself (a duplicate, relative, or network path), or null.</summary>
     private string? _LocalProblem;
+
+    /// <summary>Network-path notes for stored values while <c>access.networkPaths</c> is off.</summary>
+    private List<string> _NetworkNotes = [];
 
     /// <summary>The scale note template the script filled last, or null before the first fill
     /// (<see cref="ShouldFillScaleNote"/>).</summary>
@@ -174,7 +166,7 @@ public partial class SettingEditor
     private bool _On => string.Equals(_Text, "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether the list holds paths.</summary>
-    private bool _IsPathList => _PathLists.Contains(Row.Key);
+    private bool _IsPathList => string.Equals(Row.Type, "PathArray", StringComparison.Ordinal);
 
     /// <summary>Reads the row.</summary>
     /// <exception cref="ArgumentNullException">No row.</exception>
@@ -190,6 +182,39 @@ public partial class SettingEditor
         {
             _Items = _ReadItems(_Text);
         }
+
+        _RefreshNetworkNotes();
+    }
+
+    /// <summary>Updates <see cref="_NetworkNotes"/> for stored network paths while <c>access.networkPaths</c> is
+    /// off.</summary>
+    private void _RefreshNetworkNotes()
+    {
+        List<string> notes = [];
+        if (string.Equals(Row.Type, "Path", StringComparison.Ordinal))
+        {
+            string stored = Row.PendingText ?? Row.ValueText;
+            if (!string.IsNullOrWhiteSpace(stored)
+                && !_Composition.Files.TryCheckNetwork(stored, NetworkPermission.FollowSwitch, out string? note))
+            {
+                notes.Add(note);
+            }
+        }
+        else if (_IsPathList)
+        {
+            HashSet<string> seen = new(StringComparer.Ordinal);
+            foreach (string item in _Items)
+            {
+                if (!string.IsNullOrWhiteSpace(item)
+                    && !_Composition.Files.TryCheckNetwork(item, NetworkPermission.FollowSwitch, out string? note)
+                    && seen.Add(note))
+                {
+                    notes.Add(note);
+                }
+            }
+        }
+
+        _NetworkNotes = notes;
     }
 
     /// <summary>The editor a row needs: a switch for a boolean, a choice for every row that lists its choices (an
@@ -269,10 +294,26 @@ public partial class SettingEditor
         }
     }
 
-    /// <summary>Commits a text field.</summary>
+    /// <summary>Commits a text field, refusing newly typed network paths while <c>access.networkPaths</c> is
+    /// off.</summary>
     /// <param name="args">The change.</param>
     /// <returns>A task.</returns>
-    private Task _OnTextAsync(ChangeEventArgs args) => _CommitAsync(args.Value?.ToString() ?? string.Empty);
+    private Task _OnTextAsync(ChangeEventArgs args)
+    {
+        string value = args.Value?.ToString() ?? string.Empty;
+        if (string.Equals(Row.Type, "Path", StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(value)
+            && !string.Equals(value, Row.ValueText, StringComparison.Ordinal)
+            && !string.Equals(value, Row.PendingText, StringComparison.Ordinal)
+            && !_Composition.Files.TryCheckNetwork(value, NetworkPermission.FollowSwitch, out string? refusal))
+        {
+            _LocalProblem = refusal;
+            _Text = value;
+            return Task.CompletedTask;
+        }
+
+        return _CommitAsync(value);
+    }
 
     /// <summary>Commits a choice.</summary>
     /// <param name="args">The change.</param>
@@ -322,6 +363,13 @@ public partial class SettingEditor
         if (_IsPathList && !Path.IsPathFullyQualified(entry))
         {
             _LocalProblem = _T.RelativePath(entry);
+            return Task.CompletedTask;
+        }
+
+        if (_IsPathList && !_Composition.Files.TryCheckNetwork(entry, NetworkPermission.FollowSwitch,
+            out string? refusal))
+        {
+            _LocalProblem = refusal;
             return Task.CompletedTask;
         }
 
@@ -394,43 +442,168 @@ public partial class SettingEditor
         return _CommitListAsync(items);
     }
 
-    /// <summary>The parameters of the file browser that adds a path to the list of <paramref name="key"/>: the head
-    /// names the key, and
-    /// <c>plugins.paths</c> filters to plugin files (<c>*.dll</c>); the other path lists show every file.</summary>
-    /// <param name="key">The setting key.</param>
-    /// <param name="mode">Folder or file.</param>
-    /// <returns>The parameters.</returns>
-    /// <exception cref="ArgumentException"><paramref name="key"/> is null or empty.</exception>
-    internal static FileBrowserParameters BrowseParameters(string key, FileBrowserMode mode)
+    /// <summary>The picker modes a row's declared <see cref="SettingRow.PathKind"/> offers.</summary>
+    /// <param name="pathKind">The declared path kind, or <see langword="null"/> for non-path settings.</param>
+    /// <returns>Zero, one, or two file-browser modes in display order.</returns>
+    internal static IReadOnlyList<FileBrowserMode> PickersOf(SettingPathKind? pathKind) => pathKind switch
     {
-        ArgumentException.ThrowIfNullOrEmpty(key);
-        IReadOnlyList<string>? filters = string.Equals(key, _PluginPaths, StringComparison.Ordinal)
-            ? _PluginFileFilter
-            : null;
-        return new FileBrowserParameters(mode, Filters: filters, ForSetting: key);
+        SettingPathKind.ExistingFile => [FileBrowserMode.Open],
+        SettingPathKind.NewFile => [FileBrowserMode.Save],
+        SettingPathKind.Folder => [FileBrowserMode.Folder],
+        SettingPathKind.FileOrFolder => [FileBrowserMode.Folder, FileBrowserMode.Open],
+        _ => [],
+    };
+
+    /// <summary>The start folder derived purely lexically from a current path value: the containing folder of a full
+    /// path, or <see langword="null"/> for an empty, relative, or root-only path (the file browser then starts in the
+    /// documents folder and enforces the network-paths rule). Makes no file-system call.</summary>
+    /// <param name="value">The current path value, or <see langword="null"/>.</param>
+    /// <returns>The start folder, or <see langword="null"/>.</returns>
+    internal static string? StartFolderOf(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string trimmed = value.Trim();
+        if (!Path.IsPathFullyQualified(trimmed))
+        {
+            return null;
+        }
+
+        string? directory = Path.GetDirectoryName(trimmed);
+        return string.IsNullOrEmpty(directory)
+            ? null
+            : directory;
     }
 
-    /// <summary>Adds a path chosen in the file browser.</summary>
-    /// <param name="mode">Folder or file.</param>
+    /// <summary>The current path value fed to the file browser: the single path text, or the last entry of a path
+    /// list.</summary>
+    /// <param name="text">The single-value text.</param>
+    /// <param name="items">The list entries.</param>
+    /// <param name="isList">Whether the editor is a list editor.</param>
+    /// <returns>The path text, or <see langword="null"/> when none is present.</returns>
+    internal static string? PickerValue(string text, IReadOnlyList<string> items, bool isList)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(items);
+        if (isList)
+        {
+            return items.Count > 0
+                ? items[^1]
+                : null;
+        }
+
+        return string.IsNullOrWhiteSpace(text)
+            ? null
+            : text;
+    }
+
+    /// <summary>The tooltip of a picker button for <paramref name="mode"/> and editor shape.</summary>
+    /// <param name="mode">The browser mode.</param>
+    /// <param name="isList">Whether the button belongs to a path list.</param>
+    /// <param name="texts">The base texts of the window language.</param>
+    /// <returns>The localized tooltip.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="texts"/> is null.</exception>
+    internal static string PickerTip(FileBrowserMode mode, bool isList, BaseTexts texts)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        return (mode, isList) switch
+        {
+            (FileBrowserMode.Folder, true) => texts.AddFolderTip,
+            (FileBrowserMode.Folder, false) => texts.ChooseFolderTip,
+            (FileBrowserMode.Save, _) => texts.ChooseNewFileTip,
+            (_, true) => texts.AddFileTip,
+            (_, false) => texts.ChooseFileTip,
+        };
+    }
+
+    /// <summary>The parameters of the file browser for <paramref name="row"/>: declared filters, lexical start folder,
+    /// suggested file name for save mode, and setting key.</summary>
+    /// <param name="row">The setting row.</param>
+    /// <param name="mode">The browser mode.</param>
+    /// <param name="current">The current value (or last list entry), or <see langword="null"/>.</param>
+    /// <returns>The parameters.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="row"/> is null.</exception>
+    internal static FileBrowserParameters BrowseParameters(SettingRow row, FileBrowserMode mode, string? current)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        IReadOnlyList<string>? filters = row.PathFilters is { Count: > 0 }
+            ? row.PathFilters
+            : null;
+        string? startFolder = StartFolderOf(current);
+        string? suggestedName = mode == FileBrowserMode.Save
+            ? _SuggestedNameOf(current)
+            : null;
+        return new FileBrowserParameters(mode, StartFolder: startFolder, Filters: filters,
+            SuggestedName: suggestedName, ForSetting: row.Key);
+    }
+
+    /// <summary>The button label for a picker mode (<c>Folder…</c> or <c>File…</c>).</summary>
+    /// <param name="mode">The mode.</param>
+    /// <returns>The button text.</returns>
+    private string _PickerLabel(FileBrowserMode mode) => mode == FileBrowserMode.Folder
+        ? _T.FolderButton
+        : _T.FileButton;
+
+    /// <summary>Extracts the suggested file name for save mode, or <see langword="null"/> for an empty or folder-only
+    /// value.</summary>
+    /// <param name="current">The current value.</param>
+    /// <returns>The file name, or <see langword="null"/>.</returns>
+    private static string? _SuggestedNameOf(string? current)
+    {
+        if (string.IsNullOrWhiteSpace(current))
+        {
+            return null;
+        }
+
+        string trimmed = current.Trim();
+        if (trimmed[^1] is '\\' or '/')
+        {
+            return null;
+        }
+
+        string name = Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(name)
+            ? null
+            : name;
+    }
+
+    /// <summary>Opens the file browser and commits or adds the chosen path.</summary>
+    /// <param name="mode">Folder, open, or save.</param>
     /// <returns>A task.</returns>
     private async Task _BrowseAsync(FileBrowserMode mode)
     {
-        PopupOutcome<FileBrowserResult> outcome = await _Launcher.OpenAsync(BasePopups.FileBrowser, BrowseParameters(Row
-            .Key, mode), CancellationToken.None)
+        bool isList = _Kind == EditorKind.List;
+        string? current = PickerValue(_Text, _Items, isList);
+        PopupOutcome<FileBrowserResult> outcome = await _Launcher.OpenAsync(
+            BasePopups.FileBrowser, BrowseParameters(Row, mode, current), CancellationToken.None)
             .ConfigureAwait(true);
         if (outcome is { Answered: true, Value.Paths: [string path, ..] })
         {
-            await _AddAsync(path).ConfigureAwait(true);
+            if (isList)
+            {
+                await _AddAsync(path).ConfigureAwait(true);
+            }
+            else if (!_Composition.Files.TryCheckNetwork(path, NetworkPermission.FollowSwitch, out string? refusal))
+            {
+                _LocalProblem = refusal;
+            }
+            else
+            {
+                await _CommitAsync(path).ConfigureAwait(true);
+            }
         }
     }
 
-    /// <summary>Commits a list as its JSON array text (strings for a string list, numbers and booleans as they
+    /// <summary>Commits a list as its JSON array text (strings for a string or path list, numbers and booleans as they
     /// are).</summary>
     /// <param name="items">The entries.</param>
     /// <returns>A task.</returns>
     private Task _CommitListAsync(IReadOnlyList<string> items)
     {
-        bool strings = Row.Type == "StringArray";
+        bool strings = Row.Type is "StringArray" or "PathArray";
         JsonArray array = [];
         foreach (string item in items)
         {

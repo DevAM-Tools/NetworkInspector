@@ -338,7 +338,7 @@ internal sealed class SettingValueTextTests
         string[] names = [.. Enum.GetNames<SettingProblemKind>()];
 
         await Assert.That(names).IsEquivalentTo(
-            ["WrongType", "BelowMinimum", "AboveMaximum", "NotFinite", "UnknownEnum", "ReadOnly", "TextTooLong"],
+            ["WrongType", "BelowMinimum", "AboveMaximum", "NotFinite", "UnknownEnum", "ReadOnly", "TextTooLong", "InvalidPath"],
             CollectionOrdering.Matching);
     }
 

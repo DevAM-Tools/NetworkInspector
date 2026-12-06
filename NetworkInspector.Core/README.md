@@ -364,10 +364,9 @@ Typed, persisted settings are the job of the package `NetworkInspector.Settings`
 [guide](../docs/guides/settings.md)); Core references it and adds what is specific to NetworkInspector:
 
 - **The layout.** `CoreSettingsLayout.Instance` (namespace `NetworkInspector.Core.Settings`) names the application folder
-  `NetworkInspector`, the folders that are no profiles (`logs`, `plugins`, `plugins-data`, `plugin-scan-cache`, `host`, `app`,
-  `presets`), and the two bookkeeping files `.ni-settings.lock` and `.ni-settings-owned`. Every earlier release wrote the same
-  two file names, so a changed name would strand files; pass the layout to `new SettingsManager(folder, layout)`,
-  `SettingsManagerFactory`, `SettingsProfiles`, and `ProfileNames`.
+  `NetworkInspector` and the two bookkeeping files `.ni-settings.lock` and `.ni-settings-owned`. Profiles live only under
+  `<base>/profiles/<name>`, while application-scope settings live under `<base>/application/`; pass the layout to
+  `new SettingsManager(folder, layout)`, `SettingsManagerFactory`, `SettingsProfiles`, and `ProfileNames`.
 - **The scope.** `SettingScope` (`Application`, `Profile`, `Session`) says which settings manager of a host a setting of a
   plugin belongs to. It stays in Core because a session is an idea of the host.
 - **The stack.** `StackBuilder` takes the manager; protocols register their settings through `IStackBuilder.SettingsRegistrar`,

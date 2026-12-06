@@ -88,13 +88,14 @@ public static class SampleApplication
         // subject, disabled at 0 with its reason. The sample plugin adds its own action for counters.
         builder.Actions.AddAction(counter.ResetAction());
         builder.Core.Commands.Add(SampleCommands.CounterBurst, counter.BurstAsync, SampleOwner.Name);
-        builder.AddPluginKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
+        PluginSetup plugins = builder.EnablePlugins();
+        plugins.AddKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
 
         // The sample's own plugin folder next to the executable: its demo plugin loads by default, before
         // plugins.paths.
         // Sync: the target _CopySamplePluginFolder of Sample.Application.csproj
         // (and the copies of the test project files).
-        builder.Core.PluginKinds.AddApplicationFolder(SamplePluginFolder);
+        plugins.AddApplicationFolder(SamplePluginFolder);
         builder.Pages.Add<CounterPage>(SamplePages.Counter);
         builder.Pages.Add<ListsPage>(SamplePages.Lists);
         builder.Pages.Add<TenListsPage>(SamplePages.TenLists);
@@ -284,7 +285,10 @@ internal static class SamplePages
     internal static PageDeclaration Counter { get; } = new("counter", LocalText.Of<SampleTexts>(static t => t.CounterTitle),
         SampleIcons.FlaskName,
         MenuPlace.Application, 100, ReachableBeforeAcceptance: false, ParametersType: typeof(CounterPageParameters),
-            SampleOwner.Name);
+            SampleOwner.Name)
+    {
+        Description = LocalText.Of<SampleTexts>(static t => t.CounterDescription),
+    };
 
     /// <summary>The rail group of the pages that show the base's lists, components, and agent facts; Counter, the Demo
     /// page (and the
@@ -328,18 +332,45 @@ internal static class SamplePages
 /// <summary>The sample's settings.</summary>
 internal static class SampleSettings
 {
-    /// <summary>Registers <c>sample.greeting</c>, <c>sample.countOnStart</c>, and
-    /// <c>sample.counter.startValue</c>.</summary>
+    /// <summary>A 300-character English group description for the Settings group-description demonstration.</summary>
+    internal const string LongGroupDescription =
+        "This sample settings group carries a deliberately long English description of three hundred characters so a "
+        + "person can see it truncated to a single line inside the group header with an ellipsis, read the entire text "
+        + "in its tooltip, and verify that setting texts stay English in every single language.";
+
+    /// <summary>Registers <c>sample.greeting</c>, <c>sample.countOnStart</c>, <c>sample.counter.startValue</c>, and
+    /// demonstration groups for long and absent group descriptions.</summary>
     /// <param name="registrar">The registrar of the application scope.</param>
     public static void Register(SettingsRegistrar registrar)
     {
         registrar.RegisterGroup("sample", "Sample", "The settings of the sample application.");
-        _ = registrar.RegisterStringSetting("sample.greeting", "Greeting", "sample", "Hello", "The greeting the sample shows.");
+        _ = registrar.RegisterStringSetting("sample.greeting", "Greeting", "sample", "Hello",
+            "The greeting the sample shows.", placeholder: "e.g. Hello, world");
 
         // The setting behind the app menu entry Count on start (SampleMenu): off by default, so a run starts at 0.
         _ = registrar.RegisterSetting(Setting.Bool(SampleMenu.CountOnStartKey, "Count on start", "sample", false,
             "Adds one to the counter each time the sample starts."));
         DeclareStartValue(registrar);
+        _ = registrar.RegisterSetting(Setting.Path("sample.importFile", "Import file", "sample", string.Empty,
+            SettingPathKind.ExistingFile, ["*.json"], allowRelative: true,
+            description: "Optional JSON file the sample imports.",
+            placeholder: OperatingSystem.IsWindows()
+                ? @"e.g. C:\data\import.json"
+                : "e.g. /data/import.json"));
+        _ = registrar.RegisterSetting(Setting.PathArray("sample.exportFolders", "Export folders", "sample", [],
+            SettingPathKind.Folder,
+            description: "Folders where the sample writes exports.",
+            placeholder: OperatingSystem.IsWindows()
+                ? @"e.g. C:\data\exports"
+                : "e.g. /data/exports"));
+
+        registrar.RegisterGroup("sample.longdesc", "Long description", LongGroupDescription);
+        _ = registrar.RegisterBoolSetting("sample.longdesc.flag", "Example flag", "sample.longdesc", false,
+            "An example flag inside the group with a 300-character description.");
+
+        registrar.RegisterGroup("sample.nodesc", "No description", null);
+        _ = registrar.RegisterBoolSetting("sample.nodesc.flag", "Example flag", "sample.nodesc", false,
+            "An example flag inside a group without a description.");
     }
 
     /// <summary>Declares the fields of the <c>New counter</c> form: <c>sample.counter.name</c> and
@@ -349,7 +380,8 @@ internal static class SampleSettings
     public static void DeclareNewCounter(SettingsRegistrar registrar)
     {
         registrar.RegisterGroup("sample", "Sample", "The new counter.");
-        _ = registrar.RegisterStringSetting("sample.counter.name", "Name", "sample", string.Empty, "The name of the new counter.");
+        _ = registrar.RegisterStringSetting("sample.counter.name", "Name", "sample", string.Empty,
+            "The name of the new counter.", placeholder: "e.g. Front door");
         DeclareStartValue(registrar);
     }
 
@@ -360,7 +392,7 @@ internal static class SampleSettings
     public static void DeclareStartValue(SettingsRegistrar registrar)
     {
         _ = registrar.RegisterSetting(Setting.I64("sample.counter.startValue", "Start value", "sample", 0, 0, 1_000_000,
-            "The value a new counter starts with."));
+            "The value a new counter starts with.", placeholder: "e.g. 0"));
     }
 }
 
@@ -369,6 +401,9 @@ public class SampleTexts : TextSet
 {
     /// <summary>The title of the counter page.</summary>
     public virtual string CounterTitle => "Counter";
+
+    /// <summary>Short description of the counter page.</summary>
+    public virtual string CounterDescription => "Increment, reset, and manage the sample counter";
 
     /// <summary>The add button.</summary>
     public virtual string AddOne => "Add one";
@@ -435,6 +470,15 @@ public class SampleTexts : TextSet
 
     /// <summary>The Gallery's menu File.</summary>
     public virtual string MenuFile => "File";
+
+    /// <summary>The tooltip of Gallery's File ▸ New counter entry.</summary>
+    public virtual string NewCounterTip => "Open a form to create a new named counter";
+
+    /// <summary>Label of the disabled export entry in Gallery's File menu.</summary>
+    public virtual string ExportCounters => "Export counters";
+
+    /// <summary>Why Gallery's File ▸ Export counters entry is disabled.</summary>
+    public virtual string ExportDisabledReason => "Nothing to export in the gallery demo";
 
     /// <summary>The Gallery's menu View.</summary>
     public virtual string MenuView => "View";
@@ -999,6 +1043,9 @@ public class SampleTextsGerman : SampleTexts
     public override string CounterTitle => "Zähler";
 
     /// <inheritdoc/>
+    public override string CounterDescription => "Beispielzähler erhöhen, zurücksetzen und verwalten";
+
+    /// <inheritdoc/>
     public override string AddOne => "Eins addieren";
 
     /// <inheritdoc/>
@@ -1051,6 +1098,15 @@ public class SampleTextsGerman : SampleTexts
 
     /// <inheritdoc/>
     public override string MenuFile => "Datei";
+
+    /// <inheritdoc/>
+    public override string NewCounterTip => "Formular zum Anlegen eines neuen benannten Zählers öffnen";
+
+    /// <inheritdoc/>
+    public override string ExportCounters => "Zähler exportieren";
+
+    /// <inheritdoc/>
+    public override string ExportDisabledReason => "In der Galerie-Demo gibt es nichts zu exportieren";
 
     /// <inheritdoc/>
     public override string MenuView => "Ansicht";

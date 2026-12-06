@@ -1054,10 +1054,13 @@ a language its native name, English and Deutsch; any other choice its value, `12
 setting has a range (a limit's hard range, or the bounds of a number). A refused text shows its refusal followed by
 `Apply keeps the old value.` A limit row adds its facts below (value with unit, range, default, scope, the off effect, help
 texts). A list setting edits its entries in order: Move up of the first entry and Move down of the last stay focusable,
-disabled with `Already the first entry` and `Already the last entry` as their tooltips. A path list (`plugins.paths`,
-`access.agentReadFolders`, `access.agentWriteFolders`) adds a field with the placeholder `Type a path or choose one` and the buttons
-Folder… (`Add a folder`) and File… (`Add a file`), which open the file browser for the key ([§ Popups](#popups)); the one of
-`plugins.paths` starts with the type filter `*.dll` (All files stays in its filter list). The Apply bar acts on the shown tab
+disabled with `Already the first entry` and `Already the last entry` as their tooltips. A path or path-list setting (`SettingType.Path` / `SettingType.PathArray`, such as `plugins.paths`,
+`access.agentReadFolders`, `access.agentWriteFolders`) selects its picker buttons solely from `SettingRow.PathKind`
+(`File…` for `ExistingFile`/`NewFile`, `Folder…` for `Folder`, both for `FileOrFolder`), passing `PathFilters` and a local
+start folder to the file browser ([§ Popups](#popups)). On Windows, while `access.networkPaths` is off, path editors refuse
+newly typed or chosen network paths, never probe stored network values, and show a note beside stored network entries while
+keeping list entries removable. Any text, number, path, or list setting may declare a one-line `placeholder` hint shown while
+its input is empty (replacing the generic path hint in list add fields); the placeholder is never stored as a value. The Apply bar acts on the shown tab
 only (`1 edited in this tab`, Discard, Apply). After Apply, the values that take
 effect later become window notices in the notice strip above the page (`SettingsNotices`, one per window): one for every
 value that waits for a restart (`plugins.paths take effect after a restart.`) and one per scope for the values that wait for a

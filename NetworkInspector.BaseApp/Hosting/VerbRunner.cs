@@ -46,10 +46,10 @@ internal static class VerbRunner
         // 1. Settings folder and 2. mode: attach to exactly one live instance, else standalone.
         string folder = commandLine.Start.SettingsPath is { } given
             ? Path.GetFullPath(given)
-            : identity.DefaultSettingsFolder();
+            : core.SettingsFolder ?? identity.DefaultSettingsFolder();
         IReadOnlyList<AttachRecord> live = call.Mode == AttachMode.Standalone
             ? []
-            : AttachRecords.FindLive(identity, folder);
+            : AttachRecords.FindLive(identity, folder, seams.AttachFolder);
         if (call.Mode == AttachMode.Attach && live.Count != 1)
         {
             await seams.Error.WriteLineAsync(live.Count == 0

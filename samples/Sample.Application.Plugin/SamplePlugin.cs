@@ -107,7 +107,9 @@ public sealed class SamplePlugin : ISamplePlugin
         builder.AddSettings(SettingScopeId.Application, static registrar =>
         {
             registrar.RegisterGroup("sampleplugin", "Sample plugin", "The settings of the sample plugin.");
-            _ = registrar.RegisterStringSetting(_GreetingKey, "Plugin greeting", "sampleplugin", "Hello from the plugin", "The greeting of the sample plugin.");
+            _ = registrar.RegisterStringSetting(_GreetingKey, "Plugin greeting", "sampleplugin",
+                "Hello from the plugin", "The greeting of the sample plugin.",
+                placeholder: "e.g. Hello from the plugin");
 
             // The plugin's limits are application settings like the base's: the Settings page shows them in the Limits
             // group.

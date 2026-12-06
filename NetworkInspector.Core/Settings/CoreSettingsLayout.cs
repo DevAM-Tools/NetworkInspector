@@ -4,20 +4,16 @@
 namespace NetworkInspector.Core.Settings;
 
 /// <summary>
-/// The settings storage layout of NetworkInspector: the application folder, the folders of the hosts that are no
-/// profiles,
-/// and the names of the two bookkeeping files.
+/// The settings storage layout of NetworkInspector: the application folder and the names of the two bookkeeping files.
 /// </summary>
 /// <remarks>
-/// The two file names (<c>.ni-settings.lock</c>, <c>.ni-settings-owned</c>) are the ones every earlier release wrote. A
-/// changed
-/// name would strand the files an earlier release owned: the manager would not find them in the manifest and would
-/// leave them in
-/// the folder forever. Never change a name of this layout; add a migration first.
+/// Profiles live under <see cref="SettingsStorageLayout.ProfilesFolderName"/> and application settings under
+/// <see cref="SettingsStorageLayout.ApplicationFolderName"/>; nothing at the top of the settings folder is a profile.
+/// The two file names (<c>.ni-settings.lock</c>, <c>.ni-settings-owned</c>) are kept stable so the manager always
+/// finds the group files earlier runs owned.
 /// <para>
-/// Sync: the fixture of the disk-compatibility test writes the same two file names and the same folders; a change of
-/// this
-/// layout is made there too.</para>
+/// Sync: the fixture of the disk-compatibility test writes the same two file names and layout; a change of this layout
+/// is made there too.</para>
 /// </remarks>
 /// <seealso cref="SettingsStorageLayout"/>
 public static class CoreSettingsLayout
@@ -26,7 +22,6 @@ public static class CoreSettingsLayout
     /// profile functions.</summary>
     public static SettingsStorageLayout Instance { get; } = SettingsStorageLayout.Create(
         "NetworkInspector",
-        ["logs", "plugins", "plugins-data", "plugin-scan-cache", "host", "app", "presets"],
         lockFileName: ".ni-settings.lock",
         ownedManifestFileName: ".ni-settings-owned");
 }

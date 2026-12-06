@@ -119,6 +119,37 @@ public sealed class ProfileTests : JourneyTest
         await Assert.That(drawers).IsEqualTo(0);
     }
 
+    [Test, Property("Card", "TEST-PROFILE-FOLDER")]
+    public async Task TopLevelHostFoldersAreNotProfilesAndApplicationNameIsAllowed()
+    {
+        DirectoryInfo folder = TestRunTemp.CreateFolder("ni-profile-folder-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder.FullName, "webview"));
+            Directory.CreateDirectory(Path.Combine(folder.FullName, "developer"));
+            await using UiSample sample = await UiSample.StartInAsync(folder.FullName);
+            await sample.AcceptLicensesAsync();
+            await Page.SetViewportSizeAsync(1280, 900);
+            await SettingsJourneys.OpenAsync(Page, sample, "profile");
+            ILocator profiles = Page.Locator("[data-test=profiles]");
+
+            await Assertions.Expect(profiles.Locator("[data-profile]")).ToHaveCountAsync(1);
+            await Assertions.Expect(profiles.Locator("[data-profile='default']")).ToBeVisibleAsync();
+            string before = await Shells.RunAsync(sample, "profiles.list");
+            await Assert.That(before).Contains("\"names\":[\"default\"]");
+
+            await profiles.Locator("[data-test=profile-create-name]").FillAsync("application");
+            await profiles.Locator("[data-test=profile-create]").ClickAsync();
+            await Assertions.Expect(profiles.Locator("[data-profile='application']")).ToBeVisibleAsync();
+            await Assert.That(Directory.Exists(
+                Path.Combine(folder.FullName, "profiles", "application"))).IsTrue();
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Creates a profile whose theme is light and switches back to default.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="name">The profile.</param>

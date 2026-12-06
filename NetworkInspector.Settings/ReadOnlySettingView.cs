@@ -80,6 +80,18 @@ public readonly struct ReadOnlySettingView : IReadOnlySetting
     /// <inheritdoc/>
     public Limit? LiveLimit => _Owner.LiveLimit;
 
+    /// <inheritdoc/>
+    public SettingPathKind? PathKind => _Owner.PathKind;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> PathFilters => _Owner.PathFilters;
+
+    /// <inheritdoc/>
+    public bool AllowsRelativePath => _Owner.AllowsRelativePath;
+
+    /// <inheritdoc/>
+    public string? Placeholder => _Owner.Placeholder;
+
     #endregion
 
     #region Current Value

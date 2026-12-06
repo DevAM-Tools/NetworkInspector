@@ -38,12 +38,19 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
     /// <returns>The result.</returns>
     private CommandResult<FilesListResult> _List(FilesListParameters parameters, CommandOrigin origin)
     {
-        // 1. A fully qualified path, the agent rule for agent origins, then an existing folder.
+        // 1. A fully qualified path, the network rule for every origin, the agent rule for agent origins, then an
+        // existing folder.
         string path = parameters.Path;
         if (!Path.IsPathFullyQualified(path))
         {
             return CommandResult.Fail<FilesListResult>(new CommandError(CommandErrorCode.InvalidParameters,
                 Invariant($"{AgentFileAccess.ClipPath(path)} is no fully qualified path."), "path"));
+        }
+
+        if (!files.TryCheckNetworkAs(origin, path, NetworkPermission.FollowSwitch, out string? networkRefusal))
+        {
+            return CommandResult.Fail<FilesListResult>(
+                new CommandError(CommandErrorCode.NotAllowed, networkRefusal, "path"));
         }
 
         // Security: the agent rule before the existence check. Threat: with the restriction on, an agent probes which
@@ -58,7 +65,8 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
             return CommandResult.Fail<FilesListResult>(refused.Value);
         }
 
-        if (!Directory.Exists(path))
+        IFileProbe probe = files.Probe;
+        if (!probe.FolderExists(path))
         {
             return CommandResult.Fail<FilesListResult>(new CommandError(CommandErrorCode.NotFound,
                 Invariant($"Folder {AgentFileAccess.ClipPath(path)} does not exist."), "path"));
@@ -77,11 +85,9 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
         List<FileEntry> entries = [];
         long counted = 0;
         long filteredOut = 0;
-        DirectoryInfo folder = new(path);
         try
         {
-            foreach (FileSystemInfo info in folder.EnumerateFileSystemInfos("*",
-                new EnumerationOptions { IgnoreInaccessible = true }))
+            foreach (ProbeEntry info in probe.List(path))
             {
                 counted++;
                 if (counted > ceiling)
@@ -90,7 +96,7 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
                         BaseAppLimits.HitMessage(limit, Invariant($"Folder {AgentFileAccess.ClipPath(path)} has more entries than the listing allows"))));
                 }
 
-                bool isFolder = info is DirectoryInfo;
+                bool isFolder = info.Folder;
                 if (!isFolder && patterns.Length > 0 && !patterns.Any(pattern => FileSystemName.MatchesSimpleExpression(
                     pattern, info.Name, ignoreCase: true)))
                 {
@@ -99,11 +105,7 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
                     continue;
                 }
 
-                long? size = info is FileInfo file
-                    ? file.Length
-                    : null;
-                entries.Add(new FileEntry(info.Name, isFolder, size, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan
-                    .Zero)));
+                entries.Add(new FileEntry(info.Name, isFolder, info.Size, info.LastWriteUtc));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -117,7 +119,7 @@ internal sealed class FileListing(Limit limit, ReadPaging paging, AgentFileAcces
         entries.Sort(static (left, right) => left.Folder != right.Folder
             ? (left.Folder ? -1 : 1)
             : string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
-        long version = _Version(path, parameters.Filter, entries.Count, folder.LastWriteTimeUtc);
+        long version = _Version(path, parameters.Filter, entries.Count, probe.FolderWrittenUtc(path));
         if (!paging.TryPage(_ListName, version, entries, parameters.PageSize, parameters.Cursor,
             out ReadPage<FileEntry>? page, out CommandError? pageError))
         {

@@ -35,7 +35,10 @@ public sealed class RunOverrideCompositionTests
             .Language, "xx")]);
         await Assert.That(start.ExitCode).IsEqualTo(2);
         await Assert.That(start.Problem).StartsWith("ui.language: 'xx' is refused: one of the languages ");
-        await Assert.That(Directory.GetFiles(folder.Combine("default"), "*.json", SearchOption.AllDirectories).Length).IsEqualTo(0);
+        await Assert.That(Directory.GetFiles(
+            Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "default"),
+            "*.json",
+            SearchOption.AllDirectories).Length).IsEqualTo(0);
     }
 
     [Test]

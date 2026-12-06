@@ -16,4 +16,7 @@ internal readonly record struct SettingInfo(
     string? Description,
     string? Min = null,
     string? Max = null,
-    string? EnumValues = null);
+    string? EnumValues = null,
+    string? PathKind = null,
+    string? PathFilters = null,
+    bool AllowRelative = false);

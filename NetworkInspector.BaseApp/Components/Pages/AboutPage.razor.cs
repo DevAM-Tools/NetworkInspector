@@ -124,7 +124,10 @@ public partial class AboutPage : IDisposable
     /// a run).</summary>
     private void _Read()
     {
-        _Rows = ProgramInfo.Rows(_T, _Identity, _Web.Mode, _Composition.Licenses, _Composition.Plugins.Rows());
+        IReadOnlyList<PluginRow>? pluginRows = _Composition.PluginsEnabled
+            ? _Composition.Plugins.Rows()
+            : null;
+        _Rows = ProgramInfo.Rows(_T, _Identity, _Web.Mode, _Composition.Licenses, pluginRows);
         _LicenseRow = ProgramInfo.Find(_Rows, ProgramInfo.LicenseKey);
         _Copy = ProgramInfo.Build(_Rows);
         if (_ApplicationLicense is null && FirstApplicationEntry(_Composition.Licenses.Inventory

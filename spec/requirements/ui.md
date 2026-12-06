@@ -496,6 +496,34 @@ live once in the style values and show on the sample's Gallery page. Only floors
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/wwwroot/clipboard.js`](../../NetworkInspector.BaseApp/wwwroot/clipboard.js), [`NetworkInspector.BaseApp.Desktop/DesktopBridge.cs`](../../NetworkInspector.BaseApp.Desktop/DesktopBridge.cs) `DesktopBridge`
+- **REQ-UI-BASE-ENTRY-TIPS** — Every base entry and branch of the app menu and phone drawer (including Exit) shall carry
+    a localized tooltip beyond its label in English and German, exposed as `aria-description`, reachable by hover,
+    keyboard focus, and touch long press; a long press that shows a tooltip on a menu entry or Exit shall swallow the
+    trailing click so the entry does not run.
+  - **Done when:** A UI test walks every base app-menu and drawer entry and Exit at 1920 px and 390 px in English and
+    German, verifies hover, focus, `aria-description`, and touch long press, and confirms a long press on Exit keeps
+    the application running.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/AppMenu.razor`](../../NetworkInspector.BaseApp/Components/Shell/AppMenu.razor), [`NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs`](../../NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs), [`NetworkInspector.BaseApp/Components/Shell/RailExit.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/RailExit.razor.cs), [`NetworkInspector.BaseApp/wwwroot/shell.js`](../../NetworkInspector.BaseApp/wwwroot/shell.js)
+- **REQ-UI-MENU-TIP-PLACE** — A tooltip for an entry inside a menu or drawer shall never overlap its entry or an open
+    submenu; where side room exists beside the menu list it shall sit beside the list without overlapping other entries,
+    except at the top edge of a full-width drawer taller than the window where it sits below the entry without
+    overlapping it.
+  - **Done when:** Hovering a branch with an open submenu (Sample ▸ Counters) and a drawer entry places the tooltip
+    without overlapping the entry or the open submenu.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/wwwroot/shell.js`](../../NetworkInspector.BaseApp/wwwroot/shell.js) `placeMenuTip`
+- **REQ-UI-MENU-BAR-TIPS** — Page menu bar entries (`MenuBarItem`) shall support an optional tooltip and an optional
+    disabled reason (disabling the entry and showing the reason as its tooltip and `aria-description`), reachable by
+    hover, keyboard focus, and long press.
+  - **Done when:** On the sample Gallery page, `File ▸ New counter` shows its tooltip via hover, focus, long press, and
+    `aria-description`, and the disabled `File ▸ Export counters` entry shows its disabled reason and runs nothing on
+    click.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/MenuBarItem.cs`](../../NetworkInspector.BaseApp/Components/Shared/MenuBarItem.cs) `MenuBarItem`, [`NetworkInspector.BaseApp/Components/Shared/MenuBar.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/MenuBar.razor.cs) `MenuBar`
 
 ## Retired
 

@@ -180,9 +180,11 @@ thread-safe. Network Inspector's contribution registry is `PluginRegistry` of
 
 ## Security
 
-A plugin is trusted in-process code with the rights of the application. `plugins.paths` is empty by default, so
-nothing foreign is loaded until a user adds a folder; relative entries are refused because they would mean a different
-folder for every working directory. Load plugins only from folders that only trusted users can write.
+A plugin is trusted in-process code with the rights of the application. `plugins.paths` is a `PathArray` (`FileOrFolder`,
+`*.dll`) and empty by default, so nothing foreign is loaded until a user adds a folder; relative entries are refused because
+they would mean a different folder for every working directory. Hosts can supply `PluginLoaderOptions.PathRefusal` to refuse
+disallowed entries (such as Windows network paths while `access.networkPaths` is off) before the scanner touches the path. Load
+plugins only from folders that only trusted users can write.
 
 More: [plugin guide](../docs/plugins/guide.md) · [contract reference](../docs/plugins/reference.md) ·
 [built-in plugins](../NetworkInspector.BuiltInPlugins/README.md).

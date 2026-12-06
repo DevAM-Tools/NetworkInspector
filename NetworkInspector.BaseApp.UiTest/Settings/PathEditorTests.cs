@@ -21,8 +21,11 @@ public sealed class PathEditorTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The placeholder of the add field. Sync: BaseTexts (the path editor's placeholder).</summary>
-    private const string _Placeholder = "Type a path or choose one";
+    /// <summary>The declared placeholder of <c>plugins.paths</c>, which replaces the generic path-editor placeholder
+    /// (<c>REQ-SETTINGS-PLACEHOLDER-SHOWN</c>).</summary>
+    private static string _PluginsPlaceholder => OperatingSystem.IsWindows()
+        ? @"e.g. C:\plugins\my.dll"
+        : "e.g. /opt/plugins/my.dll";
 
     /// <summary>Why Move up is disabled on the first entry. Sync: BaseTexts.</summary>
     private const string _AlreadyFirst = "Already the first entry";
@@ -111,7 +114,7 @@ public sealed class PathEditorTests : JourneyTest
         string? folderTip = await paths.Locator("button", new() { HasText = "Folder…" }).GetAttributeAsync("data-tip");
         string? fileTip = await paths.Locator("button", new() { HasText = "File…" }).GetAttributeAsync("data-tip");
 
-        await Assert.That(placeholder).IsEqualTo(_Placeholder);
+        await Assert.That(placeholder).IsEqualTo(_PluginsPlaceholder);
         await Assert.That(emptyMoves).IsEqualTo(0);
         await Assert.That(oneUp).IsEqualTo("disabled: " + _AlreadyFirst);
         await Assert.That(oneDown).IsEqualTo("disabled: " + _AlreadyLast);
@@ -169,6 +172,98 @@ public sealed class PathEditorTests : JourneyTest
 
         await Assert.That(shown).IsEquivalentTo(["sub", "a.dll"], CollectionOrdering.Matching);
         await Assert.That(hiddenInSub).IsEqualTo(0);
+    }
+
+    [Test, Property("Card", "TEST-SETTINGS-PATH-EDITORS")]
+    public async Task SinglePathAndFolderListUsePickersAndFiltersFromTheirDeclaredKind()
+    {
+        string work = TestRunTemp.CreateFolder("ni-path-edit-").FullName;
+        string jsonFile = Path.Combine(work, "a.json");
+        string secondFile = Path.Combine(work, "b.json");
+        await File.WriteAllTextAsync(jsonFile, "{}");
+        await File.WriteAllTextAsync(secondFile, "{}");
+        await File.WriteAllTextAsync(Path.Combine(work, "ignore.txt"), "x");
+
+        await using UiSample sample = await Shells.StartAcceptedAsync();
+        await Page.SetViewportSizeAsync(1280, 900);
+        await SettingsJourneys.OpenAsync(Page, sample, "application", "sample.importFile");
+
+        // Single ExistingFile setting: only File… button; starts in documents when empty.
+        ILocator importRow = SettingsJourneys.Row(Page, "sample.importFile");
+        await Assertions.Expect(importRow.Locator("button", new() { HasText = "File…" })).ToHaveCountAsync(1);
+        await Assertions.Expect(importRow.Locator("button", new() { HasText = "Folder…" })).ToHaveCountAsync(0);
+        await importRow.Locator("button", new() { HasText = "File…" }).ClickAsync();
+        ILocator browser = Page.Locator("[data-test=file-browser]");
+        await Assertions.Expect(browser).ToBeVisibleAsync();
+        string initialPath = await browser.Locator("[data-test=file-path]").InputValueAsync();
+        await Assert.That(initialPath).IsNotEmpty();
+        await browser.Locator("[data-test=file-path]").FillAsync(work);
+        await browser.Locator("[data-test=file-path]").PressAsync("Tab");
+        ILocator list = browser.Locator("[data-test=file-list]");
+        await Assertions.Expect(list.Locator("[data-file='a.json']")).ToBeVisibleAsync();
+        await Assertions.Expect(list.Locator("[data-file='ignore.txt']")).ToHaveCountAsync(0);
+        await list.Locator("[data-file='a.json']").ClickAsync();
+        ILocator popup = Page.Locator(".ni-popup", new() { Has = browser });
+        await popup.GetByRole(AriaRole.Button, new() { Name = "Open", Exact = true }).ClickAsync();
+        await Assertions.Expect(browser).ToHaveCountAsync(0);
+        await Assertions.Expect(importRow.Locator("input.ni-input")).ToHaveValueAsync(jsonFile);
+
+        // Re-opening starts in the current file's folder.
+        await importRow.Locator("button", new() { HasText = "File…" }).ClickAsync();
+        await Assertions.Expect(browser).ToBeVisibleAsync();
+        await Assertions.Expect(browser.Locator("[data-test=file-path]")).ToHaveValueAsync(work);
+        await popup.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
+        await Assertions.Expect(browser).ToHaveCountAsync(0);
+
+        // Folder list: only Folder… button (no File…).
+        await SettingsJourneys.OpenAsync(Page, sample, "application", "sample.exportFolders");
+        ILocator exportRow = SettingsJourneys.Row(Page, "sample.exportFolders");
+        await Assertions.Expect(exportRow.Locator("button", new() { HasText = "Folder…" })).ToHaveCountAsync(1);
+        await Assertions.Expect(exportRow.Locator("button", new() { HasText = "File…" })).ToHaveCountAsync(0);
+    }
+
+    [Test, Property("Card", "TEST-SETTINGS-PATH-BOTH-PICKERS")]
+    public async Task FileOrFolderOffersBothPickersAndNewFileSuggestsCurrentFileName()
+    {
+        string work = TestRunTemp.CreateFolder("ni-path-save-").FullName;
+        string current = Path.Combine(work, "report.csv");
+        await using UiSample sample = await UiSample.StartAsync(builder =>
+        {
+            builder.Core.Settings.Add(
+                NetworkInspector.BaseApp.Core.UserSettings.SettingScopeId.Application,
+                "Test",
+                registrar =>
+                {
+                    registrar.RegisterGroup("test", "Test", "Test path settings.");
+                    _ = registrar.RegisterSetting(NetworkInspector.Settings.Setting.Path(
+                        "test.export.file", "Export file", "test", current,
+                        NetworkInspector.Settings.SettingPathKind.NewFile, ["*.csv"],
+                        description: "CSV export destination."));
+                });
+        });
+        await sample.AcceptLicensesAsync();
+        await Page.SetViewportSizeAsync(1280, 900);
+        await SettingsJourneys.OpenAsync(Page, sample, "application", "plugins.paths");
+
+        ILocator pluginsRow = SettingsJourneys.Row(Page, "plugins.paths");
+        await Assertions.Expect(pluginsRow.Locator("button", new() { HasText = "Folder…" })).ToHaveCountAsync(1);
+        await Assertions.Expect(pluginsRow.Locator("button", new() { HasText = "File…" })).ToHaveCountAsync(1);
+
+        await SettingsJourneys.OpenAsync(Page, sample, "application", "test.export.file");
+        ILocator saveRow = SettingsJourneys.Row(Page, "test.export.file");
+        await Assertions.Expect(saveRow.Locator("button", new() { HasText = "File…" })).ToHaveCountAsync(1);
+        await Assertions.Expect(saveRow.Locator("button", new() { HasText = "Folder…" })).ToHaveCountAsync(0);
+        await saveRow.Locator("button", new() { HasText = "File…" }).ClickAsync();
+
+        ILocator browser = Page.Locator("[data-test=file-browser]");
+        await Assertions.Expect(browser).ToBeVisibleAsync();
+        await Assertions.Expect(browser.Locator("[data-test=file-path]")).ToHaveValueAsync(work);
+        await Assertions.Expect(browser.Locator("[data-test=file-name]")).ToHaveValueAsync("report.csv");
+        await browser.Locator("[data-test=file-name]").FillAsync("next.csv");
+        ILocator savePopup = Page.Locator(".ni-popup", new() { Has = browser });
+        await savePopup.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(browser).ToHaveCountAsync(0);
+        await Assertions.Expect(saveRow.Locator("input.ni-input")).ToHaveValueAsync(Path.Combine(work, "next.csv"));
     }
 
     #endregion

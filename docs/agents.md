@@ -142,7 +142,7 @@ What a person does in the window, an agent does with the same command, and every
 
 | Command | Does | Example parameters |
 |---------|------|--------------------|
-| `ui.pages` | Lists the pages of the menu: id, title, icon, place, order, availability, and the names of typed parameters | `{}` |
+| `ui.pages` | Lists the pages of the menu: id, title, description, icon, place, order, availability, and the names of typed parameters | `{}` |
 | `ui.navigate` | Opens a page in every window; the address of each window follows (`/counter?instance=2`) | `{"page":"counter","parameters":{"instance":2}}` |
 | `ui.theme.set` | Sets the theme of the active profile | `{"value":"light"}` |
 | `ui.scale.set` | Sets the UI scale, 90 to 200 in steps of 10 | `{"value":150}` |
@@ -168,7 +168,9 @@ order (`Dark`, `Light` for `ui.theme`; `English`, `Deutsch` for `ui.language`; a
 `choices`, never a label. Both are `null` for an open value. `choiceLabels` is untrusted text: an application's or a plugin's
 enumeration names pass through. Every row names its `activation`, when a change takes effect: `immediate` (at Apply), `reset`
 (after the reset of its instance, or at the next reset in the application or the profile), or `restart` (after a restart of the
-application), for example `{"key":"plugins.paths",…,"activation":"restart"}`.
+application), for example `{"key":"plugins.paths",…,"activation":"restart"}`. Rows also carry `groupDescription` (when the group
+declared one), `placeholder` (when declared, marked untrusted), and—for `Path` and `PathArray` settings—`pathKind`,
+`pathFilters`, and `allowsRelativePath`.
 
 Scrolling, selecting, and copying in a list belong to one window and have no command; read the list's data with the commands of
 its owner (for example `messages.list`). No command reads the clipboard: only the person's click on a paste button does.
@@ -240,7 +242,7 @@ same counter). A subject kind nobody declared answers `NotFound` naming `kind`; 
 
 ## Plugins
 
-`plugins.list` lists the plugins one page at a time: `state`, `reason`, `origin`, version, license, `contributions` (a count per
+`plugins.list` (available only when the application called `EnablePlugins()`) lists the plugins one page at a time: `state`, `reason`, `origin`, version, license, `contributions` (a count per
 kind), and `items`, every contribution in record order with `kind`, `name`, and an English `description`, for example
 `{"kind":"menuentry","name":"Say hello","description":"Say hello: runs the command sampleplugin.hello","untrusted":["name","description"]}`.
 The kinds are `command`, `page`, `popup`, `widget`, `settings` (one item per group), `status`, `statusitem`, `menuentry`,
@@ -275,10 +277,14 @@ first edited key as the search; `{"id":3,"button":"Close"}` ends the application
 cursor; the names in `entries` are untrusted. A folder with more entries than `ui.fileListEntries` answers `LimitExceeded` with
 the limit's sentence, never a cut list.
 
-Agent file access is open by default. When the user turns on `access.restrictAgentFiles`, a path you give must lie in
-`access.agentReadFolders` (reading) or `access.agentWriteFolders` (writing), else the command answers `NotAllowed`
-(HTTP 403) with `{path} is outside the folders of access.agentReadFolders.`. Agents cannot change or restore the `access.*`
-settings (`NotAllowed` naming `key`), whatever origin label they send.
+Agent file access is open by default for local paths. On Windows, while `access.networkPaths` is off (the base default),
+every agent command that reads, writes, or lists a file or folder (`files.list`, file browser answers, `dashboard.export`,
+`dashboard.import`, `journal.replay`, and application commands using `AgentFileAccess`) refuses network paths (UNC shares,
+network drives, links to shares, and unknown device forms) with `NotAllowed` naming `access.networkPaths` before touching the
+path, whatever `access.restrictAgentFiles` says. When the user turns on `access.restrictAgentFiles`, a path you give must also
+lie in `access.agentReadFolders` (reading) or `access.agentWriteFolders` (writing), else the command answers `NotAllowed`
+(HTTP 403) with `{path} is outside the folders of access.agentReadFolders.`. Agents cannot change or restore any `access.*`
+setting (`NotAllowed` naming `key`), whatever origin label they send.
 
 ## Dashboard layouts
 

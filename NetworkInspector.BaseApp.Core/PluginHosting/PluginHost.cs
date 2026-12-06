@@ -78,10 +78,10 @@ public sealed record PluginRow(string UiName, string Name, string Version, strin
 public enum PluginOrigin : byte
 {
     /// <summary>A plugin type the application ships in its own assembly
-    /// (<see cref="PluginKindRegistry.AddBuiltIn{TPlugin}"/>).</summary>
+    /// (<see cref="CorePluginSetup.AddBuiltIn{TPlugin}"/>).</summary>
     BuiltIn,
 
-    /// <summary>A plugin of an application plugin folder (<see cref="PluginKindRegistry.AddApplicationFolder"/>), or
+    /// <summary>A plugin of an application plugin folder (<see cref="CorePluginSetup.AddApplicationFolder"/>), or
     /// that missing
     /// folder.</summary>
     Application,
@@ -144,7 +144,7 @@ public sealed class PluginHost
     /// <summary>Creates the host over a scan.</summary>
     /// <param name="scan">The scan (metadata only).</param>
     /// <param name="applicationFolders">The application plugin folders the scan read before <c>plugins.paths</c>
-    /// (<see cref="PluginKindRegistry.ApplicationFolders"/>); they decide
+    /// (<see cref="CorePluginSetup.ApplicationFolders"/>); they decide
     /// <see cref="PluginOrigin.Application"/>.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     internal PluginHost(PluginScan scan, IReadOnlyList<string> applicationFolders)

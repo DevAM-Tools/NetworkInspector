@@ -255,10 +255,6 @@ internal sealed class StorageNamesTests
             ("..", "must not start or end with a space or a dot"),
             ("NUL", "NUL is reserved by the operating system"),
             ("nul.txt", "nul.txt is reserved by the operating system"),
-            ("application", "application is reserved"),
-            ("LOGS", "LOGS is reserved"),
-            ("plugins-data", "plugins-data is reserved"),
-            ("App", "App is reserved"),
         ];
 
         foreach ((string? name, string error) in cases)
@@ -269,25 +265,32 @@ internal sealed class StorageNamesTests
     }
 
     [Test]
-    public async Task TheReservedNamesOfNetworkInspectorAreExactlyTheDocumentedOnes()
+    public async Task ProfileNamesAllowsTopLevelFolderNamesInsideProfiles()
     {
-        await Assert.That(TestLayout.Default.ReservedFolderNames).IsEquivalentTo(
-            ["application", "logs", "plugins", "plugins-data", "plugin-scan-cache", "host", "app", "presets"],
-            CollectionOrdering.Matching);
+        foreach (string name in new[] { "application", "logs", "plugins", "profiles", "webview" })
+        {
+            await Assert.That(ProfileNames.TryValidate(name, TestLayout.Default, out string? error)).IsTrue();
+            await Assert.That(error).IsNull();
+        }
     }
 
     [Test]
-    public async Task ResolvePathUsesTheStorageNameOfTheProfile()
+    public async Task ResolvePathUsesTheStorageNameOfTheProfileUnderProfiles()
     {
         string basePath = Path.Combine(TestRunTemp.Root, "base");
         string longName = new('x', 200);
 
-        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "Ethernet lab")).IsEqualTo(Path.Combine(
-            basePath, "Ethernet lab"));
-        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "application")).IsEqualTo(Path.Combine(
-            basePath, "application"));
+        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "Ethernet lab"))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, "Ethernet lab"));
+        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "application"))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, "application"));
+        await Assert.That(SettingsManagerFactory.ResolveApplicationPath(TestLayout.Default, basePath))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ApplicationFolderName));
         await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, longName))
-            .IsEqualTo(Path.Combine(basePath, StorageNames.ToStorageName(longName)));
+            .IsEqualTo(Path.Combine(
+                basePath,
+                SettingsStorageLayout.ProfilesFolderName,
+                StorageNames.ToStorageName(longName)));
     }
 
     #endregion

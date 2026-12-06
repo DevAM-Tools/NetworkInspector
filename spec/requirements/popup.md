@@ -86,3 +86,23 @@ widget popup covers one widget. The layer order is REQ-UI-LAYERS.
     work; the number of open popups shall be a limit.
   - **State:** retired · **Replaced by:** REQ-POPUP-PAGE-STACK · **Why:** the owner decided that page popups cover only
     their page, so the stack is per page, and lower popups stay visible.
+
+- **REQ-POPUP-FILE-NETWORK** — While `access.networkPaths` is off on Windows (or when a window caller sets
+    `FileBrowserParameters.Network = NetworkPermission.Deny`), `files.list`, `FileBrowser`, and `FileBrowserRules.Check`
+    shall refuse network paths before any file-system probe; the file browser shall fall back through documents, home,
+    and the system drive root with a note for the first refusal, and an agent's `Network` parameter in `ui.popup.open`
+    shall be forced to `FollowSwitch`.
+  - **Done when:** Network paths are refused in `files.list`, typed browser paths, and browser answers with zero probe
+    calls; start fallback shows a note; `Deny` refuses even when the switch is on; turning the switch on allows listing.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Files/FileListing.cs`](../../NetworkInspector.BaseApp.Core/Files/FileListing.cs) `FileListing`, [`NetworkInspector.BaseApp.Core/Ui/BasePopups.cs`](../../NetworkInspector.BaseApp.Core/Ui/BasePopups.cs) `FileBrowserRules`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`
+- **REQ-POPUP-AGENT-NETWORK** — While `access.networkPaths` is off on Windows, every agent command (`rest`, `mcp`, `cli`,
+    `replay`) that reads or writes a file path shall refuse network paths with `NotAllowed` naming `access.networkPaths`
+    regardless of `access.restrictAgentFiles` and folder lists, before touching the file system.
+  - **Done when:** Agent read, write, listing, import, export, and replay calls on network paths return `NotAllowed`
+    naming `access.networkPaths` even when `access.restrictAgentFiles` is off or lists a network folder, and pending
+    `access.networkPaths` changes do not grant access.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs`](../../NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs) `AgentFileAccess`

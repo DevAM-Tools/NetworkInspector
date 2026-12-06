@@ -118,7 +118,7 @@ public sealed class RailExitTests : JourneyTest
             .CountAsync();
         ILocator tip = Page.Locator("#ni-tip");
         await exit.HoverAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync(_ExitLabel);
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^" + Regex.Escape(_ExitLabel) + "\n"));
         await ShotAsync(Page, "shell-1920-rail-exit-collapsed");
 
         // Expanded, the control shows the label.
@@ -260,10 +260,9 @@ public sealed class RailExitTests : JourneyTest
         await Page.SetViewportSizeAsync(1280, 900);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         ILocator exit = Shells.RailExit(Page);
-        await Assertions.Expect(exit).ToHaveAttributeAsync("data-tip", _ExitLabel);
+        await Assertions.Expect(exit).ToHaveAttributeAsync("data-tip", new Regex("^" + Regex.Escape(_ExitLabel) + "\n"));
 
-        // German: the name and the collapsed rail's tooltip follow at once; expanded, the label shows and the tooltip
-        // goes.
+        // German: the name and tooltip (title + description) follow at once, both collapsed and expanded.
         _ = await Shells.RunAsync(sample, "ui.language.set", "{\"value\":\"de\"}");
         await Assertions.Expect(exit).ToHaveAttributeAsync("aria-label", "Sample Application beenden");
         string? germanTip = await exit.GetAttributeAsync("data-tip");
@@ -271,8 +270,8 @@ public sealed class RailExitTests : JourneyTest
         await Assertions.Expect(exit).ToHaveTextAsync("Sample Application beenden");
         string? expandedTip = await exit.GetAttributeAsync("data-tip");
 
-        await Assert.That(germanTip).IsEqualTo("Sample Application beenden");
-        await Assert.That(expandedTip).IsNull();
+        await Assert.That(germanTip).StartsWith("Sample Application beenden\n");
+        await Assert.That(expandedTip).IsEqualTo(germanTip);
     }
 
     [Test, Property("Card", "TEST-UI-RAIL-ENTRIES")]

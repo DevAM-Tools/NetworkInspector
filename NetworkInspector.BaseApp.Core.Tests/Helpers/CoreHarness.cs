@@ -26,7 +26,10 @@ internal sealed class CoreHarness : IAsyncDisposable
     internal CoreHarness(StartMode mode = StartMode.NoUi)
     {
         Mode = mode;
-        Settings = SettingsManagerFactory.Create(SettingsStorageLayout.Create("HarnessApp", []), _Folder.Path, "application");
+        SettingsStorageLayout harnessLayout = SettingsStorageLayout.Create("HarnessApp");
+        Settings = new SettingsManager(
+            SettingsManagerFactory.ResolveApplicationPath(harnessLayout, _Folder.Path),
+            harnessLayout);
         BaseSettings.RegisterGroups(Settings);
         SettingsRegistrar registrar = new(Settings);
         foreach ((LimitDefinition definition, SettingActivation activation) in BaseAppLimits.Registrations)

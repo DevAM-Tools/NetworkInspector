@@ -69,6 +69,10 @@
                     {
                         <span class="ni-chip" data-edited="@shown.Edited">@_T.Edited(shown.Edited)</span>
                     }
+                    @if (shown.Description is { Length: > 0 } groupDescription)
+                    {
+                        <span class="ni-settings-group-desc" data-test="group-description" data-tip="@groupDescription">@groupDescription</span>
+                    }
                 </button>
                 @if (open)
                 {

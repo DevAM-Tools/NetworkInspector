@@ -17,11 +17,14 @@ internal sealed class CoreSettingsLayoutTests
     }
 
     [Test]
-    public async Task TheLayoutReservesTheFoldersOfTheHostsAndThePluginSystem()
+    public async Task TheLayoutResolvesApplicationAndProfilesFolders()
     {
-        await Assert.That(CoreSettingsLayout.Instance.ReservedFolderNames).IsEquivalentTo(
-            ["application", "logs", "plugins", "plugins-data", "plugin-scan-cache", "host", "app", "presets"],
-            CollectionOrdering.Matching);
+        string basePath = Path.Combine(TestRunTemp.Root, "core-layout");
+
+        await Assert.That(SettingsManagerFactory.ResolveApplicationPath(CoreSettingsLayout.Instance, basePath))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ApplicationFolderName));
+        await Assert.That(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, basePath, "work"))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, "work"));
     }
 
     [Test]

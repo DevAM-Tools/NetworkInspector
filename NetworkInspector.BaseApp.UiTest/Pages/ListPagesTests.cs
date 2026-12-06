@@ -195,15 +195,16 @@ public sealed class ConfirmPopupTests : JourneyTest
     }
 }
 
-/// <summary>The minimal application opens each of the seven base pages without application content; About shows the
+/// <summary>The minimal application opens each of the six base pages without application content; About shows the
 /// licenses.</summary>
 /// <remarks>Host effect: Contained (an application process the test owns, without a window; headless Edge).</remarks>
 [Category("Slow")] // Slow by design: a browser and an application process.
 [ParallelLimiter<ProcessTestLimit>] // Process test: the minimal application is its own executable.
 public sealed class MinimalStartTests : JourneyTest
 {
-    /// <summary>The seven base pages in rail order.</summary>
-    private static readonly string[] _BasePages = ["welcome", "messages", "jobs", "commands", "plugins", "settings", "about"];
+    /// <summary>The six base pages in rail order (plugins are off until the application calls
+    /// <c>EnablePlugins</c>).</summary>
+    private static readonly string[] _BasePages = ["welcome", "messages", "jobs", "commands", "settings", "about"];
 
     [Test, Property("Card", "TEST-BASE-MINIMAL-START")]
     public async Task MinimalApplicationOpensEveryBasePage()
@@ -230,13 +231,13 @@ public sealed class MinimalStartTests : JourneyTest
             headings.Add(Invariant($"{id}={heading}"));
         }
 
-        // The rail holds exactly the seven base pages; About, the last page, lists the licenses in its components part.
+        // The rail holds exactly the six base pages (no Plugins); About, the last page, lists the licenses.
         IReadOnlyList<string> rail = await Shells.MenuIdsAsync(Page);
         int licenseEntries = await Page.Locator("[data-test=about-page] #licenses [data-test=license-entry]").CountAsync();
 
         await Assert.That(rail).IsEquivalentTo(_BasePages, CollectionOrdering.Matching);
         await Assert.That(faults).IsEmpty();
-        await Assert.That(headings).IsEquivalentTo(["welcome=Welcome", "messages=Messages", "jobs=Jobs", "commands=Commands", "plugins=Plugins",
+        await Assert.That(headings).IsEquivalentTo(["welcome=Welcome", "messages=Messages", "jobs=Jobs", "commands=Commands",
             "settings=Settings", "about=About"], CollectionOrdering.Matching);
         await Assert.That(licenseEntries).IsGreaterThan(0);
     }

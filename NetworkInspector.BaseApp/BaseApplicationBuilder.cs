@@ -31,6 +31,9 @@ public sealed class BaseApplicationBuilder
     /// <summary>Preferred port; see <see cref="DefaultPort"/>.</summary>
     private int _DefaultPort = 5100;
 
+    /// <summary>The plugin setup when <see cref="EnablePlugins"/> was called, or <see langword="null"/>.</summary>
+    private PluginSetup? _PluginSetup;
+
     /// <summary>Set once by <see cref="Build"/>.</summary>
     private bool _Built;
 
@@ -56,7 +59,6 @@ public sealed class BaseApplicationBuilder
         _Web.Pages.Add("messages", typeof(MessagesPage));
         _Web.Pages.Add("jobs", typeof(JobsPage));
         _Web.Pages.Add("commands", typeof(CommandsPage));
-        _Web.Pages.Add("plugins", typeof(PluginsPage));
         Services = new ServiceCollection();
     }
 
@@ -147,28 +149,17 @@ public sealed class BaseApplicationBuilder
 
     #endregion
 
-    #region Plugin kinds
+    #region Plugin setup
 
-    /// <summary>Defines a plugin kind whose builder derives from <see cref="WebPluginBuilder"/>.</summary>
-    /// <typeparam name="TPlugin">The application's plugin interface.</typeparam>
-    /// <typeparam name="TBuilder">The application's builder; created once per plugin and kind.</typeparam>
-    /// <param name="name">The kind name, lowercase identifier, unique in the application (for example
-    /// <c>sample</c>).</param>
-    /// <param name="createBuilder">Creates the builder from the plugin identity and the two access handles.</param>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <summary>Turns the plugin system on and returns the setup used to declare plugin kinds, built-ins, and
+    /// application plugin folders. Calling this method again returns the same setup.</summary>
+    /// <returns>The plugin setup.</returns>
     /// <exception cref="InvalidOperationException">The builder is frozen.</exception>
-    /// <remarks>The base builders need the internal registries, which an application cannot create; this method passes
-    /// both handles,
-    /// so the application's factory stays one constructor call.</remarks>
-    public void AddPluginKind<TPlugin, TBuilder>(string name, Func<PluginIdentity, CoreBuilderAccess, WebBuilderAccess,
-        TBuilder> createBuilder)
-        where TPlugin : class, IPluginModule<TBuilder>
-        where TBuilder : WebPluginBuilder
+    public PluginSetup EnablePlugins()
     {
         _ThrowIfBuilt();
-        ArgumentNullException.ThrowIfNull(createBuilder);
-        WebBuilderAccess web = _Web.Access;
-        Core.PluginKinds.Add<TPlugin, TBuilder>(name, (plugin, core) => createBuilder(plugin, core, web));
+        _PluginSetup ??= new PluginSetup(Core.EnablePlugins(), _Web.Access, _ThrowIfBuilt);
+        return _PluginSetup;
     }
 
     #endregion
@@ -183,7 +174,17 @@ public sealed class BaseApplicationBuilder
     public BaseApp Build()
     {
         _ThrowIfBuilt();
+        if (Core.PluginsEnabled && !Core.EnablePlugins().HasKinds)
+        {
+            throw new InvalidOperationException(
+                "Plugins are turned on with EnablePlugins, but no plugin kind is declared; declare one with AddKind, or do not turn plugins on.");
+        }
+
         _Built = true;
+        if (Core.PluginsEnabled)
+        {
+            _Web.Pages.Add(BasePages.PluginsId, typeof(PluginsPage));
+        }
 
         // The web package's own surface: app.exit, the token commands, agents.list, the agent status fields, and the
         // three settings
@@ -220,7 +221,10 @@ public sealed class BaseApplicationBuilder
         {
             Pages.Add<DashboardPage>(new PageDeclaration(dashboard, LocalText.Of<BaseTexts>(static t => t
                 .DashboardTitle), Icons.Dashboard,
-                MenuPlace.Application, 0, false, null, Identity.DisplayName));
+                MenuPlace.Application, 0, false, null, Identity.DisplayName)
+            {
+                Description = LocalText.Of<BaseTexts>(static t => t.DashboardDescription),
+            });
             _Web.DashboardPageId = dashboard;
         }
 

@@ -226,7 +226,7 @@ internal static class ProfileCommand
     {
         error.WriteLine("Usage: ni profile <command> [options]");
         error.WriteLine();
-        error.WriteLine("Manage settings profiles (folders under the settings base). Plugins are not loaded.");
+        error.WriteLine("Manage settings profiles (folders under <settings-base>/profiles). Plugins are not loaded.");
         error.WriteLine();
         error.WriteLine("Commands:");
         error.WriteLine("  list                          Print the profile names, one per line");
@@ -239,8 +239,7 @@ internal static class ProfileCommand
         error.WriteLine("  --settings-path <dir>         Base directory for settings storage");
         error.WriteLine("  -h, --help                    Show this help message");
         error.WriteLine();
-        error.WriteLine("Names: 1 to 256 letters, digits, spaces, dots, dashes, and underscores; not application, logs, plugins,");
-        error.WriteLine("plugins-data, plugin-scan-cache, host, app, or presets.");
+        error.WriteLine("Names: 1 to 256 ASCII letters, digits, spaces, dots, dashes, and underscores.");
     }
 
     #endregion

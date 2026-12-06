@@ -83,7 +83,8 @@ internal sealed class SettingsManagerFactoryTests
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, profile);
 
         // Assert
-        await Assert.That(result).IsEqualTo(Path.Combine(basePath, profile));
+        await Assert.That(result)
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, profile));
     }
 
     [Test]
@@ -97,7 +98,8 @@ internal sealed class SettingsManagerFactoryTests
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, profile);
 
         // Assert
-        await Assert.That(result).IsEqualTo(Path.Combine(basePath, profile));
+        await Assert.That(result)
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, profile));
     }
 
     [Test]
@@ -113,7 +115,8 @@ internal sealed class SettingsManagerFactoryTests
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, null, profile);
 
         // Assert
-        await Assert.That(result).IsEqualTo(Path.Combine(defaultBase, profile));
+        await Assert.That(result)
+            .IsEqualTo(Path.Combine(defaultBase, SettingsStorageLayout.ProfilesFolderName, profile));
     }
 
     #endregion
@@ -157,7 +160,8 @@ internal sealed class SettingsManagerFactoryTests
         // rule.
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, "x..y");
 
-        await Assert.That(result).IsEqualTo(Path.Combine(TestRunTemp.Root, "x..y"));
+        await Assert.That(result)
+            .IsEqualTo(Path.Combine(TestRunTemp.Root, SettingsStorageLayout.ProfilesFolderName, "x..y"));
     }
 
     [Test]

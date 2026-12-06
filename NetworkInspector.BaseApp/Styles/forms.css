@@ -53,6 +53,12 @@
   color: var(--text);
 }
 
+/* Placeholder uses the contrast-checked muted token at full opacity so both themes keep >= 4.5:1 on panel2. */
+.ni-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 /* A check box or radio button inside its label: the label is the hit area (a click on it operates the input), so the label
    reaches the target floor of the pointer. Inside @layer ni-base: an application's own label rules win. */
 label:has(> input[type="checkbox"], > input[type="radio"]) {

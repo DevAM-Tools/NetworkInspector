@@ -246,7 +246,9 @@ internal sealed class SettingsDescribeTests
     {
         using CliSandbox sandbox = new();
         await sandbox.RunAsync("settings", "set", "tcp.max_tracked_streams", "5000");
-        File.AppendAllText(Path.Combine(sandbox.Base, "default", "tcp.json"), new string(' ', 2048));
+        File.AppendAllText(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default", "tcp.json"),
+            new string(' ', 2048));
         await sandbox.RunAsync("settings", "set", "settings.maxFileSize", "1KiB");
 
         CliResult list = await sandbox.RunAsync("settings", "list", "--scope", "profile", "--group", "tcp");

@@ -96,12 +96,12 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assertions.Expect(tab).ToHaveTextAsync("1 Front door");
         await Assertions.Expect(badge).ToHaveAttributeAsync("data-color", "4");
 
-        // The tooltip on hover and on keyboard focus.
+        // The tooltip on hover and on keyboard focus: line 1 names kind, id, and name; line 2 names the scope.
         await badge.HoverAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · Front door");
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^Counter 1 · Front door\n"));
         await _ResetTipAsync();
         await tab.FocusAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · Front door");
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^Counter 1 · Front door\n"));
         await _ResetTipAsync();
 
         // Commands: the greeting's entry shows the same badge as its target, with the same tooltip; a rename shows
@@ -127,7 +127,7 @@ public sealed class InstanceBadgeTests : JourneyTest
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "settings").AbsoluteUri);
         await Assertions.Expect(name).ToHaveTextAsync("Back door");
         await tab.FocusAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · Back door");
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^Counter 1 · Back door\n"));
         await _ResetTipAsync();
 
         // A name of 64 characters is cut with an ellipsis beside the badge and complete in the tooltip.
@@ -136,7 +136,7 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assertions.Expect(name).ToHaveTextAsync(longName, new() { Timeout = 1_000 });
         bool cut = await name.EvaluateAsync<bool>("e => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'");
         await badge.HoverAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · " + longName);
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^" + Regex.Escape("Counter 1 · " + longName) + "\n"));
         await _ResetTipAsync();
 
         // At 390 × 844 the tab shows the badge without the name; the tooltip still names the counter, and the page does
@@ -146,7 +146,7 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assertions.Expect(name).ToBeHiddenAsync();
         await Assertions.Expect(pill).ToBeVisibleAsync();
         await tab.FocusAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · " + longName);
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^" + Regex.Escape("Counter 1 · " + longName) + "\n"));
         bool fits = await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth");
 
         await Assert.That(cut).IsTrue();

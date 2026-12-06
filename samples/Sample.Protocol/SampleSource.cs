@@ -38,12 +38,13 @@ public static class SampleSource
     public static void RegisterOptions(SettingsRegistrar options)
     {
         options.RegisterI64Setting("count", "Frames", "", 100, min: 0, max: int.MaxValue,
-            description: "Number of frames to generate.");
+            description: "Number of frames to generate.", placeholder: "e.g. 100");
         options.RegisterEnumSetting("transport", "Transport", "", 0, EnumSettingMetadata.FromPairs([("udp", 0), ("tcp", 1)]),
             description: "udp: the sample protocol by its port 40000; tcp: through the TCP heuristic.");
         options.RegisterI64Setting("port", "Destination port", "", SampleWire.DefaultPort, min: 1, max: 65535,
-            description: "UDP or TCP destination port.");
-        options.RegisterU64Setting("startCounter", "First counter", "", 0, description: "Counter of the first frame.");
+            description: "UDP or TCP destination port.", placeholder: "e.g. 40000");
+        options.RegisterU64Setting("startCounter", "First counter", "", 0, description: "Counter of the first frame.",
+            placeholder: "e.g. 0");
     }
 
     /// <summary>Creates the source; bounds and enum names were checked by the option settings.</summary>

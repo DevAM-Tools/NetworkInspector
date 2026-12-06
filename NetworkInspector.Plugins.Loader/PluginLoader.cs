@@ -122,7 +122,7 @@ public sealed class PluginLoader
         _Options = options;
         _BuiltIns = builtIns.ToFrozenDictionary(StringComparer.Ordinal);
         _Scanner = new PluginScanner(options.ScanCacheFile, options.ApplicationName, options.HostVersion, options.Kinds,
-            options.Limits.MetadataSize, options.Texts);
+            options.Limits.MetadataSize, options.Texts, options.PathRefusal, options.Files);
     }
 
     #endregion

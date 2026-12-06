@@ -70,6 +70,8 @@ public sealed class UntrustedMarksTests
         ["nativeName"] = "language names declared by the application with its translations",
         ["startPage"] = "a page id declared by code",
         ["parameters"] = "property names of page parameter types declared by code",
+        ["pathKind"] = "enum words of SettingPathKind declared by code",
+        ["pathFilters"] = "validated '*.alnum+' file filters declared by code",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     [Test]

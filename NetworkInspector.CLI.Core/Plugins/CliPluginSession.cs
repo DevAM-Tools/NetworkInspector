@@ -275,8 +275,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
         // 3. Application settings, plugins, profile settings; then the application is composed and the plugins start.
         //    Everything created before the session object exists is released by the catch blocks below (_AbandonAsync).
-        SettingsManager application = SettingsManagerFactory.Create(
-            CoreSettingsLayout.Instance, settingsBase, ApplicationFolder, startLimits);
+        SettingsManager application = new(
+            SettingsManagerFactory.ResolveApplicationPath(CoreSettingsLayout.Instance, settingsBase),
+            CoreSettingsLayout.Instance,
+            startLimits);
         PluginRegistry registry = new();
         CliPluginSession? session = null;
         try
@@ -299,6 +301,7 @@ internal sealed class CliPluginSession : IAsyncDisposable
                 _ = application.RegisterOwnLimits();
             }
 
+            PluginPathsSetting.Register(application);
             foreach (SettingsLoadWarning warning in application.Load())
             {
                 _LogSession(io, logFile, "Warning", "settings", warning.Message);
@@ -312,7 +315,6 @@ internal sealed class CliPluginSession : IAsyncDisposable
                 }
             }
 
-            PluginPathsSetting.Register(application);
             PluginLimits.Register(application);
 
             // 3a2. The overrides of the settings that exist now (the limits, plugins.paths, the plugin limits) are

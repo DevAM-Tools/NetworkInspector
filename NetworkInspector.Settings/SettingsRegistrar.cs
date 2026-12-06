@@ -122,6 +122,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
     /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
@@ -131,9 +133,9 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.String"/>
     public SettingRegistrationResult RegisterStringSetting(
         string name, string uiName, string groupName, string defaultValue,
-        string? description = null)
+        string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.String(name, uiName, groupName, defaultValue, description);
+        Setting setting = Setting.String(name, uiName, groupName, defaultValue, description, placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -147,6 +149,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted value, or <see langword="null"/> for none; finite, not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ValidationSettingsException">The default or a bound is not finite, or the default is outside
     /// the bounds.</exception>
@@ -157,9 +161,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.F64"/>
     public SettingRegistrationResult RegisterF64Setting(
         string name, string uiName, string groupName, double defaultValue,
-        double? min = null, double? max = null, string? description = null)
+        double? min = null, double? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.F64(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.F64(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -173,6 +178,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside
     /// them.</exception>
@@ -183,9 +190,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.U64"/>
     public SettingRegistrationResult RegisterU64Setting(
         string name, string uiName, string groupName, ulong defaultValue,
-        ulong? min = null, ulong? max = null, string? description = null)
+        ulong? min = null, ulong? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.U64(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.U64(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -199,6 +207,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside
     /// them.</exception>
@@ -209,18 +219,19 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.I64"/>
     public SettingRegistrationResult RegisterI64Setting(
         string name, string uiName, string groupName, long defaultValue,
-        long? min = null, long? max = null, string? description = null)
+        long? min = null, long? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.I64(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.I64(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
     /// <summary>Registers a legacy numeric option whose explicitly supplied default also overrides the
     /// profile.</summary>
     public SettingRegistrationResult RegisterI64Alias(string name, string uiName, string groupName, long defaultValue,
-        long? min = null, long? max = null, string? description = null)
+        long? min = null, long? max = null, string? description = null, string? placeholder = null)
         => _Manager.RegisterSetting(Setting.CreateI64(name, uiName, groupName, defaultValue, min, max, description,
-            SettingActivation.Immediate, preserveExplicitDefault: true));
+            SettingActivation.Immediate, preserveExplicitDefault: true, placeholder: placeholder));
 
     /// <summary>Creates a byte array setting and registers it; the default array is copied.</summary>
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
@@ -229,6 +240,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
     /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
@@ -238,9 +251,9 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.Bytes"/>
     public SettingRegistrationResult RegisterBytesSetting(
         string name, string uiName, string groupName, byte[] defaultValue,
-        string? description = null)
+        string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.Bytes(name, uiName, groupName, defaultValue, description);
+        Setting setting = Setting.Bytes(name, uiName, groupName, defaultValue, description, placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -276,6 +289,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
     /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
@@ -285,9 +300,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.BoolArray"/>
     public SettingRegistrationResult RegisterBoolArraySetting(
         string name, string uiName, string groupName, bool[] defaultValue,
-        string? description = null)
+        string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.BoolArray(name, uiName, groupName, defaultValue, description);
+        Setting setting = Setting.BoolArray(name, uiName, groupName, defaultValue, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -300,6 +316,8 @@ public readonly ref struct SettingsRegistrar
     /// <see langword="null"/> element.
     /// </param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> or one of its elements is
     /// <see langword="null"/>.</exception>
@@ -310,9 +328,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.StringArray"/>
     public SettingRegistrationResult RegisterStringArraySetting(
         string name, string uiName, string groupName, string[] defaultValue,
-        string? description = null)
+        string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.StringArray(name, uiName, groupName, defaultValue, description);
+        Setting setting = Setting.StringArray(name, uiName, groupName, defaultValue, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -326,6 +345,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted element, or <see langword="null"/> for none; finite, not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="ValidationSettingsException">A bound or an element is not finite, the bounds are reversed, or
@@ -337,9 +358,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.F64Array"/>
     public SettingRegistrationResult RegisterF64ArraySetting(
         string name, string uiName, string groupName, double[] defaultValue,
-        double? min = null, double? max = null, string? description = null)
+        double? min = null, double? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.F64Array(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.F64Array(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -353,6 +375,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside
@@ -364,9 +388,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.U64Array"/>
     public SettingRegistrationResult RegisterU64ArraySetting(
         string name, string uiName, string groupName, ulong[] defaultValue,
-        ulong? min = null, ulong? max = null, string? description = null)
+        ulong? min = null, ulong? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.U64Array(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.U64Array(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 
@@ -380,6 +405,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside
@@ -391,9 +418,10 @@ public readonly ref struct SettingsRegistrar
     /// <seealso cref="Setting.I64Array"/>
     public SettingRegistrationResult RegisterI64ArraySetting(
         string name, string uiName, string groupName, long[] defaultValue,
-        long? min = null, long? max = null, string? description = null)
+        long? min = null, long? max = null, string? description = null, string? placeholder = null)
     {
-        Setting setting = Setting.I64Array(name, uiName, groupName, defaultValue, min, max, description);
+        Setting setting = Setting.I64Array(name, uiName, groupName, defaultValue, min, max, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 

@@ -21,11 +21,9 @@ internal sealed class GuideSnippetTests
     {
         StringWriter output = new();
 
-        // 1. Choose the names of your application once: the folder under the application data folder, the folders next
-        // to the
-        // profiles that are no profiles, and the two bookkeeping files of a settings folder. Never change them between
-        // releases.
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "cache"], ".alpha.lock", ".alpha-owned");
+        // 1. Choose the names of your application once: the folder under the application data folder and the two
+        // bookkeeping files of a settings folder. Never change them between releases.
+        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
 
         // A limit is declared once (see the guide of NetworkInspector.Limits) and registered like any other setting.
         LimitDefinition maxEntrySize = new(

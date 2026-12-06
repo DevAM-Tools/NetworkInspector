@@ -49,14 +49,21 @@ internal static class BaseSettings
 
     /// <summary>Registers every group of the application scope with its UI name, before any limit or setting.</summary>
     /// <param name="manager">The application settings manager.</param>
+    /// <param name="plugins">Whether plugins are enabled; when <see langword="false"/>, the <c>plugins</c> group is
+    /// omitted.</param>
     /// <remarks>Each group is registered only when <c>GetGroup(name)</c> is null (the plugin loader may have registered
     /// <c>plugins</c>, and <c>RegisterGroup</c> throws for a name that exists). Call once per manager, from the build
     /// thread.</remarks>
-    internal static void RegisterGroups(SettingsManager manager)
+    internal static void RegisterGroups(SettingsManager manager, bool plugins = true)
     {
         ArgumentNullException.ThrowIfNull(manager);
         foreach ((string name, string uiName, string description) in _Groups)
         {
+            if (!plugins && string.Equals(name, "plugins", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (manager.GetGroup(name) is null)
             {
                 manager.RegisterGroup(name, uiName, description);
@@ -71,7 +78,9 @@ internal static class BaseSettings
     /// <summary>Registers the base settings of the application scope on <paramref name="registrar"/>; the groups
     /// exist.</summary>
     /// <param name="registrar">The registrar of the application settings manager.</param>
-    internal static void RegisterApplication(SettingsRegistrar registrar)
+    /// <param name="networkPathsDefault">Default value of <c>access.networkPaths</c> (off unless the application opts
+    /// in).</param>
+    internal static void RegisterApplication(SettingsRegistrar registrar, bool networkPathsDefault = false)
     {
         // Registered before Load: no stored value is read yet, so the result carries no warning to report.
         _ = registrar.RegisterSetting(Setting.Bool(LogFileEnabled, "Write a log file", "log", true,
@@ -95,10 +104,22 @@ internal static class BaseSettings
         // access.*).
         _ = registrar.RegisterSetting(Setting.Bool(AccessRestrictAgentFiles, "Restrict agent file access", "access", false,
             "Open by default. When on, agents read and write files only in the folders listed below.", SettingActivation.Immediate));
-        _ = registrar.RegisterSetting(Setting.StringArray(ValueRules.AgentReadFolders, "Folders agents may read", "access", [],
-            "Absolute folder paths whose files agents may read.", SettingActivation.Immediate));
-        _ = registrar.RegisterSetting(Setting.StringArray(ValueRules.AgentWriteFolders, "Folders agents may write", "access", [],
-            "Absolute folder paths where agents may write files.", SettingActivation.Immediate));
+        _ = registrar.RegisterSetting(Setting.PathArray(ValueRules.AgentReadFolders, "Folders agents may read", "access", [],
+            SettingPathKind.Folder, description: "Absolute folder paths whose files agents may read.",
+            activation: SettingActivation.Immediate,
+            placeholder: OperatingSystem.IsWindows()
+                ? @"e.g. C:\data\captures"
+                : "e.g. /data/captures"));
+        _ = registrar.RegisterSetting(Setting.PathArray(ValueRules.AgentWriteFolders, "Folders agents may write", "access", [],
+            SettingPathKind.Folder, description: "Absolute folder paths where agents may write files.",
+            activation: SettingActivation.Immediate,
+            placeholder: OperatingSystem.IsWindows()
+                ? @"e.g. C:\data\exports"
+                : "e.g. /data/exports"));
+        _ = registrar.RegisterSetting(Setting.Bool(AccessNetworkPaths, "Allow network paths", "access",
+            networkPathsDefault,
+            "Windows only: lets the app open files and folders on shares and network drives (also through links). Off keeps every path local; agents cannot change it.",
+            SettingActivation.Immediate));
     }
 
     #endregion
@@ -121,6 +142,9 @@ internal static class BaseSettings
 
     /// <summary>Key of the switch of the agent file restriction.</summary>
     internal const string AccessRestrictAgentFiles = "access.restrictAgentFiles";
+
+    /// <summary>Key of the switch that lets the application open network paths on Windows.</summary>
+    internal const string AccessNetworkPaths = "access.networkPaths";
 
     /// <summary>Key of the question before a widget closes from its header.</summary>
     /// <remarks>

@@ -52,5 +52,12 @@ public enum SettingType : byte
     /// </summary>
     Limit = 12,
 
+    /// <summary>A single file or folder path (stored as a <see cref="SettingValue.String"/>).</summary>
+    Path = 13,
+
+    /// <summary>An ordered list of fully qualified file or folder paths (stored as a
+    /// <see cref="SettingValue.StringArray"/>).</summary>
+    PathArray = 14,
+
     #endregion
 }

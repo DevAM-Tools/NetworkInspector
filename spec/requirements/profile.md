@@ -49,6 +49,26 @@ A profile is a named set of profile-scoped settings. Exactly one is active; the 
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Pages/Settings/ProfileManager.razor.cs`](../../NetworkInspector.BaseApp/Components/Pages/Settings/ProfileManager.razor.cs) `ProfileManager`
+- **REQ-PROFILE-FOLDER** — Profiles shall live only in `profiles/<name>` below the settings base (skipping hidden and
+    invalid names; sidecar name files and work folders live inside `profiles`); nothing at the top of the settings folder
+    shall be treated as a profile, and every syntactically valid profile name shall be allowed; a file named `profiles`
+    at the top shall end the start with exit code 1 naming the path; an earlier layout with `active-profile.txt` and no
+    listed profile in `profiles` shall emit one Info message without migrating or modifying earlier folders.
+  - **Done when:** With `webview` and `developer` folders at the top of the settings base, only `default` is listed,
+    creating a profile named `application` succeeds under `profiles/application`, and starting on an earlier layout emits
+    one Info while leaving top-level profile folders untouched.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Settings/SettingsProfiles.cs`](../../NetworkInspector.Settings/SettingsProfiles.cs) `SettingsProfiles`, [`NetworkInspector.Settings/SettingsManagerFactory.cs`](../../NetworkInspector.Settings/SettingsManagerFactory.cs) `SettingsManagerFactory`, [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder.BuildAsync`
+- **REQ-PROFILE-EXPLAINED** — The Profile tab shall explain what profiles hold and what stays shared across profiles
+    (omitting the plugins clause while plugins are off); the app menu's Profiles branch, each profile entry, Manage
+    profiles, and the profile status bar item shall carry explanatory tooltips in English and German.
+  - **Done when:** Hovering Profiles, each profile, Manage profiles, and the profile status item shows its explanation
+    in English and German; the Profile tab explains profiles with plugins in the sample and without mentioning plugins
+    in the minimal application.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Pages/Settings/ProfileManager.razor.cs`](../../NetworkInspector.BaseApp/Components/Pages/Settings/ProfileManager.razor.cs) `ProfileManager`, [`NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs`](../../NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs) `AppMenuTree._Profiles`, [`NetworkInspector.BaseApp/Components/Shell/StatusItems.cs`](../../NetworkInspector.BaseApp/Components/Shell/StatusItems.cs) `BaseStatusReads.Profile`
 
 ## Retired
 

@@ -466,7 +466,7 @@ public sealed class PublicSurfaceTests
         + "NetworkInspector.BaseApp.Core.Messages.LogFile@,System.String@)")]
     [Arguments("M:NetworkInspector.BaseApp.Hosting.HostSeams.#ctor(System.IO.TextWriter,System.IO.TextWriter,System.IO.TextReader,"
         + "NetworkInspector.BaseApp.Hosting.IBrowserLauncher,System.TimeProvider,System.Boolean,System.Nullable{System.Int32},System.Net.IPAddress,"
-        + "System.Action{NetworkInspector.BaseApp.Hosting.RunningApp},System.IO.Stream,System.IO.Stream,System.String)")]
+        + "System.Action{NetworkInspector.BaseApp.Hosting.RunningApp},System.IO.Stream,System.IO.Stream,System.String,System.String)")]
     [Arguments("P:NetworkInspector.BaseApp.Lists.VirtualList`1.Source")]
     [Arguments("T:NetworkInspector.BaseApp.Lists.VirtualList`1")]
     [Arguments("M:NetworkInspector.BaseApp.Core.Messages.MessageHub.Read")]

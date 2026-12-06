@@ -134,6 +134,16 @@ How an application built on the base starts, where it runs, how it ends, and whe
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/BaseFolders.cs`](../../NetworkInspector.BaseApp.Core/BaseFolders.cs), [`NetworkInspector.BaseApp.Desktop/DesktopDataFolder.cs`](../../NetworkInspector.BaseApp.Desktop/DesktopDataFolder.cs) `DesktopDataFolder`
+- **REQ-APP-SETTINGS-ROOT** — An application shall be able to choose its settings folder either as a folder name below
+    the user's application data folder or as an explicit fully qualified folder (`UseSettingsFolder`); `--settings-path`
+    shall override it for one run; a relative or empty explicit path shall be refused at configuration time, and an
+    unusable folder shall end the start with exit code 1 (extends REQ-APP-STATE-LOCATION).
+  - **Done when:** A test application configured with `UseSettingsFolder` writes its settings and profiles into that
+    folder, `--settings-path` overrides it for one run, a relative path throws `ArgumentException`, and a path pointing
+    to a file ends the start with exit code 1.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder.UseSettingsFolder`, [`NetworkInspector.BaseApp/Hosting/VerbRunner.cs`](../../NetworkInspector.BaseApp/Hosting/VerbRunner.cs) `VerbRunner.RunAsync`
 - **REQ-APP-UI-STATE-SAVED** — The system shall save the UI state (open page, dashboard layout, theme-independent view
     state) at exit and restore it at start; a damaged state file shall give defaults, one Warning, and a kept copy of the
     damaged file.

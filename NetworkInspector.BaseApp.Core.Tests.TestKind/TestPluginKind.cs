@@ -20,18 +20,18 @@ public sealed class TestPluginBuilder : BasePluginBuilder
     {
     }
 
-    /// <summary>The factory the tests pass to <see cref="PluginKindRegistry.Add{TPlugin, TBuilder}"/>.</summary>
+    /// <summary>The factory the tests pass to <see cref="CorePluginSetup.AddKind{TPlugin, TBuilder}"/>.</summary>
     /// <param name="plugin">The plugin.</param>
     /// <param name="core">What the core gives the builder.</param>
     /// <returns>The builder.</returns>
     public static TestPluginBuilder Create(PluginIdentity plugin, CoreBuilderAccess core) => new(plugin, core);
 
-    /// <summary>Defines the test kind on a builder of the core.</summary>
-    /// <param name="kinds">The kind registry.</param>
-    public static void Define(PluginKindRegistry kinds)
+    /// <summary>Defines the test kind on a plugin setup of the core.</summary>
+    /// <param name="plugins">The plugin setup.</param>
+    public static void Define(CorePluginSetup plugins)
     {
-        ArgumentNullException.ThrowIfNull(kinds);
-        kinds.Add<ITestPlugin, TestPluginBuilder>(Kind, Create);
+        ArgumentNullException.ThrowIfNull(plugins);
+        plugins.AddKind<ITestPlugin, TestPluginBuilder>(Kind, Create);
     }
 }
 

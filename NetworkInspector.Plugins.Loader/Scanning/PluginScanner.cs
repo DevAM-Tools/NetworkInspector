@@ -32,6 +32,12 @@ internal sealed class PluginScanner
     /// <summary>The application's UI name, for the selection's reasons.</summary>
     private readonly string _ApplicationName;
 
+    /// <summary>Optional host rule checked with every full path before any file-system call.</summary>
+    private readonly Func<string, string?>? _PathRefusal;
+
+    /// <summary>The file-system seam used for existence checks, enumeration, and file metadata.</summary>
+    private readonly IScanFiles _Files;
+
     /// <summary>Creates the scanner; validates the kinds.</summary>
     /// <param name="cacheFile">The scan cache file.</param>
     /// <param name="applicationName">The application's UI name, used in skip reasons.</param>
@@ -39,11 +45,15 @@ internal sealed class PluginScanner
     /// <param name="kinds">The kinds the application defines.</param>
     /// <param name="metadataSize">The live holder of <c>plugins.metadataSize</c>.</param>
     /// <param name="texts">The hit sentences of the plugin limits.</param>
+    /// <param name="pathRefusal">Optional path refusal rule checked before touching disk.</param>
+    /// <param name="files">Optional file-system seam for tests.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two kinds share a name, or the cache file is empty.</exception>
     internal PluginScanner(string cacheFile, string applicationName, SemanticVersion hostVersion,
         IReadOnlyList<PluginKind> kinds,
-        Limit metadataSize, PluginLimitTexts texts)
+        Limit metadataSize, PluginLimitTexts texts,
+        Func<string, string?>? pathRefusal = null,
+        IScanFiles? files = null)
     {
         ArgumentNullException.ThrowIfNull(metadataSize);
         ArgumentNullException.ThrowIfNull(texts);
@@ -53,6 +63,8 @@ internal sealed class PluginScanner
         _Texts = texts;
         _HostVersion = hostVersion;
         _ApplicationName = applicationName;
+        _PathRefusal = pathRefusal;
+        _Files = files ?? SystemScanFiles.Instance;
     }
 
     #endregion
@@ -106,16 +118,22 @@ internal sealed class PluginScanner
 
         // 3. Candidates: configured folders (non-recursive) and files, each full path once.
         List<string> missing = [];
+        List<(string Path, string Reason)> refused = [];
         HashSet<string> named = new(ScanCache.PathComparer);
-        List<string> candidates = _EnumerateCandidates(pluginPaths, missing, named, cancellationToken);
+        List<string> candidates = _EnumerateCandidates(pluginPaths, missing, refused, named, cancellationToken);
 
         // 4. Cache lookup; misses inspected in parallel into own slots.
         ScannedFile[] files = _Inspect(candidates, ceiling, cancellationToken, out int inspected);
 
-        // 5. Missing paths.
+        // 5. Missing and refused paths.
         foreach (string path in missing)
         {
             rows.Add(new ScanRow(new ScannedPlugin(null, path, PluginState.Failed, "Configured plugin path not found.", null), null));
+        }
+
+        foreach ((string path, string reason) in refused)
+        {
+            rows.Add(new ScanRow(new ScannedPlugin(null, path, PluginState.Failed, reason, null), null));
         }
 
         // 6. Files in ordinal path order; a directly named file without entries is a row, a folder candidate without
@@ -237,10 +255,12 @@ internal sealed class PluginScanner
         List<int> misses = [];
         for (int index = 0; index < candidates.Count; index++)
         {
-            // A vanished file is a miss; Length of a missing file would throw, so existence is checked first.
-            FileInfo info = new(candidates[index]);
-            if (info.Exists && cached.TryGetValue(info.FullName, out ScannedFile? hit) && hit.Length == info.Length
-                && hit.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks)
+            string candidate = candidates[index];
+            // A vanished file is a miss; metadata is read through the scan file seam.
+            if (_Files.TryGetFileInfo(candidate, out long length, out long lastWriteTicks)
+                && cached.TryGetValue(candidate, out ScannedFile? hit)
+                && hit.Length == length
+                && hit.LastWriteUtcTicks == lastWriteTicks)
             {
                 results[index] = hit;
             }
@@ -457,36 +477,25 @@ internal sealed class PluginScanner
 
     /// <summary>
     /// The candidates: a listed folder is searched for <c>*.dll</c> directly inside it, never in its subfolders; a
-    /// listed file is
-    /// taken as named, whatever its extension. Each full path once, in configuration order.
+    /// listed file is taken as named, whatever its extension. Each full path once, in configuration order. When
+    /// <see cref="_PathRefusal"/> is set, it runs before any file-system call for each configured entry and each
+    /// discovered <c>.dll</c>.
     /// </summary>
     /// <param name="paths">The configured paths; relative ones resolve against the current directory.</param>
     /// <param name="missing">Receives the paths that are neither a folder nor a file.</param>
+    /// <param name="refused">Receives the paths refused by <see cref="_PathRefusal"/> with their reason.</param>
     /// <param name="named">Receives the files that were named directly.</param>
     /// <param name="cancellationToken">Cancels between configured entries.</param>
     /// <returns>The candidates.</returns>
-    private static List<string> _EnumerateCandidates(IReadOnlyList<string> paths, List<string> missing,
+    private List<string> _EnumerateCandidates(IReadOnlyList<string> paths, List<string> missing,
+        List<(string Path, string Reason)> refused,
         HashSet<string> named,
         CancellationToken cancellationToken)
     {
         List<string> candidates = [];
         HashSet<string> seen = new(ScanCache.PathComparer);
         HashSet<string> seenMissing = new(ScanCache.PathComparer);
-
-        // Not recursive: a folder entry names the plugins directly inside it. Why: the owner wants one entry per plugin
-        // folder, so a
-        // plugin's private dependencies in a subfolder are never inspected, a deep tree costs one directory read, and a
-        // link loop
-        // or a huge unrelated tree below a listed folder cannot slow the start. IgnoreInaccessible stays (an unreadable
-        // folder
-        // is skipped, not fatal); AttributesToSkip = 0 stays (a hidden plugin folder still works).
-        EnumerationOptions options = new()
-        {
-            RecurseSubdirectories = false,
-            IgnoreInaccessible = true,
-            AttributesToSkip = 0,
-            MatchCasing = MatchCasing.CaseInsensitive,
-        };
+        HashSet<string> seenRefused = new(ScanCache.PathComparer);
 
         foreach (string entry in paths)
         {
@@ -506,27 +515,37 @@ internal sealed class PluginScanner
                 continue;
             }
 
-            if (Directory.Exists(full))
+            if (_PathRefusal?.Invoke(full) is { Length: > 0 } entryRefusal)
             {
-                FileSystemEnumerable<string> files = new(full, static (ref FileSystemEntry file) => file.ToFullPath(),
-                    options)
+                if (seenRefused.Add(full))
                 {
-                    // A subfolder named like a dll is a directory, not a candidate; a file that is a reparse point (a
-                    // cloud
-                    // placeholder) stays a candidate. With no recursion there is no recursion predicate and no link
-                    // loop to end.
-                    ShouldIncludePredicate = static (ref FileSystemEntry file) =>
-                        !file.IsDirectory && file.FileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase),
-                };
-                foreach (string file in files)
+                    refused.Add((full, entryRefusal));
+                }
+
+                continue;
+            }
+
+            if (_Files.FolderExists(full))
+            {
+                foreach (string file in _Files.DllFiles(full))
                 {
+                    if (_PathRefusal?.Invoke(file) is { Length: > 0 } fileRefusal)
+                    {
+                        if (seenRefused.Add(file))
+                        {
+                            refused.Add((file, fileRefusal));
+                        }
+
+                        continue;
+                    }
+
                     if (seen.Add(file))
                     {
                         candidates.Add(file);
                     }
                 }
             }
-            else if (File.Exists(full))
+            else if (_Files.FileExists(full))
             {
                 _ = named.Add(full);
                 if (seen.Add(full))

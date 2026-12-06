@@ -50,6 +50,7 @@ global using ModelContextProtocol.Protocol;
 global using NetworkInspector.BaseApp;
 global using NetworkInspector.BaseApp.Core;
 global using NetworkInspector.BaseApp.Core.Commands;
+global using NetworkInspector.BaseApp.Core.Files;
 global using NetworkInspector.BaseApp.Core.Licenses;
 global using NetworkInspector.BaseApp.Core.Commands.Base;
 global using NetworkInspector.BaseApp.Core.Messages;

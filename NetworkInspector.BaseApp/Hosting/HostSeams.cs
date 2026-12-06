@@ -23,11 +23,14 @@ namespace NetworkInspector.BaseApp.Hosting;
 /// real
 /// process). The in-process UI tests pass the sample's assembly name, so they serve exactly the sample's
 /// assets.</param>
+/// <param name="AttachFolder">Test seam: overrides the folder where attach records are written and searched; null for
+/// the identity's default attach folder.</param>
 internal sealed record HostSeams(TextWriter Output, TextWriter Error, TextReader Input, IBrowserLauncher Browser,
     TimeProvider Time,
     bool OwnsProcess, int? PortOverride, IPAddress ListenAddress, Action<RunningApp>? Started, Stream? StdioIn = null,
         Stream? StdioOut = null,
-    string? ApplicationName = null)
+    string? ApplicationName = null,
+    string? AttachFolder = null)
 {
     /// <summary>Builds the seams of a real process: sets the UTF-8 console encodings first, then reads Console.Out,
     /// Error, and In.</summary>

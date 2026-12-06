@@ -107,22 +107,30 @@ public partial class MenuBar
             }
 
             // A submenu only opens: its own command, if any, never runs.
+            bool enabled = item.DisabledReason is null;
             nodes.Add(item.Children is { Count: > 0 } children
                 ? new MenuNode(item.Key, item.Label, MenuItemRole.Submenu, null, null, null, false, null, _Map(children,
-                    keys))
+                    keys), Tooltip: item.Tooltip)
                 : new MenuNode(item.Key, item.Label, MenuItemRole.Item, item.CommandName, item.ParametersJson, item
-                    .Target, false, null, []));
+                    .Target, false, null, [], Tooltip: item.Tooltip, Enabled: enabled, Reason: item.DisabledReason));
         }
 
         return nodes.MoveToImmutable();
     }
 
-    /// <summary>Runs a leaf's command with origin Ui; a leaf without command does nothing.</summary>
+    /// <summary>The tooltip of a leaf: its disabled reason while disabled, else its tooltip.</summary>
+    /// <param name="node">The leaf.</param>
+    /// <returns>The tooltip, or null.</returns>
+    private static string? _TipOf(MenuNode node) => node.Enabled
+        ? node.Tooltip
+        : node.Reason;
+
+    /// <summary>Runs a leaf's command with origin Ui; a disabled leaf or one without command does nothing.</summary>
     /// <param name="node">The leaf.</param>
     /// <returns>A task.</returns>
     private async Task _RunAsync(MenuNode node)
     {
-        if (node.CommandName is { } command)
+        if (node.Enabled && node.CommandName is { } command)
         {
             _ = await _Commands.RunAsync(command, node.ParametersJson, node.Target).ConfigureAwait(true);
         }

@@ -3,19 +3,20 @@
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The folder rule of <see cref="PluginKindRegistry.AddApplicationFolder"/>: relative, inside the base
+/// <summary>The folder rule of <see cref="CorePluginSetup.AddApplicationFolder"/>: relative, inside the base
 /// directory, once.</summary>
 internal sealed class ApplicationFolderRuleTests
 {
-    /// <summary>A registry of a fresh builder.</summary>
-    /// <returns>The registry.</returns>
-    private static PluginKindRegistry _Registry() =>
-        new CoreBuilder(new CoreOptions(TestComposition.Identity, StartMode.NoUi, null, null, [], null)).PluginKinds;
+    /// <summary>A setup of a fresh builder.</summary>
+    /// <returns>The setup.</returns>
+    private static CorePluginSetup _Setup() =>
+        new CoreBuilder(new CoreOptions(TestComposition.Identity, StartMode.NoUi, null, null, [], null))
+            .EnablePlugins();
 
     [Test]
     public async Task RelativeFolderIsStoredAsFullPathInsideTheBaseDirectory()
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
 
         registry.AddApplicationFolder("plugins/sample");
         registry.AddApplicationFolder("other\\");
@@ -31,7 +32,7 @@ internal sealed class ApplicationFolderRuleTests
     [Arguments("   ")]
     public async Task EmptyFolderIsRefused(string folder)
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
 
         ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
             .Throws<ArgumentException>();
@@ -43,7 +44,7 @@ internal sealed class ApplicationFolderRuleTests
     [Test]
     public async Task NullFolderIsRefused()
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
 
         await Assert.That(() => registry.AddApplicationFolder(null!)).Throws<ArgumentNullException>();
     }
@@ -51,7 +52,7 @@ internal sealed class ApplicationFolderRuleTests
     [Test]
     public async Task RootedFolderIsRefused()
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
         string rooted = Path.Combine(AppContext.BaseDirectory, "plugins");
 
         ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(rooted))
@@ -67,7 +68,7 @@ internal sealed class ApplicationFolderRuleTests
     [Arguments("plugins\\..\\sample")]
     public async Task DotDotSegmentIsRefused(string folder)
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
 
         ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
             .Throws<ArgumentException>();
@@ -80,7 +81,7 @@ internal sealed class ApplicationFolderRuleTests
     [Arguments("./")]
     public async Task TheBaseDirectoryItselfIsRefused(string folder)
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
 
         ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
             .Throws<ArgumentException>();
@@ -91,7 +92,7 @@ internal sealed class ApplicationFolderRuleTests
     [Test]
     public async Task SameFolderTwiceIsRefused()
     {
-        PluginKindRegistry registry = _Registry();
+        CorePluginSetup registry = _Setup();
         registry.AddApplicationFolder("plugins/sample");
 
         ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder("plugins\\sample\\"))
@@ -106,8 +107,8 @@ internal sealed class ApplicationFolderRuleTests
     {
         string root = Path.Combine(AppContext.BaseDirectory, "app");
 
-        bool inside = PluginKindRegistry.TryResolveApplicationFolder(root, "plugins", out string? full, out string? noProblem);
-        bool dot = PluginKindRegistry.TryResolveApplicationFolder(root, ".", out string? none, out string? problem);
+        bool inside = CorePluginSetup.TryResolveApplicationFolder(root, "plugins", out string? full, out string? noProblem);
+        bool dot = CorePluginSetup.TryResolveApplicationFolder(root, ".", out string? none, out string? problem);
 
         await Assert.That(inside).IsTrue();
         await Assert.That(full).IsEqualTo(Path.Combine(root, "plugins"));
@@ -170,7 +171,7 @@ internal sealed class ApplicationFolderCompositionTests
             await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, builder =>
                 {
                     TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>());
-                    builder.PluginKinds.AddApplicationFolder(relative);
+                    builder.EnablePlugins().AddApplicationFolder(relative);
                 },
                 overrides: [new RunOverride("plugins.paths", JsonSerializer.Serialize(new[] { configured, shipped }))]);
 
@@ -204,7 +205,7 @@ internal sealed class ApplicationFolderCompositionTests
         await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, builder =>
         {
             TestComposition.WithTestKindOnly(builder);
-            builder.PluginKinds.AddApplicationFolder(relative);
+            builder.EnablePlugins().AddApplicationFolder(relative);
         });
 
         PluginRow row = core.Plugins.Rows().Single();
@@ -223,7 +224,7 @@ internal sealed class ApplicationFolderCompositionTests
         await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, builder =>
             {
                 TestComposition.WithTestKindOnly(builder);
-                builder.PluginKinds.AddApplicationFolder(_NewRelativeFolder() + "-unused");
+                builder.EnablePlugins().AddApplicationFolder(_NewRelativeFolder() + "-unused");
             },
             overrides: [new RunOverride("plugins.paths", JsonSerializer.Serialize(new[] { missing }))]);
 
@@ -247,7 +248,7 @@ internal sealed class ApplicationFolderCompositionTests
             await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, builder =>
                 {
                     TestComposition.WithTestKindOnly(builder);
-                    builder.PluginKinds.AddApplicationFolder(relative);
+                    builder.EnablePlugins().AddApplicationFolder(relative);
                 },
                 overrides: [new RunOverride("plugins.paths", JsonSerializer.Serialize(new[] { plain }))]);
 
@@ -280,11 +281,11 @@ internal sealed class ApplicationFolderCompositionTests
     public async Task ApplicationFolderAfterTheBuildIsRefused()
     {
         using TempFolder settings = new();
-        PluginKindRegistry? registry = null;
+        CorePluginSetup? registry = null;
         await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, builder =>
         {
             TestComposition.WithTestKindOnly(builder);
-            registry = builder.PluginKinds;
+            registry = builder.EnablePlugins();
         });
 
         await Assert.That(() => registry!.AddApplicationFolder("late")).Throws<InvalidOperationException>();

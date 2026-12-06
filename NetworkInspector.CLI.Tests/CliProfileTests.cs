@@ -38,7 +38,8 @@ internal sealed class CliProfileTests
 
         await Assert.That(created.Exit).IsEqualTo(0);
         await Assert.That(set.Exit).IsEqualTo(0);
-        JsonObject stored = JsonNode.Parse(File.ReadAllText(Path.Combine(sandbox.Base, "CAN", "tcp.json"))) as JsonObject
+        JsonObject stored = JsonNode.Parse(File.ReadAllText(
+                Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "CAN", "tcp.json"))) as JsonObject
             ?? throw new InvalidOperationException("tcp.json is not an object.");
         await Assert.That(stored.Count).IsEqualTo(1);
         await Assert.That(stored[_RelativeSetting]?.GetValue<bool>()).IsFalse();
@@ -75,15 +76,11 @@ internal sealed class CliProfileTests
     #region Names
 
     [Test]
-    public async Task ReservedAndInvalidNamesAreRefusedEverywhereWithoutCreatingAnything()
+    public async Task InvalidNamesAreRefusedEverywhereWithoutCreatingAnything()
     {
         string longName = new('p', 257);
         (string Name, string Rule)[] cases =
         [
-            ("application", "application is reserved"),
-            ("LOGS", "LOGS is reserved"),
-            ("plugins-data", "plugins-data is reserved"),
-            ("App", "App is reserved"),
             ("../x", "letters, digits, space, dot, dash, and underscore only"),
             ("a/b", "letters, digits, space, dot, dash, and underscore only"),
             (" a", "must not start or end with a space or a dot"),
@@ -131,15 +128,16 @@ internal sealed class CliProfileTests
         CliResult get = await sandbox.RunAsync("settings", "get", _RelativeSetting, "--profile", name);
         CliResult list = await sandbox.RunAsync("profile", "list");
 
+        string profilesDir = Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName);
         await Assert.That(spaced.Exit).IsEqualTo(0);
         await Assert.That(spacedSet.Exit).IsEqualTo(0);
-        await Assert.That(File.Exists(Path.Combine(sandbox.Base, "Ethernet lab", "tcp.json"))).IsTrue();
-        await Assert.That(Directory.EnumerateFiles(Path.Combine(sandbox.Base), "*.name").Any()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, "Ethernet lab", "tcp.json"))).IsTrue();
+        await Assert.That(Directory.EnumerateFiles(profilesDir, "*.name").Any()).IsTrue();
         await Assert.That(created.Exit).IsEqualTo(0);
         await Assert.That(set.Exit).IsEqualTo(0);
         await Assert.That(storage.Length).IsEqualTo(100 + 1 + 16);
-        await Assert.That(File.Exists(Path.Combine(sandbox.Base, storage, "tcp.json"))).IsTrue();
-        await Assert.That(File.ReadAllText(Path.Combine(sandbox.Base, storage + ".name"))).IsEqualTo(name);
+        await Assert.That(File.Exists(Path.Combine(profilesDir, storage, "tcp.json"))).IsTrue();
+        await Assert.That(File.ReadAllText(Path.Combine(profilesDir, storage + ".name"))).IsEqualTo(name);
         await Assert.That(get.OutLines).IsEquivalentTo(["false"], CollectionOrdering.Matching);
         await Assert.That(list.OutLines).Contains(name);
         foreach (string entry in Directory.EnumerateFileSystemEntries(sandbox.Base, "*", SearchOption.AllDirectories))
@@ -174,7 +172,8 @@ internal sealed class CliProfileTests
 
         await Assert.That(results.Count(static result => result.Resolved)).IsEqualTo(commands);
         await Assert.That(results.All(static result => result.Error.Length == 0)).IsTrue();
-        await Assert.That(Directory.Exists(Path.Combine(sandbox.Base, "default"))).IsTrue();
+        await Assert.That(Directory.Exists(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default"))).IsTrue();
     }
 
     [Test]
@@ -192,7 +191,8 @@ internal sealed class CliProfileTests
         CliResult export = await sandbox.RunAsync("export", trace, "-o", sandbox.Combine("out.json"), "--profile", "Other");
 
         await Assert.That(set.Exit).IsEqualTo(0);
-        await Assert.That(File.Exists(Path.Combine(sandbox.Base, "default", "tcp.json"))).IsTrue();
+        await Assert.That(File.Exists(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default", "tcp.json"))).IsTrue();
         await Assert.That(get.OutLines).IsEquivalentTo(["false"], CollectionOrdering.Matching);
         await Assert.That(other.Exit).IsEqualTo(1);
         await Assert.That(other.ErrorMessages).IsEquivalentTo(
@@ -303,6 +303,35 @@ internal sealed class CliProfileTests
         await Assert.That(failed.ErrorMessages[0]).Contains("cannot be created");
         await Assert.That(first.Exit).IsEqualTo(0);
         await Assert.That(duplicate.Exit).IsEqualTo(1);
+    }
+
+    [Test, Property("Card", "TEST-PROFILE-FOLDER-NI")]
+    public async Task CliOperatesOnProfilesSubfolderAndAllowsApplicationProfileName()
+    {
+        using CliSandbox sandbox = new();
+        Directory.CreateDirectory(Path.Combine(sandbox.Base, "logs"));
+        Directory.CreateDirectory(Path.Combine(sandbox.Base, "webview"));
+
+        CliResult created = await sandbox.RunAsync("profile", "create", "application");
+        CliResult setProfile = await sandbox.RunAsync(
+            "settings", "set", _RelativeSetting, "false", "--profile", "application");
+        CliResult setApp = await sandbox.RunAsync(
+            "settings", "set", "settings.maxFileSize", "128MiB", "--scope", "application");
+        CliResult listed = await sandbox.RunAsync("profile", "list");
+
+        await Assert.That(created.Exit).IsEqualTo(0);
+        await Assert.That(setProfile.Exit).IsEqualTo(0);
+        await Assert.That(setApp.Exit).IsEqualTo(0);
+        await Assert.That(listed.OutLines).IsEquivalentTo(["application", "default"], CollectionOrdering.Matching);
+        await Assert.That(File.Exists(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "application", "tcp.json"))).IsTrue();
+        await Assert.That(File.Exists(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ApplicationFolderName, "settings.json"))).IsTrue();
+
+        CliResult renamed = await sandbox.RunAsync("profile", "rename", "application", "bench");
+        CliResult deleted = await sandbox.RunAsync("profile", "delete", "bench");
+        await Assert.That(renamed.Exit).IsEqualTo(0);
+        await Assert.That(deleted.Exit).IsEqualTo(0);
     }
 
     [Test]

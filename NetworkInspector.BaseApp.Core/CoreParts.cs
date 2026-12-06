@@ -84,8 +84,8 @@ internal sealed class CoreParts(ApplicationIdentity identity, StartMode mode, Ti
 /// <param name="Targets">The target instances.</param>
 /// <param name="Pipeline">The command pipeline.</param>
 /// <param name="Gate">The license gate.</param>
-/// <param name="Loader">The plugin loader.</param>
-/// <param name="Scan">The plugin scan (metadata only).</param>
+/// <param name="Loader">The plugin loader, or <see langword="null"/> when plugins are off.</param>
+/// <param name="Scan">The plugin scan (metadata only; empty when plugins are off).</param>
 /// <param name="Plugins">The plugin host.</param>
 /// <param name="Containment">The plugin seam.</param>
 /// <param name="Journal">The command journal.</param>
@@ -95,7 +95,7 @@ internal sealed class CoreParts(ApplicationIdentity identity, StartMode mode, Ti
 /// <param name="CloseImpact">The close impact providers.</param>
 /// <param name="Closing">The closing work of the application and the plugins.</param>
 internal sealed record CoreRuntime(TargetRegistry Targets, CommandPipeline Pipeline, LicenseGate Gate,
-    PluginLoader Loader, PluginScan Scan,
+    PluginLoader? Loader, PluginScan Scan,
     PluginHost Plugins, PluginContainment Containment, CommandJournal Journal, SettingsService Settings,
         ProfileService Profiles, UiRuntime Ui,
     CloseImpactRegistry CloseImpact, ClosingWorkRegistry Closing);

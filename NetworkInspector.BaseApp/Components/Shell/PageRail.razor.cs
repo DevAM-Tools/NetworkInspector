@@ -161,7 +161,8 @@ public partial class PageRail : IDisposable
         ? availability()
         : new PageAvailability(true, null);
 
-    /// <summary>The tooltip: the reason while disabled, the title while collapsed, else none.</summary>
+    /// <summary>The tooltip: the reason while disabled, else title and description when a description is declared (in
+    /// both collapsed and expanded states), or the title alone while collapsed.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The tooltip, or null.</returns>
     private string? _TipFor(PageDeclaration page)
@@ -171,9 +172,37 @@ public partial class PageRail : IDisposable
             return reason.Resolve(_Composition.Texts, _Language);
         }
 
+        string title = _TitleOf(page);
+        if (_DescriptionFor(page) is { Length: > 0 } description)
+        {
+            return title + "\n" + description;
+        }
+
         return Collapsed && !InDrawer
-            ? _TitleOf(page)
+            ? title
             : null;
+    }
+
+    /// <summary>The accessible description of a page entry in the window language: its disabled reason when disabled,
+    /// else its declared description, or <see langword="null"/> when none is declared.</summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The description, or null.</returns>
+    private string? _DescriptionFor(PageDeclaration page)
+    {
+        if (_Availability(page) is { Enabled: false, Reason: { } reason })
+        {
+            return reason.Resolve(_Composition.Texts, _Language);
+        }
+
+        if (page.Description is { } description)
+        {
+            string resolved = description.Resolve(_Composition.Texts, _Language);
+            return resolved.Length > 0
+                ? resolved
+                : null;
+        }
+
+        return null;
     }
 
     /// <summary>Whether a rail group shows as a divider: in the collapsed rail (icons only), never in the

@@ -113,7 +113,7 @@ public sealed class ClosingWorkTests
     [Test, Property("Card", "TEST-APP-CLOSING-WORK-OVERRUN")]
     public async Task HangingClosingWorkIsLeftAfterTheLimitAndTheOthersStillRun()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.EnablePlugins()
             .AddBuiltIn<ClosingTestPlugin>(),
             arguments: ["--set", "app.closingWait=1 s"]);
         await sample.AcceptLicensesAsync();

@@ -180,6 +180,11 @@ internal static class SettingsDescribe
             _Line(text, "Value", SettingValueText.Format(setting, setting.Value));
             _Line(text, "Default", SettingValueText.Format(setting, setting.DefaultValue));
             _Line(text, "Scope", SettingsCommand.ScopeName(scope));
+            if (setting.Placeholder is not null)
+            {
+                _Line(text, "Placeholder", setting.Placeholder);
+            }
+
             if (!string.IsNullOrEmpty(setting.Description))
             {
                 text.AppendLine().AppendLine("Description");
@@ -256,8 +261,14 @@ internal static class SettingsDescribe
     /// <param name="text">The text being built.</param>
     /// <param name="name">The field name.</param>
     /// <param name="value">The field value.</param>
-    private static void _Line(StringBuilder text, string name, string value) =>
-        text.Append("  ").Append((name + ":").PadRight(10)).Append(CliLogFile.SingleLine(value)).AppendLine();
+    private static void _Line(StringBuilder text, string name, string value)
+    {
+        string label = name + ":";
+        text.Append("  ")
+            .Append(label.Length < 10 ? label.PadRight(10) : label + " ")
+            .Append(CliLogFile.SingleLine(value))
+            .AppendLine();
+    }
 
     /// <summary>Appends a blank line, the heading, and the paragraph.</summary>
     /// <param name="text">The text being built.</param>
@@ -328,6 +339,11 @@ internal static class SettingsDescribe
             writer.WriteString("valueText", SettingValueText.Format(setting, setting.Value));
             writer.WriteString("defaultText", SettingValueText.Format(setting, setting.DefaultValue));
             writer.WriteString("description", setting.Description);
+            if (setting.Placeholder is not null)
+            {
+                writer.WriteString("placeholder", setting.Placeholder);
+            }
+
             writer.WriteEndObject();
             return;
         }

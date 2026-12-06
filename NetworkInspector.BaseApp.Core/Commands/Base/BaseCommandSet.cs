@@ -227,12 +227,13 @@ internal static class BaseCommandSet
     internal const string Owner = "Base";
 
     /// <summary>Registers the families of the core: messages, jobs, catalog, journal, application status, texts,
-    /// licenses,
-    /// plugins, settings, profiles, instances, actions, UI, popups, dashboard, widgets.</summary>
+    /// licenses, optional plugins, settings, profiles, instances, actions, UI, popups, dashboard, widgets.</summary>
     /// <param name="registry">The registry, not frozen yet.</param>
     /// <param name="services">What the handlers read.</param>
+    /// <param name="plugins">Whether plugins are enabled; when <see langword="false"/>, <c>plugins.list</c> is not
+    /// registered.</param>
     /// <exception cref="ArgumentException">An application command took a base command's name.</exception>
-    internal static void RegisterCore(CommandRegistry registry, BaseServices services)
+    internal static void RegisterCore(CommandRegistry registry, BaseServices services, bool plugins = true)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(services);
@@ -270,8 +271,11 @@ internal static class BaseCommandSet
         registry.Add(LicenseCommands.Text, licenses.TextAsync, Owner);
         registry.Add(LicenseCommands.Accept, licenses.AcceptAsync, Owner);
 
-        PluginCommandHandlers plugins = new(services);
-        registry.Add(PluginCommands.List, plugins.ListAsync, Owner);
+        if (plugins)
+        {
+            PluginCommandHandlers pluginHandlers = new(services);
+            registry.Add(PluginCommands.List, pluginHandlers.ListAsync, Owner);
+        }
 
         SettingsCommandHandlers settings = new(services);
         registry.Add(SettingsCommands.Read, settings.ReadAsync, Owner);

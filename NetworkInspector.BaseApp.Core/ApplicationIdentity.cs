@@ -237,12 +237,11 @@ public sealed record ApplicationIdentity(string Name, string DisplayName, string
     public string DefaultSettingsFolder() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), SettingsFolderName);
 
-    /// <summary>Name of the folder below the settings folder root that holds the attach records of running instances.
-    /// Reserved in the settings layout, so it never lists as a profile.</summary>
+    /// <summary>Name of the folder below the identity's default settings folder that holds the attach records of
+    /// running instances.</summary>
     /// <remarks>
-    /// Sync: <c>BaseFolders.Reserved</c> passes it in the reserved-folder list of the <c>SettingsStorageLayout</c>;
-    /// the
-    /// attach records of the web package write below it without composing the core.</remarks>
+    /// Sync: the attach records of the web package write below this folder without composing the core; profiles live
+    /// only under <see cref="SettingsStorageLayout.ProfilesFolderName"/>.</remarks>
     public const string AttachFolderName = "run";
 
     #endregion

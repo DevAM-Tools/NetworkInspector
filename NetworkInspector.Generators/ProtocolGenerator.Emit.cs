@@ -282,6 +282,22 @@ public sealed partial class ProtocolGenerator
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
                             + Invariant($" \"{_EscapeString(setting.DefaultValue)}\"{desc});"));
                         break;
+                    case "Path":
+                        {
+                            string filtersArg = setting.PathFilters is not null
+                                ? Invariant($", filters: {setting.PathFilters}")
+                                : "";
+                            string relativeArg = setting.AllowRelative
+                                ? ", allowRelative: true"
+                                : "";
+                            sb.AppendLine(
+                                Invariant($"        settings.RegisterSetting({_GloSetting}.Path(\"{_EscapeString(setting.Name)}\",")
+                                + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
+                                + Invariant($" \"{_EscapeString(setting.DefaultValue)}\",")
+                                + Invariant($" {_GloSettingPathKind}.{setting.PathKind}")
+                                + Invariant($"{filtersArg}{relativeArg}{desc}));"));
+                            break;
+                        }
                     case "F64":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterF64Setting(\"{_EscapeString(setting.Name)}\",")
@@ -431,6 +447,7 @@ public sealed partial class ProtocolGenerator
                         + Invariant($" ?? {setting.DefaultValue};"));
                     break;
                 case "String":
+                case "Path":
                     sb.AppendLine(
                         Invariant($"        {setting.FieldName} = builder.Settings.GetStringSetting(\"{_EscapeString(setting.Name)}\")")
                         + Invariant($" ?? \"{_EscapeString(setting.DefaultValue)}\";"));

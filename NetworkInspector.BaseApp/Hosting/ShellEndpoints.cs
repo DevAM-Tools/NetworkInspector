@@ -37,8 +37,11 @@ internal static class ShellEndpoints
             context.Response.Headers.CacheControl = "no-store";
             return Results.NoContent();
         });
-        _ = endpoints.MapGet("/_plugins/{name}/{**path}", (HttpContext context, string name, string? path) =>
-            _ServePluginFileAsync(context, composition, name, path ?? string.Empty));
+        if (composition.PluginsEnabled)
+        {
+            _ = endpoints.MapGet("/_plugins/{name}/{**path}", (HttpContext context, string name, string? path) =>
+                _ServePluginFileAsync(context, composition, name, path ?? string.Empty));
+        }
     }
 
     /// <summary>Serves one file of a loaded plugin.</summary>

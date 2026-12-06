@@ -35,7 +35,12 @@ public enum MenuPlace : byte
 public sealed record PageDeclaration(string Id, LocalText Title, string Icon, MenuPlace Place, int Order,
     bool ReachableBeforeAcceptance,
     Type? ParametersType, string Owner, LocalText? Badge = null, Func<PageAvailability>? Availability = null,
-        LocalText? Group = null);
+        LocalText? Group = null)
+{
+    /// <summary>Short explanation of what the page is for, shown under the title in the rail tooltip and read by
+    /// agents in English; <see langword="null"/> when none is declared.</summary>
+    public LocalText? Description { get; init; }
+}
 
 /// <summary>Whether a page is enabled now.</summary>
 /// <param name="Enabled">Whether it opens.</param>
@@ -688,17 +693,28 @@ public static class BasePages
     /// (<see cref="SettingsPageParameters"/>) and About (<see cref="AboutPageParameters"/>).</summary>
     public static IReadOnlyList<PageDeclaration> All { get; } =
     [
-        _Page(WelcomeId, LocalText.Of<BaseTexts>(static t => t.WelcomeTitle), 0, "house", false),
-        _Page(MessagesId, LocalText.Of<BaseTexts>(static t => t.MessagesTitle), 10, "message-square", false),
-        _Page(JobsId, LocalText.Of<BaseTexts>(static t => t.JobsTitle), 20, "list-checks", false),
-        _Page(CommandsId, LocalText.Of<BaseTexts>(static t => t.CommandsTitle), 30, "terminal", false),
-        _Page(PluginsId, LocalText.Of<BaseTexts>(static t => t.PluginsTitle), 40, "puzzle", false),
+        _Page(WelcomeId, LocalText.Of<BaseTexts>(static t => t.WelcomeTitle),
+            LocalText.Of<BaseTexts>(static t => t.WelcomeDescription), 0, "house", false),
+        _Page(MessagesId, LocalText.Of<BaseTexts>(static t => t.MessagesTitle),
+            LocalText.Of<BaseTexts>(static t => t.MessagesDescription), 10, "message-square", false),
+        _Page(JobsId, LocalText.Of<BaseTexts>(static t => t.JobsTitle),
+            LocalText.Of<BaseTexts>(static t => t.JobsDescription), 20, "list-checks", false),
+        _Page(CommandsId, LocalText.Of<BaseTexts>(static t => t.CommandsTitle),
+            LocalText.Of<BaseTexts>(static t => t.CommandsDescription), 30, "terminal", false),
+        _Page(PluginsId, LocalText.Of<BaseTexts>(static t => t.PluginsTitle),
+            LocalText.Of<BaseTexts>(static t => t.PluginsDescription), 40, "puzzle", false),
         new("settings", LocalText.Of<BaseTexts>(static t => t.SettingsTitle), "settings", MenuPlace.Base, 50, false,
             typeof(SettingsPageParameters),
-            BaseCommandSet.Owner),
+            BaseCommandSet.Owner)
+        {
+            Description = LocalText.Of<BaseTexts>(static t => t.SettingsDescription),
+        },
         new(AboutId, LocalText.Of<BaseTexts>(static t => t.AboutTitle), "info", MenuPlace.Base, 70, true,
             typeof(AboutPageParameters),
-            BaseCommandSet.Owner),
+            BaseCommandSet.Owner)
+        {
+            Description = LocalText.Of<BaseTexts>(static t => t.AboutDescription),
+        },
     ];
 
     /// <summary>The ids of the base pages, in rail order.</summary>
@@ -707,12 +723,17 @@ public static class BasePages
     /// <summary>One base page.</summary>
     /// <param name="id">The id.</param>
     /// <param name="title">The title.</param>
+    /// <param name="description">What the page is for.</param>
     /// <param name="order">The order.</param>
     /// <param name="icon">The icon.</param>
     /// <param name="beforeAcceptance">Whether it opens before acceptance.</param>
     /// <returns>The declaration.</returns>
-    private static PageDeclaration _Page(string id, LocalText title, int order, string icon, bool beforeAcceptance) =>
-        new(id, title, icon, MenuPlace.Base, order, beforeAcceptance, null, BaseCommandSet.Owner);
+    private static PageDeclaration _Page(string id, LocalText title, LocalText description, int order, string icon,
+        bool beforeAcceptance) =>
+        new(id, title, icon, MenuPlace.Base, order, beforeAcceptance, null, BaseCommandSet.Owner)
+        {
+            Description = description,
+        };
 }
 
 /// <summary>The availability of one plugin page: a reader gets the last finished answer at once and never waits for

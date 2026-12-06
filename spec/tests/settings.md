@@ -243,7 +243,7 @@ Cards that prove the settings system: declarations, scopes, pending values, prob
 
 ### TEST-SETTINGS-EDITORS
 
-- **Proves:** REQ-SETTINGS-EDITORS
+- **Proves:** REQ-SETTINGS-PATH-EDITORS
 - **Class:** happy
 - **Layer:** UI
 - **Content:** The Profile tab shows `ui.menuCollapsed` as a switch, `ui.theme` as a choice with dark before light, `ui.scale` as a choice of the twelve steps 90 % to 200 %, and `sample.greeting` on the Application tab as a text input; the user opens `plugins.paths` on the Application tab. The user adds folder A through the file browser and types the absolute path of folder B; adding A again is refused with a sentence next to the editor and the list keeps two entries. After Apply, `settings.read` returns `plugins.paths` as A, B in the shown order. Catches a wrong editor per type, a duplicate entry, or an order that changes on Apply.
@@ -252,7 +252,7 @@ Cards that prove the settings system: declarations, scopes, pending values, prob
 
 ### TEST-SETTINGS-PATHS-UNTRUSTED
 
-- **Proves:** REQ-SETTINGS-EDITORS
+- **Proves:** REQ-SETTINGS-PATH-VALUES
 - **Class:** trust-boundary
 - **Layer:** unit
 - **Content:** `settings.set` runs from origin `rest` with scope `application` and key `plugins.paths` for the lists `plugins`, `../x`, and one absolute path twice. Each is refused with a sentence naming the key, the entry, and the rule (absolute paths only, no duplicates), and the pending set stays empty; two different absolute paths are accepted in the given order. Catches relative or duplicate paths accepted from an agent that bypasses the editor.
@@ -344,4 +344,142 @@ Cards that prove the settings system: declarations, scopes, pending values, prob
 - **Class:** boundary
 - **Layer:** UI
 - **Content:** An agent sets `sample.greeting` to 10,000 characters without a space and adds a path of 250 characters to `plugins.paths`. At 320 px and at 1920 px the Settings page does not scroll sideways, each row stays within 40 rem, the long value can be edited and cleared, and the path shows shortened with its full text in a tooltip. Catches a long value that widens the page or cannot be reached.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-SCOPE-EXPLAINED
+
+- **Proves:** REQ-SETTINGS-SCOPE-EXPLAINED
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On Settings, the Profile tab tooltip names `default`, then after creating and switching to `work` names `work`, then after switching back names `default`; the Application tab tooltip explains that values apply to every profile; the `counter:1` tab tooltip starts with `Counter 1 · Front door` and states that values apply to this instance; all three localize in German. Catches unexplained scope tabs or stale profile names in tooltips.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-GROUP-DESCRIPTION
+
+- **Proves:** REQ-SETTINGS-GROUP-DESCRIPTION
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On Settings (Application tab), the sample group with a 300-character description renders its description on a single ellipsized line without widening the Settings page, shows the full 300-character English text in its tooltip in both English and German, and exposes `groupDescription` in `settings.read`; the sample group with no description renders no `[data-test=group-description]` element. Catches missing group descriptions, column widening, empty description rows, or translated setting texts.
+- **State:** active · **Status:** ✅
+
+
+### TEST-SETTINGS-PATH-TYPES
+
+- **Proves:** REQ-SETTINGS-PATH-TYPES
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Valid `Path` and `PathArray` declarations read back `PathKind`, `PathFilters`, and `AllowsRelativePath`; six broken declarations (unknown kind, filters on `Folder`, malformed filter, duplicate filter ignoring case, control character in default, relative default when disallowed / duplicate default on `PathArray`) throw `ArgumentException` naming setting and rule; `PathArray` has no `allowRelative` parameter. Catches missing path metadata or broken declarations accepted.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-TYPES-STORED
+
+- **Proves:** REQ-SETTINGS-PATH-TYPES
+- **Class:** happy
+- **Layer:** unit
+- **Content:** A settings file written as plain JSON string and JSON string array loads unchanged when keys are declared as `Path` and `PathArray`; a path containing a comma round-trips through JSON and text forms. Catches incompatible persisted formats or broken comma escaping.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-VALUES
+
+- **Proves:** REQ-SETTINGS-PATH-VALUES
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** Control characters, relative paths where disallowed, bare `\\` / `\\server` on Windows, and lexically duplicate list entries (`C:/a` vs `C:\a\`, `..` normalization) are refused with one sentence naming key, value, and rule across Settings and REST `settings.set`; empty single paths and relative single paths when allowed are accepted. Catches inconsistent path validation across entry points.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-VALUES-STORED
+
+- **Proves:** REQ-SETTINGS-PATH-VALUES
+- **Class:** trust-boundary
+- **Layer:** unit
+- **Content:** Persisted files holding a control character, a disallowed relative path, or a lexically duplicate path list load as the default value with one load warning each. Catches tampered settings files injecting invalid paths.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-VALUES-CLI
+
+- **Proves:** REQ-SETTINGS-PATH-VALUES
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `ni settings set` resolves relative entries against its working directory on `PathArray` and on `Path` without `AllowsRelativePath`, keeps relative entries on `Path` with `AllowsRelativePath`, and refuses control characters and lexical duplicates with exit code 1. Catches CLI relative-resolution or refusal regressions.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-READ
+
+- **Proves:** REQ-SETTINGS-PATH-READ
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `settings.read` over REST returns `type`, `pathKind`, `pathFilters`, and `allowsRelativePath` for `plugins.paths` and `sample.importFile` and omits those fields on non-path rows; `ni settings list --json` returns them for `someip.config_file` and omits them on non-path entries. Catches missing or leaking path facts on agent and CLI JSON surfaces.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-DECLARED
+
+- **Proves:** REQ-SETTINGS-PATH-DECLARED
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `settings.read` verifies `plugins.paths`, `access.agentReadFolders`, `access.agentWriteFolders`, `sample.importFile`, and `sample.exportFolders` are declared as `Path`/`PathArray` with expected kinds, filters, and relative flags; `ni settings list --json` verifies `can.config_file`, `pdu_transport.config_file`, `someip.config_file`, and `signal_message.config_file` are declared as `Path` (`existingFile`, `["*.json"]`, relative allowed). Catches shipped path settings left as plain text.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-EDITORS
+
+- **Proves:** REQ-SETTINGS-PATH-EDITORS
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On Settings (Application tab), `sample.importFile` shows one `File…` button that opens the file browser in the documents folder when empty and in the current file's folder with `*.json` filter when set, committing the chosen file as pending; `sample.exportFolders` shows only `Folder…` (no `File…`). Catches missing single-path pickers, wrong start folder, or wrong picker set.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PATH-BOTH-PICKERS
+
+- **Proves:** REQ-SETTINGS-PATH-EDITORS
+- **Class:** happy
+- **Layer:** UI
+- **Content:** `plugins.paths` (`FileOrFolder`) renders both `Folder…` and `File…` buttons passing `*.dll`; a `NewFile` setting (`test.export.file`, `*.csv`) renders `File…` opening in Save mode with the current file name pre-filled and commits the chosen path. Catches missing save-mode suggestion or missing dual pickers.
+- **State:** active · **Status:** ✅
+
+
+### TEST-SETTINGS-NETWORK-PATHS
+
+- **Proves:** REQ-SETTINGS-NETWORK-PATHS
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** Agents (`rest`, `mcp`) are refused on `access.networkPaths`; `--set access.networkPaths=true` and `CoreBuilder.NetworkPathsDefault = true` open network access; a pending change does not open access until applied; over a recording `IFileProbe`, `NetworkPaths.IsNetworkPath` classifies UNC, `\\?\UNC\`, `\\.\UNC\`, unknown device forms (`\\?\Volume{...}`, `\\?\GLOBALROOT\...`), network drives, local links (rooted, relative, NT, 63-hop limit, unreadable segment) without contacting targets, and returns false outside Windows with zero probe calls. Catches classifier bypasses or agent privilege escalation.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-NETWORK-EDITORS
+
+- **Proves:** REQ-SETTINGS-NETWORK-EDITORS
+- **Class:** trust-boundary
+- **Layer:** UI
+- **Content:** On Windows with `access.networkPaths` off, typing `\\server\share\in.json` into `sample.importFile` or `sample.exportFolders` is refused naming `access.networkPaths` without contacting `server`; a stored share shows `data-test=setting-network-note`, remains removable, and opens the file browser in a local fallback folder with a note; turning `access.networkPaths` on removes the refusal. Catches path editors contacting or silently accepting network paths while the switch is off.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PLACEHOLDER
+
+- **Proves:** REQ-SETTINGS-PLACEHOLDER
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Declaring a placeholder on all twelve supported setting factories and every matching `SettingsRegistrar` method reads back through `Setting.Placeholder` and `ReadOnlySettingView.Placeholder`; empty, whitespace-only, and control-character (`\n`, `\r`, `\t`, `\0`) placeholders throw `ArgumentException` naming the setting; `Bool`, `Enum`, `EnumWithMetadata`, and `FromLimit` expose no placeholder parameter; saving a setting whose value is empty never writes the placeholder text to JSON and reloading keeps the empty value. Catches broken placeholder validation, missing factory support, or placeholder text leaking into saved values.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PLACEHOLDER-CLI
+
+- **Proves:** REQ-SETTINGS-PLACEHOLDER
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `ni settings list --json` emits `placeholder` for `plugins.paths` and omits it for settings without one; `ni settings describe plugins.paths` prints a `Placeholder:` line in text format and emits `"placeholder"` in `--format json`; REST `settings.read` returns `placeholder` marked in `untrusted` on `sample.greeting` and omits it when null, and `OptionFormSession.Rows()` carries declared placeholders. Catches missing CLI or agent placeholder output or missing untrusted classification.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PLACEHOLDER-SHOWN
+
+- **Proves:** REQ-SETTINGS-PLACEHOLDER-SHOWN
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On Settings (Application tab), clearing `sample.greeting` reveals `e.g. Hello, world` as placeholder while keeping its visible label and accessible description; typing replaces the hint and clearing + applying saves an empty string (never the placeholder); `sampleplugin.greeting` and `plugins.paths` show their declared placeholders; the `New counter` option form shows placeholders on `sample.counter.name` and `sample.counter.startValue`; at 320 px width no input overflows horizontally. Catches placeholders not rendered, stored as values, hiding labels, or overflowing narrow screens.
+- **State:** active · **Status:** ✅
+
+### TEST-SETTINGS-PLACEHOLDER-BASE
+
+- **Proves:** REQ-SETTINGS-PLACEHOLDER-BASE
+- **Class:** happy
+- **Layer:** UI
+- **Content:** Walking every Settings tab (Profile, Application, counter instance) and the `New counter` option form verifies that every non-limit text-input setting (`<input type="text">`) carries a non-empty English `placeholder` attribute. Catches any base, plugin-loader, or sample text-input setting shipped without a placeholder.
 - **State:** active · **Status:** ✅

@@ -441,22 +441,30 @@ public partial class SettingsPage : IDisposable
         ? new TargetInstanceId(scope.Kind, instance)
         : null;
 
-    /// <summary>The tooltip of a tab: the instance badge's tooltip for an instance scope, else none (the tab's
-    /// text names it).</summary>
+    /// <summary>The tooltip of a tab: explains where its values apply (naming the active profile for Profile, every
+    /// profile for Application, and the instance badge tooltip plus the instance scope line for an instance
+    /// scope).</summary>
     /// <param name="scope">The scope.</param>
-    /// <returns>The text, or null.</returns>
-    /// <remarks>Read at each render; a rename re-renders the tabs through <see cref="_OnInstance"/>.</remarks>
-    private string? _TabTip(SettingScopeId scope)
+    /// <returns>The tooltip text.</returns>
+    /// <remarks>Read at each render; a profile switch or instance rename re-renders the tabs.</remarks>
+    private string _TabTip(SettingScopeId scope)
     {
-        if (_InstanceOf(scope) is not { } instance)
+        if (scope == SettingScopeId.Profile)
         {
-            return null;
+            return _T.ProfileScopeTip(_Composition.Profiles.Active);
         }
 
+        if (scope == SettingScopeId.Application)
+        {
+            return _T.ApplicationScopeTip;
+        }
+
+        TargetInstanceId instance = _InstanceOf(scope)!.Value;
         InstanceFace? face = _Composition.Targets.TryGetFace(instance, out InstanceFace? found)
             ? found
             : null;
-        return InstanceBadge.TipOf(_Composition, _View?.Language ?? "en", instance, face);
+        string badgeTip = InstanceBadge.TipOf(_Composition, _View?.Language ?? "en", instance, face);
+        return badgeTip + "\n" + _T.InstanceScopeTip;
     }
 
     /// <summary>An instance changed its name or color on any thread: one coalesced refresh renews the tabs'

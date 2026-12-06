@@ -16,7 +16,7 @@ internal sealed class CliSettingsTests
     private static Dictionary<string, byte[]> _SettingsFiles(string settingsBase)
     {
         Dictionary<string, byte[]> files = new(StringComparer.Ordinal);
-        foreach (string folder in new[] { "application", "default", "CAN", "Other" })
+        foreach (string folder in new[] { "application", SettingsStorageLayout.ProfilesFolderName })
         {
             string path = Path.Combine(settingsBase, folder);
             if (!Directory.Exists(path))
@@ -115,7 +115,7 @@ internal sealed class CliSettingsTests
 
         await Assert.That(list.Exit).IsEqualTo(0);
         await Assert.That(list.OutLines)
-            .Contains(Invariant($"application  plugins.paths  StringArray  {JsonSerializer.Serialize(new[] { sandbox.Combine("sample") })}"));
+            .Contains(Invariant($"application  plugins.paths  PathArray  {JsonSerializer.Serialize(new[] { sandbox.Combine("sample") })}"));
         await Assert.That(list.OutLines).Contains("application  plugins.startTimeout  Limit  2 min");
         await Assert.That(list.OutLines).Contains("application  sample.greeting  String  Hello from Sample.Protocol");
         await Assert.That(list.OutLines).Contains("profile  tcp.relative_sequence_numbers  Bool  true");
@@ -191,7 +191,9 @@ internal sealed class CliSettingsTests
 
         // The smallest limit is 1 KiB, so the stored file is padded with trailing white space (still valid JSON) to
         // exceed it.
-        File.AppendAllText(Path.Combine(sandbox.Base, "default", "tcp.json"), new string(' ', 2048));
+        File.AppendAllText(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default", "tcp.json"),
+            new string(' ', 2048));
 
         // A limit below the size of the file: Load skips it with a warning, and the stored flag must not read it
         // either.
@@ -223,7 +225,9 @@ internal sealed class CliSettingsTests
         using CliSandbox sandbox = new();
         await sandbox.RunAsync("profile", "create", "CAN");
         await sandbox.RunAsync("profile", "create", "Other");
-        File.WriteAllText(Path.Combine(sandbox.Base, "Other", "tcp.json"), """{"tcp.max_tracked_streams": 5000}""");
+        File.WriteAllText(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "Other", "tcp.json"),
+            """{"tcp.max_tracked_streams": 5000}""");
         await sandbox.SetPluginPathsAsync(sandbox.CopyPlugin(_TestPluginsName, "test-plugins"));
         Dictionary<string, byte[]> before = _SettingsFiles(sandbox.Base);
 
@@ -236,8 +240,9 @@ internal sealed class CliSettingsTests
         await Assert.That(set.Exit).IsEqualTo(0);
         string[] changed = [.. after.Keys.Where(key => !before.TryGetValue(key, out byte[]? old) || !old.SequenceEqual(
             after[key]))];
-        await Assert.That(changed).IsEquivalentTo(["CAN/tcp.json"], CollectionOrdering.Matching);
-        JsonObject can = JsonNode.Parse(after["CAN/tcp.json"]) as JsonObject ?? throw new InvalidOperationException("not an object");
+        await Assert.That(changed).IsEquivalentTo(["profiles/CAN/tcp.json"], CollectionOrdering.Matching);
+        JsonObject can = JsonNode.Parse(after["profiles/CAN/tcp.json"]) as JsonObject
+            ?? throw new InvalidOperationException("not an object");
         await Assert.That(can.Count).IsEqualTo(1);
         await Assert.That(list.OutLines).Contains("profile  tcp.relative_sequence_numbers  Bool  false");
         await Assert.That(reset.OutLines).IsEquivalentTo(["tcp.relative_sequence_numbers = true (default)"], CollectionOrdering.Matching);
@@ -258,7 +263,9 @@ internal sealed class CliSettingsTests
         await Assert.That(application.OutLines).IsEquivalentTo(["1"], CollectionOrdering.Matching);
         await Assert.That(profile.OutLines).IsEquivalentTo(["1"], CollectionOrdering.Matching);
         await Assert.That(set.Exit).IsEqualTo(0);
-        await Assert.That(File.Exists(Path.Combine(sandbox.Base, "default", "test.healthy.json"))).IsTrue();
+        await Assert.That(File.Exists(
+            Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default", "test.healthy.json")))
+            .IsTrue();
         await Assert.That(File.Exists(Path.Combine(sandbox.Base, "application", "test.healthy.json"))).IsFalse();
     }
 
@@ -273,7 +280,7 @@ internal sealed class CliSettingsTests
         await sandbox.RunAsync("profile", "create", "CAN");
         await sandbox.RunAsync("settings", "set", "tcp.relative_sequence_numbers", "false", "--profile", "CAN");
         await sandbox.RunAsync("settings", "set", "tcp.max_tracked_streams", "5000", "--profile", "CAN");
-        string file = Path.Combine(sandbox.Base, "CAN", "tcp.json");
+        string file = Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "CAN", "tcp.json");
 
         await sandbox.RunAsync("settings", "reset", "tcp.relative_sequence_numbers", "--profile", "CAN");
         JsonObject afterFirst = JsonNode.Parse(File.ReadAllText(file)) as JsonObject
@@ -290,15 +297,14 @@ internal sealed class CliSettingsTests
     {
         using CliSandbox sandbox = new();
         await sandbox.RunAsync("profile", "create", "CAN");
-        string[] before = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption
-            .AllDirectories)];
+        string canFolder = Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "CAN");
+        string[] before = [.. Directory.EnumerateFileSystemEntries(canFolder, "*", SearchOption.AllDirectories)];
 
         CliResult reset = await sandbox.RunAsync("settings", "reset", "tcp.relative_sequence_numbers", "--profile", "CAN");
 
         await Assert.That(reset.Exit).IsEqualTo(0);
         await Assert.That(reset.OutLines).IsEquivalentTo(["tcp.relative_sequence_numbers = true (default)"], CollectionOrdering.Matching);
-        string[] after = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption
-            .AllDirectories)];
+        string[] after = [.. Directory.EnumerateFileSystemEntries(canFolder, "*", SearchOption.AllDirectories)];
         await Assert.That(after).IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 

@@ -48,20 +48,25 @@ internal sealed class SettingsProfilesTests
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(Directory.Exists(folder.Combine("CAN"))).IsTrue();
+        await Assert.That(Directory.Exists(Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "CAN")))
+            .IsTrue();
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["CAN"],
             CollectionOrdering.Matching);
         await Assert.That(SettingsProfiles.Exists(folder.Path, TestLayout.Default, "can")).IsTrue();
     }
 
     [Test]
-    public async Task ReservedHiddenAndInvalidFoldersAreNeverListed()
+    public async Task TopLevelAndHiddenOrInvalidFoldersAreNeverListed()
     {
         using SettingsTempFolder folder = new();
-        foreach (string name in new[] { "application", "logs", "plugins-data", "app", ".hidden", "bad@name", "Presets" })
+        foreach (string name in new[] { "application", "logs", "plugins-data", "app", "webview" })
         {
             Directory.CreateDirectory(folder.Combine(name));
         }
+
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
+        Directory.CreateDirectory(Path.Combine(profilesDir, ".hidden"));
+        Directory.CreateDirectory(Path.Combine(profilesDir, "bad@name"));
 
         _Create(folder.Path, "CAN");
 
@@ -96,15 +101,13 @@ internal sealed class SettingsProfilesTests
     }
 
     [Test]
-    public async Task InvalidAndReservedNamesGiveTheRuleMessages()
+    public async Task InvalidNamesGiveTheRuleMessages()
     {
         using SettingsTempFolder folder = new();
 
-        SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, "application", null, out string? reserved);
         SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, "a/b", null, out string? slash);
         SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, "NUL", null, out string? device);
 
-        await Assert.That(reserved).IsEqualTo("Profile name 'application': application is reserved.");
         await Assert.That(slash).IsEqualTo("Profile name 'a/b': letters, digits, space, dot, dash, and underscore only.");
         await Assert.That(device).IsEqualTo("Profile name 'NUL': NUL is reserved by the operating system.");
         await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Any()).IsFalse();
@@ -119,19 +122,21 @@ internal sealed class SettingsProfilesTests
     {
         using SettingsTempFolder folder = new();
         _Create(folder.Path, "CAN");
-        File.WriteAllText(folder.Combine("CAN/tcp.json"), """{"tcp.x": 1}""");
-        Directory.CreateDirectory(folder.Combine("CAN/deep/er"));
-        File.WriteAllBytes(folder.Combine("CAN/deep/er/blob.bin"), [1, 2, 3, 0, 255]);
-        File.WriteAllText(folder.Combine("CAN/.settings.lock"), "locked");
+        string canDir = Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "CAN");
+        string labDir = Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "Lab");
+        File.WriteAllText(Path.Combine(canDir, "tcp.json"), """{"tcp.x": 1}""");
+        Directory.CreateDirectory(Path.Combine(canDir, "deep", "er"));
+        File.WriteAllBytes(Path.Combine(canDir, "deep", "er", "blob.bin"), [1, 2, 3, 0, 255]);
+        File.WriteAllText(Path.Combine(canDir, ".settings.lock"), "locked");
 
         bool created = SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, "Lab", "CAN", out string? error);
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(File.ReadAllText(folder.Combine("Lab/tcp.json"))).IsEqualTo("""{"tcp.x": 1}""");
-        await Assert.That(File.ReadAllBytes(folder.Combine("Lab/deep/er/blob.bin"))).IsEquivalentTo(new byte[] { 1, 2, 3, 0, 255 },
-            CollectionOrdering.Matching);
-        await Assert.That(File.Exists(folder.Combine("Lab/.settings.lock"))).IsFalse();
+        await Assert.That(File.ReadAllText(Path.Combine(labDir, "tcp.json"))).IsEqualTo("""{"tcp.x": 1}""");
+        await Assert.That(File.ReadAllBytes(Path.Combine(labDir, "deep", "er", "blob.bin")))
+            .IsEquivalentTo(new byte[] { 1, 2, 3, 0, 255 }, CollectionOrdering.Matching);
+        await Assert.That(File.Exists(Path.Combine(labDir, ".settings.lock"))).IsFalse();
     }
 
     [Test]
@@ -157,7 +162,8 @@ internal sealed class SettingsProfilesTests
     {
         using SettingsTempFolder folder = new();
         _Create(folder.Path, "Lab");
-        File.WriteAllText(folder.Combine("Lab/tcp.json"), "{}");
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
+        File.WriteAllText(Path.Combine(profilesDir, "Lab", "tcp.json"), "{}");
 
         bool renamed = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Lab", "Bench", out string? error);
 
@@ -165,7 +171,7 @@ internal sealed class SettingsProfilesTests
         await Assert.That(error).IsNull();
         await Assert.That(SettingsProfiles.Exists(folder.Path, TestLayout.Default, "Bench")).IsTrue();
         await Assert.That(SettingsProfiles.Exists(folder.Path, TestLayout.Default, "Lab")).IsFalse();
-        await Assert.That(File.Exists(folder.Combine("Bench/tcp.json"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, "Bench", "tcp.json"))).IsTrue();
     }
 
     [Test]
@@ -178,14 +184,14 @@ internal sealed class SettingsProfilesTests
 
         bool toExisting = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Lab", "bench", out string? existing);
         bool fromMissing = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Nope", "X", out string? missing);
-        bool toInvalid = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Lab", "logs", out string? invalid);
+        bool toInvalid = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Lab", "NUL", out string? invalid);
 
         await Assert.That(toExisting).IsFalse();
         await Assert.That(existing).IsEqualTo("Profile 'bench' already exists.");
         await Assert.That(fromMissing).IsFalse();
         await Assert.That(missing).IsEqualTo("Profile 'Nope' does not exist.");
         await Assert.That(toInvalid).IsFalse();
-        await Assert.That(invalid).IsEqualTo("Profile name 'logs': logs is reserved.");
+        await Assert.That(invalid).IsEqualTo("Profile name 'NUL': NUL is reserved by the operating system.");
         await Assert.That(_Snapshot(folder.Path)).IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 
@@ -194,7 +200,8 @@ internal sealed class SettingsProfilesTests
     {
         using SettingsTempFolder folder = new();
         _Create(folder.Path, "Bench");
-        File.WriteAllText(folder.Combine("Bench/tcp.json"), "{}");
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
+        File.WriteAllText(Path.Combine(profilesDir, "Bench", "tcp.json"), "{}");
 
         bool renamed = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, "Bench", "BENCH", out string? error);
 
@@ -202,7 +209,7 @@ internal sealed class SettingsProfilesTests
         await Assert.That(error).IsNull();
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["BENCH"],
             CollectionOrdering.Matching);
-        await Assert.That(File.Exists(folder.Combine("BENCH/tcp.json"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, "BENCH", "tcp.json"))).IsTrue();
     }
 
     #endregion
@@ -215,13 +222,14 @@ internal sealed class SettingsProfilesTests
         using SettingsTempFolder folder = new();
         string longName = string.Concat(Enumerable.Repeat("long name ", 26))[..256].TrimEnd();
         string storage = StorageNames.ToStorageName(longName);
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
 
         bool created = SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, longName, null, out string? error);
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(Directory.Exists(folder.Combine(storage))).IsTrue();
-        await Assert.That(File.Exists(folder.Combine(storage + ".name"))).IsTrue();
+        await Assert.That(Directory.Exists(Path.Combine(profilesDir, storage))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, storage + ".name"))).IsTrue();
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([longName],
             CollectionOrdering.Matching);
 
@@ -230,8 +238,8 @@ internal sealed class SettingsProfilesTests
 
         await Assert.That(renamed).IsTrue();
         await Assert.That(renameError).IsNull();
-        await Assert.That(File.Exists(folder.Combine(storage + ".name"))).IsFalse();
-        await Assert.That(Directory.Exists(folder.Combine(storage))).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, storage + ".name"))).IsFalse();
+        await Assert.That(Directory.Exists(Path.Combine(profilesDir, storage))).IsFalse();
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["Short"],
             CollectionOrdering.Matching);
     }
@@ -243,7 +251,7 @@ internal sealed class SettingsProfilesTests
         string longName = new('z', 200);
         string storage = StorageNames.ToStorageName(longName);
         SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, longName, null, out _);
-        File.Delete(folder.Combine(storage + ".name"));
+        File.Delete(Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, storage + ".name"));
 
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEmpty();
     }
@@ -260,6 +268,7 @@ internal sealed class SettingsProfilesTests
         _Create(folder.Path, "CAN");
         _Create(folder.Path, longName);
         string storage = StorageNames.ToStorageName(longName);
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
 
         bool deletedLong = SettingsProfiles.TryDelete(folder.Path, TestLayout.Default, longName, out string? error);
         bool deletedLast = SettingsProfiles.TryDelete(folder.Path, TestLayout.Default, "CAN", out string? lastError);
@@ -267,10 +276,10 @@ internal sealed class SettingsProfilesTests
 
         await Assert.That(deletedLong).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(File.Exists(folder.Combine(storage + ".name"))).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, storage + ".name"))).IsFalse();
         await Assert.That(deletedLast).IsFalse();
         await Assert.That(lastError).IsEqualTo("Profile 'CAN' is the last profile and cannot be deleted.");
-        await Assert.That(Directory.Exists(folder.Combine("CAN"))).IsTrue();
+        await Assert.That(Directory.Exists(Path.Combine(profilesDir, "CAN"))).IsTrue();
         await Assert.That(deletedMissing).IsFalse();
         await Assert.That(missingError).IsEqualTo("Profile 'Nope' does not exist.");
     }
@@ -309,13 +318,14 @@ internal sealed class SettingsProfilesTests
             : firstName.ToLowerInvariant();
         await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([winner],
             CollectionOrdering.Matching);
-        await Assert.That(Directory.EnumerateDirectories(folder.Path).Count()).IsEqualTo(1);
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
+        await Assert.That(Directory.EnumerateDirectories(profilesDir).Count()).IsEqualTo(1);
         string storageName = StorageNames.ToStorageName(winner);
         if (StorageNames.IsMapped(storageName))
         {
-            await Assert.That(File.ReadAllText(folder.Combine(storageName + ".name"))).IsEqualTo(winner);
+            await Assert.That(File.ReadAllText(Path.Combine(profilesDir, storageName + ".name"))).IsEqualTo(winner);
         }
-        await Assert.That(Directory.EnumerateFiles(folder.Path, "*.tmp")).IsEmpty();
+        await Assert.That(Directory.EnumerateFiles(profilesDir, "*.tmp")).IsEmpty();
     }
 
     [Test]

@@ -221,6 +221,20 @@ internal sealed class RunningSample : ISampleRun
         params string[] arguments) =>
         StartAppAsync("SampleApplicationPath", environment, arguments);
 
+    /// <summary>Starts the application of <paramref name="pathKey"/> on a folder the caller owns (the instance never
+    /// deletes it); otherwise as <see cref="StartAppAsync"/>.</summary>
+    /// <param name="pathKey">The metadata key of the apphost path.</param>
+    /// <param name="folder">The settings folder.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <returns>The running application.</returns>
+    public static async Task<RunningSample> StartAppInFolderAsync(string pathKey, string folder,
+        params string[] arguments)
+    {
+        RunningSample app = await _StartAsync(folder, arguments, pathKey).ConfigureAwait(false);
+        app._OwnsFolder = false;
+        return app;
+    }
+
     /// <summary>Starts the sample on a folder the caller owns (the sample never deletes it); otherwise as
     /// <see cref="StartAsync"/>.</summary>
     /// <param name="folder">The settings folder.</param>
@@ -471,6 +485,41 @@ internal sealed class RunningSample : ISampleRun
     public Task<ProcessResult> RunVerbWithEnvironmentAsync(string? standardInput, IReadOnlyList<KeyValuePair<string,
         string>> environment,
         params string[] arguments) => RunToEndAsync(SettingsPath, standardInput, environment, arguments);
+
+    /// <summary>Runs the application of <paramref name="pathKey"/> to the end on a folder (bounded at 60 s, killing
+    /// the process tree on overrun).</summary>
+    /// <param name="pathKey">The metadata key of the apphost path.</param>
+    /// <param name="folder">The settings folder.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <returns>The result.</returns>
+    internal static async Task<ProcessResult> RunAppToEndAsync(string pathKey, string folder, params string[] arguments)
+    {
+        ProcessStartInfo start = _StartInfo(folder, arguments, withBrowserOption: IsStart(arguments), pathKey);
+        using Process process = Process.Start(start)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
+        Task<string> error = process.StandardError.ReadToEndAsync();
+        process.StandardInput.Close();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // Process already exited between WaitAsync and Kill.
+            }
+
+            throw;
+        }
+
+        return new ProcessResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(
+            false));
+    }
 
     /// <summary>Runs the sample to the end on a folder.</summary>
     /// <param name="folder">The settings folder.</param>

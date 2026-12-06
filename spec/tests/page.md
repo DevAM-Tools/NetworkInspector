@@ -118,3 +118,11 @@ Cards that prove the page contract, pages added and removed while running, navig
 - **Layer:** UI
 - **Content:** The licenses are not accepted. The user clicks About and Settings in the rail and opens the address of About: the popup stays above everything and no page opens; after Accept the same click opens About. Catches a page reachable past the gate.
 - **State:** active · **Status:** ✅
+
+### TEST-PAGE-DESCRIPTION
+
+- **Proves:** REQ-PAGE-DESCRIPTION
+- **Class:** happy
+- **Layer:** UI
+- **Content:** With the sample running, the test walks every base rail entry (Welcome, Dashboard, Messages, Jobs, Commands, Plugins, Settings, About) and the sample's `counter` page in both collapsed and expanded rail states, in English and in German: each tooltip carries the localized title on line 1 and a non-empty localized description on line 2, and `ui.pages` returns each page's English description. Catches missing page descriptions, tooltips omitted when expanded, or untranslated German descriptions.
+- **State:** active · **Status:** ✅

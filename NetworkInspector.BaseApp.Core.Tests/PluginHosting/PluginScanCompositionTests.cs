@@ -19,7 +19,7 @@ internal sealed class PluginScanCompositionTests
         string q = Path.Combine(folder, "Q.dll");
         File.Copy(source, p);
         File.Copy(source, q);
-        string[] paths = [folder, p, folder + Path.DirectorySeparatorChar];
+        string[] paths = [folder, p];
         using TempFolder settings = new();
 
         await using CoreComposition core = await TestComposition.BuildAsync(settings.Path, TestComposition

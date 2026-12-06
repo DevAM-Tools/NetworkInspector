@@ -359,6 +359,28 @@ internal static class SettingsCommand
                     SettingValueJson.Write(writer, setting, setting.DefaultValue);
                     writer.WriteString("description", setting.Description);
                     writer.WriteString("activation", setting.Activation.ToString());
+                    if (setting.Type is SettingType.Path or SettingType.PathArray)
+                    {
+                        if (setting.PathKind is { } pathKind)
+                        {
+                            writer.WriteString("pathKind", JsonNamingPolicy.CamelCase.ConvertName(pathKind.ToString()));
+                        }
+
+                        writer.WriteStartArray("pathFilters");
+                        foreach (string filter in setting.PathFilters)
+                        {
+                            writer.WriteStringValue(filter);
+                        }
+
+                        writer.WriteEndArray();
+                        writer.WriteBoolean("allowsRelativePath", setting.AllowsRelativePath);
+                    }
+
+                    if (setting.Placeholder is not null)
+                    {
+                        writer.WriteString("placeholder", setting.Placeholder);
+                    }
+
                     writer.WriteBoolean("stored", entry.Stored);
                     writer.WriteBoolean("orphan", false);
                 }
@@ -450,26 +472,54 @@ internal static class SettingsCommand
         }
 
         Setting setting = match.Setting;
-        // The text length limit of the manager of this scope applies: the text comes from the command line.
-        if (!SettingValueText.TryParse(setting, text, match.Manager.Limits.MaxTextLength, out SettingValue value,
-            out SettingProblem? problem))
+        // Relative paths on path lists and on single paths that refuse relative entries are resolved against the base
+        // directory of the run (the current directory) before validation, so a stored path always names one place.
+        // Empty entries and entries with control characters are left untouched so the setting rules refuse them with
+        // the standard wording.
+        SettingValue value;
+        if (setting.Type == SettingType.PathArray)
         {
-            io.Error.WriteLine("Error: " + problem);
-            return (int)ExitCode.ArgumentError;
-        }
+            Setting raw = Setting.StringArray(setting.Name, setting.UiName, setting.GroupName, []);
+            if (!SettingValueText.TryParse(raw, text, match.Manager.Limits.MaxTextLength, out SettingValue parsed,
+                out SettingProblem? problem))
+            {
+                io.Error.WriteLine("Error: " + problem);
+                return (int)ExitCode.ArgumentError;
+            }
 
-        // Relative paths are resolved against the base directory of the run (the current directory) before they are
-        // stored,
-        // because a stored path must mean one place: a relative path in a settings file would point somewhere else for
-        // every
-        // later run from another directory. Empty entries are left as they are.
-        if (string.Equals(name, PluginPathsSetting.Name, StringComparison.Ordinal) && value.TryGetAsStringArray(
-            out string[] paths))
+            if (parsed.TryGetAsStringArray(out string[] paths))
+            {
+                string baseDirectory = io.BaseDirectory;
+                value = SettingValue.StringArray([.. paths.Select(path => _ResolveRelative(path, baseDirectory))]);
+            }
+            else
+            {
+                value = parsed;
+            }
+        }
+        else if (setting.Type == SettingType.Path && !setting.AllowsRelativePath)
         {
-            string baseDirectory = io.BaseDirectory;
-            value = SettingValue.StringArray([.. paths.Select(path => path.Length == 0
-                ? path
-                : Path.GetFullPath(path, baseDirectory))]);
+            Setting raw = Setting.String(setting.Name, setting.UiName, setting.GroupName, string.Empty);
+            if (!SettingValueText.TryParse(raw, text, match.Manager.Limits.MaxTextLength, out SettingValue parsed,
+                out SettingProblem? problem))
+            {
+                io.Error.WriteLine("Error: " + problem);
+                return (int)ExitCode.ArgumentError;
+            }
+
+            value = parsed.TryGetAsString(out string path)
+                ? SettingValue.String(_ResolveRelative(path, io.BaseDirectory))
+                : parsed;
+        }
+        else
+        {
+            // The text length limit of the manager of this scope applies: the text comes from the command line.
+            if (!SettingValueText.TryParse(setting, text, match.Manager.Limits.MaxTextLength, out value,
+                out SettingProblem? problem))
+            {
+                io.Error.WriteLine("Error: " + problem);
+                return (int)ExitCode.ArgumentError;
+            }
         }
 
         // The setting validates the value (range, shape) and keeps it as pending; a refusal comes back as a problem,
@@ -591,7 +641,30 @@ internal static class SettingsCommand
         error.WriteLine("  -h, --help            Show this help message");
         error.WriteLine();
         error.WriteLine("Values: true/false, numbers, hex bytes (0A1B), enumeration names, text, and arrays as JSON ([1,2]) or comma lists.");
-        error.WriteLine("Relative paths in plugins.paths are stored as full paths. A stored value of a plugin that is not loaded is JSON.");
+        error.WriteLine("Relative paths for path lists and absolute path settings are stored as full paths. A stored value of a plugin that is not loaded is JSON.");
+    }
+
+    /// <summary>Resolves a relative path without control characters against <paramref name="baseDirectory"/>; empty
+    /// strings, entries with control characters, and already-qualified paths are returned unchanged.</summary>
+    /// <param name="path">The candidate path text.</param>
+    /// <param name="baseDirectory">The working directory of the command.</param>
+    /// <returns>The resolved path, or <paramref name="path"/> unchanged.</returns>
+    private static string _ResolveRelative(string path, string baseDirectory)
+    {
+        if (path.Length == 0 || Path.IsPathFullyQualified(path))
+        {
+            return path;
+        }
+
+        foreach (char ch in path)
+        {
+            if (char.IsControl(ch))
+            {
+                return path;
+            }
+        }
+
+        return Path.GetFullPath(path, baseDirectory);
     }
 
     #endregion

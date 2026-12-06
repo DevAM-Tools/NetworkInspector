@@ -79,10 +79,10 @@ Cards that prove the base requirements: packages, identity, the UI-free core, fa
 
 ### TEST-BASE-MINIMAL-START
 
-- **Proves:** REQ-BASE-MINIMAL-START
+- **Proves:** REQ-BASE-MINIMAL-PAGES
 - **Class:** happy
 - **Layer:** UI
-- **Content:** The minimal test application states only its identity. The user starts it, accepts the licenses in the popup, and opens Welcome, Messages, Jobs, Commands, Plugins, Settings, and About from the page rail; each shows its heading and no fault card, and About shows the licenses. Catches a base page or service that only works when the application adds own content.
+- **Content:** The minimal test application states only its identity. The user starts it, accepts the licenses in the popup, and opens Welcome, Messages, Jobs, Commands, Settings, and About from the page rail (six base pages, no Plugins); each shows its heading and no fault card, and About shows the licenses. Catches a base page or service that only works when the application adds own content, or a Plugins page shown while plugins are off.
 - **Out:** the gate before acceptance (TEST-LICENSE-GATE)
 - **State:** active · **Status:** ✅
 

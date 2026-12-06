@@ -384,12 +384,15 @@ public static class SomeIpRegistration
         SomeIpSettings defaults = SomeIpSettings.Default;
 
         _Check(
-            registrar.RegisterStringSetting(
+            registrar.RegisterSetting(Setting.Path(
                 ConfigFileSetting,
                 "Configuration File",
                 GroupName,
                 defaultValue: string.Empty,
-                description: "Path of the SOME/IP service description (JSON). It names services, methods and clients and describes payloads. Empty means no description: messages are decoded at header level."),
+                SettingPathKind.ExistingFile,
+                filters: ["*.json"],
+                allowRelative: true,
+                description: "Path of the SOME/IP service description (JSON). It names services, methods and clients and describes payloads. Empty means no description: messages are decoded at header level.")),
             ConfigFileSetting,
             warnings);
 

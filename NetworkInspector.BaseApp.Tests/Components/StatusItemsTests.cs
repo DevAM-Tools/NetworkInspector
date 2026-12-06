@@ -497,7 +497,8 @@ public sealed class BaseStatusItemsRunTests
         await Assert.That(agent).IsNotNull();
         await Assert.That(agent!.Icon).IsEqualTo(Icons.Commands);
         await Assert.That(agent.Tooltip).IsEqualTo("Connected agents\nREST · status-reads/1.0");
-        await Assert.That(profile).IsEqualTo(new StatusValue("default", Icons.Profile, StatusState.None, "Profile"));
+        await Assert.That(profile).IsEqualTo(new StatusValue("default", Icons.Profile, StatusState.None,
+            new BaseTexts().StatusProfileTip));
         await Assert.That(language).IsEqualTo(new StatusValue("EN", null, StatusState.None, "Language"));
         await Assert.That(german!.Tooltip).IsEqualTo("Sprache");
         await Assert.That(germanBusy.Text).IsEqualTo("beschäftigt");

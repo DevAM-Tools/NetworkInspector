@@ -29,11 +29,13 @@ public sealed record UiStateResult([property: UntrustedText] JsonElement Parts, 
 /// <param name="Parameters">The camel-case names of the page's typed parameters (a deep link's query keys); empty
 /// without.</param>
 /// <param name="Group">The English text of the page's rail group, or null for a page without one.</param>
+/// <param name="Description">The English description of what the page is for, or null when none is declared.</param>
 public sealed record PageItem(string Id, [property: UntrustedText] string Title, string Icon, MenuPlace Place,
     int Order, bool Enabled,
     [property: UntrustedText] string? DisabledReason, bool ReachableBeforeAcceptance,
         [property: UntrustedText] string? Badge, string Owner,
-    IReadOnlyList<string> Parameters, [property: UntrustedText] string? Group);
+    IReadOnlyList<string> Parameters, [property: UntrustedText] string? Group,
+    [property: UntrustedText] string? Description = null);
 
 /// <summary>The answer of <c>ui.pages</c>.</summary>
 /// <param name="Pages">The pages in menu order.</param>
@@ -229,7 +231,8 @@ internal sealed class UiCommandHandlers(BaseServices services)
                     ? null
                     : availability.Reason?.Resolve(services.Texts, _AgentLanguage), page.ReachableBeforeAcceptance,
                 page.Badge?.Resolve(services.Texts, _AgentLanguage), page.Owner, _ParameterNames(page.ParametersType),
-                page.Group?.Resolve(services.Texts, _AgentLanguage)));
+                page.Group?.Resolve(services.Texts, _AgentLanguage),
+                page.Description?.Resolve(services.Texts, _AgentLanguage)));
         }
 
         return ValueTask.FromResult(CommandResult.Ok(new PageListResult(items, ui.Pages.StartPage, ui.Pages.OpenPage

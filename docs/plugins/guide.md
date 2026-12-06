@@ -776,8 +776,9 @@ and formats are [`NetworkInspector.BuiltInPlugins`](../../NetworkInspector.Built
 [loader README](../../NetworkInspector.Plugins.Loader/README.md) shows the sequence: register the plugin settings and
 limits, scan, load, build stacks with the registry, start, run, stop.
 
-An application on the base ([NetworkInspector.BaseApp](../../NetworkInspector.BaseApp/README.md)) gets steps 2–4 from the base:
-it declares the kind with `builder.AddPluginKind`, and the base scans, shows, loads, starts, guards, and stops its plugins.
+An application on the base ([NetworkInspector.BaseApp](../../NetworkInspector.BaseApp/README.md)) keeps plugins off by
+default and gets steps 2–4 once it calls `builder.EnablePlugins()`: it declares at least one kind on the returned setup,
+and the base scans, shows, loads, starts, guards, and stops its plugins.
 
 ### 14.1 Define the kind
 
@@ -794,10 +795,11 @@ public sealed class SamplePluginBuilder : WebPluginBuilder
 }
 ```
 
-The application declares it once (`SampleApplication.Configure`):
+The application opts in and declares the kind once (`SampleApplication.Configure`):
 
 ```csharp
-builder.AddPluginKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
+PluginSetup plugins = builder.EnablePlugins();
+plugins.AddKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
 ```
 
 ### 14.2 Write a plugin of the kind
@@ -877,11 +879,15 @@ inspected once, the license popup lists them before any of their code runs, and 
 containment apply as to any plugin. Declare each folder once, relative to the application's folder:
 
 ```csharp
-builder.Core.PluginKinds.AddApplicationFolder("plugins/sample");
+PluginSetup plugins = builder.EnablePlugins();
+plugins.AddApplicationFolder("plugins/sample");
 ```
 
 - The folder must stay inside the application's folder: an empty or rooted path, a `..` segment, the application's folder itself,
   and a folder declared twice are refused at configure time with an `ArgumentException` that names the folder.
+- On Windows, the application's own plugin folders are scanned regardless of `access.networkPaths`; network entries in
+  `plugins.paths` are opened only while `access.networkPaths` is on at start (otherwise they appear as `failed` rows without
+  contacting the share).
 - A missing folder is a `failed` row, as a missing entry of `plugins.paths` is; the other plugins load.
 - The Plugins page and `plugins.list` show the origin of every row: `builtIn`, `application` (an application folder), or
   `setting` (`plugins.paths`). A file both name keeps the origin `application`, because the application folders are read first.

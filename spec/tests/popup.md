@@ -228,3 +228,20 @@ browser, and agent file access.
     rule, and a restriction that also blocks allowed folders.
 - **Out:** traversal, links, and write folders (TEST-POPUP-FILE-BROWSER-RESTRICT).
 - **State:** active · **Status:** ✅
+
+
+### TEST-POPUP-FILE-NETWORK
+
+- **Proves:** REQ-POPUP-FILE-NETWORK
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** On Windows with `access.networkPaths` off, `files.list`, `FileBrowserRules.Check`, and `FileBrowser` refuse UNC shares, network drives, and links to shares with `NotAllowed` naming `access.networkPaths` and zero file-system calls on the probe; a caller's `NetworkPermission.Deny` refuses with `NetworkDenied` even when the switch is on and even when an agent answers the popup; an agent's `ui.popup.open` forces `Network = FollowSwitch`; `FileBrowser` falls back through documents, home, and system drive root with a note when a start folder is refused; turning `access.networkPaths` on allows listing through the probe. Catches file-browser network leaks or ignored caller restrictions.
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-AGENT-NETWORK
+
+- **Proves:** REQ-POPUP-AGENT-NETWORK
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** On Windows with `access.networkPaths` off, agent commands (`rest`, `mcp`, `cli`, `replay`) targeting a UNC share or network drive fail with `NotAllowed` naming `access.networkPaths` even when `access.restrictAgentFiles` is off or lists a network folder, and pending `access.networkPaths` values do not open access. Catches agent file access bypassing the network-paths switch.
+- **State:** active · **Status:** ✅

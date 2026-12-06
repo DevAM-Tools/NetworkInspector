@@ -57,22 +57,28 @@
                     }
                 </ul>
                 <div class="ni-list-editor-add">
-                    <input class="ni-input" type="text" aria-label="@_T.Add" placeholder="@(_IsPathList ? _T.PathPlaceholder : null)" @bind="_NewItem"
+                    <input class="ni-input" type="text" aria-label="@_T.Add" aria-describedby="@_DescribedBy"
+                           placeholder="@(Row.Placeholder ?? (_IsPathList ? _T.PathPlaceholder : null))" @bind="_NewItem"
                            @bind:event="oninput" @onkeydown="_OnAddKeyAsync" />
                     <button type="button" class="ni-button" @onclick="_AddTypedAsync">@_T.Add</button>
-                    @if (_IsPathList)
+                    @foreach (FileBrowserMode mode in PickersOf(Row.PathKind))
                     {
-                        <button type="button" class="ni-button" data-tip="@_T.AddFolderTip"
-                                @onclick="() => _BrowseAsync(FileBrowserMode.Folder)">@_T.FolderButton</button>
-                        <button type="button" class="ni-button" data-tip="@_T.AddFileTip"
-                                @onclick="() => _BrowseAsync(FileBrowserMode.Open)">@_T.FileButton</button>
+                        FileBrowserMode pickMode = mode;
+                        <button type="button" class="ni-button" data-tip="@PickerTip(pickMode, isList: true, _T)"
+                                @onclick="() => _BrowseAsync(pickMode)">@_PickerLabel(pickMode)</button>
                     }
                 </div>
                 break;
             default:
                 <div class="ni-input-row">
                     <input class="ni-input" type="text" id="@_InputId" aria-describedby="@_DescribedBy" aria-invalid="@(_Problem is null ? null : "true")"
-                           value="@_Text" @onchange="_OnTextAsync" />
+                           placeholder="@Row.Placeholder" value="@_Text" @onchange="_OnTextAsync" />
+                    @foreach (FileBrowserMode mode in PickersOf(Row.PathKind))
+                    {
+                        FileBrowserMode pickMode = mode;
+                        <button type="button" class="ni-button" data-tip="@PickerTip(pickMode, isList: false, _T)"
+                                @onclick="() => _BrowseAsync(pickMode)">@_PickerLabel(pickMode)</button>
+                    }
                     @if (Row.Limit is { } limit)
                     {
                         <span class="ni-field-unit">@limit.Unit</span>
@@ -87,6 +93,10 @@
                     }
                 </div>
                 break;
+        }
+        @foreach (string note in _NetworkNotes)
+        {
+            <p class="ni-field-note" data-test="setting-network-note">@note</p>
         }
         @if (_Problem is not null)
         {

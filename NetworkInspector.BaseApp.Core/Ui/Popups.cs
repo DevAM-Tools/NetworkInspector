@@ -759,6 +759,14 @@ public sealed class PopupService
             return CommandResult.Fail<PopupOpened>(readError);
         }
 
+        // Security: an agent opening the file browser cannot override the network permission; it always follows the
+        // switch.
+        if (ReferenceEquals(type, BasePopups.FileBrowser) && parameters is FileBrowserParameters browser
+            && AgentFileAccess.IsAgent(origin) && browser.Network != NetworkPermission.FollowSwitch)
+        {
+            parameters = browser with { Network = NetworkPermission.FollowSwitch };
+        }
+
         // Security: parameters a view cannot show are refused here, before they reach the shared stack and every
         // window.
         if (await type.RunParametersCheckAsync(parameters).ConfigureAwait(false) is { } refused)

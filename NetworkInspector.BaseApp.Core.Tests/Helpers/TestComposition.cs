@@ -55,23 +55,24 @@ internal static class TestComposition
 
     /// <summary>Defines the test kind and adds the given plugins as built-ins.</summary>
     /// <param name="builder">The builder.</param>
-    /// <param name="plugins">Adds the plugins (calls of <see cref="PluginKindRegistry.AddBuiltIn{TPlugin}"/>).</param>
-    internal static void WithTestKind(CoreBuilder builder, Action<PluginKindRegistry> plugins)
+    /// <param name="plugins">Adds the plugins (calls of <see cref="CorePluginSetup.AddBuiltIn{TPlugin}"/>).</param>
+    internal static void WithTestKind(CoreBuilder builder, Action<CorePluginSetup> plugins)
     {
-        TestPluginBuilder.Define(builder.PluginKinds);
-        plugins(builder.PluginKinds);
+        CorePluginSetup setup = builder.EnablePlugins();
+        TestPluginBuilder.Define(setup);
+        plugins(setup);
     }
 
     /// <summary>Composes the core with the test kind and the given built-ins.</summary>
     /// <param name="folder">The settings folder.</param>
     /// <param name="plugins">Adds the built-ins.</param>
     /// <returns>The composition.</returns>
-    internal static ValueTask<CoreComposition> ComposeWithAsync(string folder, Action<PluginKindRegistry> plugins) =>
+    internal static ValueTask<CoreComposition> ComposeWithAsync(string folder, Action<CorePluginSetup> plugins) =>
         BuildAsync(folder, builder => WithTestKind(builder, plugins));
 
     /// <summary>Defines the test kind without built-ins (plugins come from the path scan).</summary>
     /// <param name="builder">The builder.</param>
-    internal static void WithTestKindOnly(CoreBuilder builder) => TestPluginBuilder.Define(builder.PluginKinds);
+    internal static void WithTestKindOnly(CoreBuilder builder) => TestPluginBuilder.Define(builder.EnablePlugins());
 
     /// <summary>Accepts the licenses as the person and loads the plugins.</summary>
     /// <param name="core">The composition.</param>

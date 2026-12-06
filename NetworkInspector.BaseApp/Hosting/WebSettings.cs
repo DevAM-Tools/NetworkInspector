@@ -39,7 +39,7 @@ internal static class WebSettings
         {
             _ = registrar.RegisterSetting(Setting.I64(Port, "Port", "app", defaultPort, 1024, 65535,
                 "The preferred port on 127.0.0.1; a taken port falls back to a free one. Ignored while app.portAuto is on. Read at start.",
-                SettingActivation.Restart));
+                SettingActivation.Restart, placeholder: "e.g. 5000"));
 
             // A switch of its own, not a special value of app.port: the stored number stays a plain port in its range,
             // so turning the

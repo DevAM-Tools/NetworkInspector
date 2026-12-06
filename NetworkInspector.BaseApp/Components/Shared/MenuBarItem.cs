@@ -16,4 +16,13 @@ namespace NetworkInspector.BaseApp.Components.Shared;
 /// <param name="Target">The target instance <c>kind:instance</c> of the command, or null.</param>
 /// <seealso cref="MenuBar"/>
 public sealed record MenuBarItem(string Key, string Label, string? CommandName = null, string? ParametersJson = null,
-    IReadOnlyList<MenuBarItem>? Children = null, string? Target = null);
+    IReadOnlyList<MenuBarItem>? Children = null, string? Target = null)
+{
+    /// <summary>Tooltip text shown on hover, keyboard focus, and long press, and exposed as the accessible
+    /// description; <see langword="null"/> for none.</summary>
+    public string? Tooltip { get; init; }
+
+    /// <summary>When non-null, disables a leaf entry and shows this reason as its tooltip and accessible
+    /// description.</summary>
+    public string? DisabledReason { get; init; }
+}

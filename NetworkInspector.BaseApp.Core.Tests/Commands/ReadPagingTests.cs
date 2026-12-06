@@ -225,7 +225,8 @@ public sealed class PagedCommandsTests
     public async Task EveryPagedCommandTakesPageSizeAndCursor()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
         _ = await core.Commands.Run(LicenseCommands.Accept, new LicenseAcceptParameters(core.Licenses.Hash));
         core.Messages.Emit(MessageType.Info, "paged", "one");
         core.Messages.Emit(MessageType.Info, "paged", "two");

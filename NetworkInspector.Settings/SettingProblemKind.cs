@@ -27,4 +27,8 @@ public enum SettingProblemKind : byte
 
     /// <summary>A value text is longer than <see cref="SettingsLimits.MaxTextLength"/> allows.</summary>
     TextTooLong,
+
+    /// <summary>A path value holds a control character, is relative where not allowed, or repeats a path in a
+    /// list.</summary>
+    InvalidPath,
 }

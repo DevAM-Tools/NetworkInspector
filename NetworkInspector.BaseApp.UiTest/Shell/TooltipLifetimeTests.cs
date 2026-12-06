@@ -126,13 +126,13 @@ public sealed class TooltipLifetimeTests : JourneyTest
         bool focusMoved = await tool.EvaluateAsync<bool>("e => document.activeElement !== e");
         string? describedAfterTab = await tool.GetAttributeAsync("aria-describedby");
 
-        await Assert.That(rested).IsEqualTo("Dashboard");
+        await Assert.That(rested).StartsWith("Dashboard");
         await Assert.That(bottom - top).IsGreaterThan(0).Because("the tooltip must cover part of the next entry below the pointer");
         await Assert.That(x).IsGreaterThanOrEqualTo(tip.X).And.IsLessThanOrEqualTo(tip.X + tip.Width);
         await Assert.That(x).IsGreaterThanOrEqualTo(to.X).And.IsLessThanOrEqualTo(to.X + to.Width);
         await Assert.That(underShownTip).IsEqualTo(next);
         await Assert.That(move[0]).IsEqualTo(next);
-        await Assert.That(move[1]).IsNotEqualTo("Dashboard");
+        await Assert.That(move[1]).IsNotEqualTo(rested);
         await Assert.That(underPointer).IsEqualTo(next);
         await Assert.That(byTab).IsEqualTo(text);
         await Assert.That(afterEscape).IsEqualTo(string.Empty);

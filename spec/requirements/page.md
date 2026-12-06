@@ -51,6 +51,16 @@ A page is a declaration plus a view. The base pages use the same contract as app
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/Shell.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/Shell.razor.cs) `Shell`; [`NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs) `LicenseEntries`
+- **REQ-PAGE-DESCRIPTION** — Pages shall be able to declare an optional localized description; every base page (including
+    the dashboard page when enabled) shall carry one in English and German; the page rail shall show title and
+    description as the entry's tooltip in both collapsed and expanded states (and in the drawer), while disabled pages
+    keep their disabled reason; `ui.pages` shall expose each page's English description.
+  - **Done when:** A UI test walks every base page entry in the rail (collapsed and expanded, English and German) and
+    the sample's `counter` page, checks each tooltip shows title and description, and reads the English descriptions via
+    `ui.pages`.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/Pages.cs`](../../NetworkInspector.BaseApp.Core/Ui/Pages.cs) `PageDeclaration.Description`, `BasePages.All`; [`NetworkInspector.BaseApp/Components/Shell/PageRail.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/PageRail.razor.cs) `PageRail._TipFor`; [`NetworkInspector.BaseApp.Core/Commands/Base/UiCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/UiCommands.cs) `PageItem.Description`
 ## Retired
 
 - **REQ-PAGE-ABOUT** — The system shall offer About as one page, reachable before license acceptance, with a program card

@@ -143,7 +143,7 @@ internal sealed class CliPluginsListTests
     }
 
     [Test]
-    public async Task ARelativeEntryInTheFileIsSkippedWithOneWarningAndTheOthersLoad()
+    public async Task ARelativeEntryInTheFileFallsBackToDefaultWithOneWarning()
     {
         using CliSandbox sandbox = new();
         string sample = sandbox.CopyPlugin("Sample.Protocol", "sample");
@@ -156,8 +156,10 @@ internal sealed class CliPluginsListTests
         await Assert.That(list.Exit).IsEqualTo(0);
         string[] warnings = [.. list.ErrorLines.Where(static line => line.StartsWith("Warning settings:", StringComparison.Ordinal))];
         await Assert.That(warnings.Length).IsEqualTo(1);
-        await Assert.That(warnings[0]).Contains("'relative/folder' is not a full path and is ignored");
-        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  -  networkinspector  Loaded");
+        await Assert.That(warnings[0]).Contains("plugins.paths");
+        await Assert.That(warnings[0]).Contains("'relative/folder'");
+        await Assert.That(warnings[0]).Contains("fully qualified");
+        await Assert.That(list.Out).DoesNotContain("Sample.Protocol");
     }
 
     [Test]

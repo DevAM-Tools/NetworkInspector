@@ -22,7 +22,7 @@ public sealed class ApplicationFolderRulesTests
     public async Task ApplicationPluginsPassTheHostTheNameAndTheFolderRule()
     {
         string newer = TestPluginFolders.Of("AppFolderNewerVariant");
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.EnablePlugins()
             .AddApplicationFolder(_Folder),
             arguments: ["--set", TestPluginFolders.PathsOverride(newer)]);
 

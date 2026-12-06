@@ -306,8 +306,11 @@ accepting commands, stop the gate's watcher, save the UI state, stop jobs, stop 
 **Invariants.** The repeat path is lock-free and allocation-free. A slot's count word holds the arrival count while live and its
 bitwise complement once retired, so a repeat never counts on a removed entry. Every message is kept (in a type count), removed by
 the ring (in `MessageCounts.Removed`), or deleted by a person; there is no rate limit. The list is in arrival order, and a view
-never copies it. The core never calls `SettingsManager.Save()`; a run override is never written. Every root folder that is not a
-profile is listed in `BaseFolders.Reserved`. The core references no web, desktop, or extensions framework
+never copies it. The core never calls `SettingsManager.Save()`; a run override is never written. Profiles live only under
+`<settings folder>/profiles/<name>`; nothing at the top of the settings folder is listed as a profile, and any valid
+folder name is allowed inside `profiles/`. Plugins stay completely off (no scan, no load, no plugin settings, limits,
+pages, commands, status fields, license groups, or `/_plugins/` routes) unless the application calls `EnablePlugins()`
+with at least one plugin kind. The core references no web, desktop, or extensions framework
 (`CoreDependencyTests`). Every submission writes exactly one `CommandLog` entry, refusals included. A handler exception never
 reaches the answer: the caller gets `Failed` with a fixed sentence, the hub gets the exception. Every answer object with text from files, plugins, or other
 clients carries `untrusted` naming those members (`UntrustedMarks`, a modifier of `BaseJson.Options`, so every surface gets it).
@@ -331,20 +334,25 @@ popup ids are never reused in a run. A store value is written before the count t
 notice pairs a count with the generation of the store it was read from, and within one generation counts never fall. Dashboard entries of a missing plugin are kept in the layout and the file. Decisions:
 [`log-file-per-process.md`](decisions/log-file-per-process.md), [`typed-texts.md`](decisions/typed-texts.md),
 [`plugin-in-process.md`](decisions/plugin-in-process.md), [`list-row-heights.md`](decisions/list-row-heights.md),
-[`tooltip-follows-target.md`](decisions/tooltip-follows-target.md).
+[`tooltip-follows-target.md`](decisions/tooltip-follows-target.md), [`profiles-folder.md`](decisions/profiles-folder.md),
+[`plugin-opt-in.md`](decisions/plugin-opt-in.md), [`network-paths-rule.md`](decisions/network-paths-rule.md).
 
 **Popup answers and agent files.** An accepted `ui.popup.answer` closes the popup and writes the type's answer command to the
 `PopupService` answer channel; one loop (started with the composition, ended in the shutdown) runs it with the answerer's origin.
 Invariant: no command runs inside the `ui.popup.answer` handler (it would wait on queue `app` for itself). `AgentFileAccess` reads
 the live application settings on every call and is the one check of an agent's path (`files.list`, the file browser answer,
-`dashboard.export`, `dashboard.import`, `journal.replay`, `sample.import`).
+`dashboard.export`, `dashboard.import`, `journal.replay`, `sample.import`). On Windows, `NetworkPaths` classifies every UNC form,
+unknown device form, network drive, and symlink/junction chain (up to 63 hops, fail closed) without contacting targets; while
+`access.networkPaths` is off, `AgentFileAccess` refuses network paths before any file-system touch regardless of
+`access.restrictAgentFiles`, and `PluginLoaderOptions.PathRefusal` enforces the same rule at plugin scan (exempting the
+application's own plugin folders).
 
 **Security (residual).** In-process containment covers exceptions and hangs (a hung call is abandoned, not stopped); a plugin's settings
 registration and its views are contained against exceptions only, because an abandoned registration would keep writing into the
 live settings and a view runs on its window's renderer. An unhandled
 exception on a thread a plugin created, an `async void` method that throws, a stack overflow, and out of memory end the process;
-.NET offers no way to contain them in one process. A link created between the agent file check and the use of the path (by a
-process of the same user) passes the check.
+.NET offers no way to contain them in one process. A link or network drive created between the file or network check and the use
+of the path (by a process of the same user) passes the check.
 
 **Easy to miss.** The group `limits` of the Settings page is a page group (`SettingsPageModel`), not a settings group: a limit
 row keeps its own settings group in `settings.read`.
@@ -363,7 +371,8 @@ order (`Sync:`). The last segment of an option form's field key is the result pr
 `NewCounterResult.StartValue`, `Sync:` in the sample). The log file name pattern is written by `LogFile.TryOpen` and the rotation and parsed by the trim (`Sync:` in
 `LogFile`). A repeat does not move its entry; agents page messages by id, not by version. Rejected for the message list: a rate
 bucket (it drops messages), an order by last arrival (a repeat would reorder every page), a copy per refresh (cost grows with the
-list). `ApplicationIdentity.AttachFolderName` and `BaseFolders.Run` name one reserved folder. `CommandScope` is async-local: a
+list). `ApplicationIdentity.AttachFolderName` and `BaseFolders.Run` name the attach-record folder below the identity's default
+application data folder (`UseSettingsFolder` changes only the settings root, not attach records). `CommandScope` is async-local: a
 command that submits to the queue it runs on (directly or through a chain A → B → A) is refused with `InvalidState` instead of
 waiting for itself. The factories of `CommandResult<T>` live on the non-generic `CommandResult` (CA1000). Plugin-owned means
 `RegisteredCommand.PluginName` (the unique plugin name), never the owner text, which is a display name and may repeat.

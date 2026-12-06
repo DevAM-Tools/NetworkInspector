@@ -175,6 +175,14 @@ Cards that prove how an application on the base starts, runs, ends, and keeps it
 - **Content:** The user's default settings location is redirected to temporary folder D, the working directory is temporary folder W, and the sample runs with `--settings-path T`, the journal on, the token on, a profile created, licenses accepted, a widget moved, a command-line call attached (the token piped in with `--token-stdin`). After exit, W is empty, D holds only the attach record below the identity's folder, and every other new file lies below T. In the release gate the same run with `--desktop` also leaves the WebView data folder below the identity's folder in D and nothing else new outside T. Catches files written to the working directory or the default location against the path the user chose.
 - **State:** active · **Status:** ✅
 
+### TEST-APP-SETTINGS-ROOT
+
+- **Proves:** REQ-APP-SETTINGS-ROOT
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `CoreBuilder.UseSettingsFolder` refuses empty and relative paths with `ArgumentException`; an application configured with `UseSettingsFolder(A)` writes its settings and `profiles/default` to A; running with `--settings-path B` writes to B and leaves A untouched; a chosen path pointing to an existing file ends the start with exit code 1; on Windows a chosen settings folder on a network drive starts with `access.networkPaths` off. Catches ignored folder configuration or relative paths slipping through.
+- **State:** active · **Status:** ✅
+
 ### TEST-APP-UI-STATE-SAVED
 
 - **Proves:** REQ-APP-UI-STATE-SAVED

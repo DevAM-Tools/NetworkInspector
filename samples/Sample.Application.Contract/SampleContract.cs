@@ -20,7 +20,7 @@ public sealed class SamplePluginBuilder : WebPluginBuilder
     {
     }
 
-    /// <summary>The factory the sample passes to <see cref="BaseApplicationBuilder.AddPluginKind"/>.</summary>
+    /// <summary>The factory the sample passes to <see cref="PluginSetup.AddKind{TPlugin, TBuilder}"/>.</summary>
     /// <param name="plugin">The plugin.</param>
     /// <param name="core">The core handle.</param>
     /// <param name="web">The web handle.</param>

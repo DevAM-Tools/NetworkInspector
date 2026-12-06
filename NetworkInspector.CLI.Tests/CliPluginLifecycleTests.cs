@@ -140,8 +140,9 @@ internal sealed class CliPluginLifecycleTests
     public async Task AProfileFileThatCannotBeLoadedIsReportedOnceByTheCommandsThatBuildAStack()
     {
         using CliSandbox sandbox = new();
-        Directory.CreateDirectory(Path.Combine(sandbox.Base, "default"));
-        File.WriteAllText(Path.Combine(sandbox.Base, "default", "tcp.json"), "{ this is not json");
+        string defaultProfile = Path.Combine(sandbox.Base, SettingsStorageLayout.ProfilesFolderName, "default");
+        Directory.CreateDirectory(defaultProfile);
+        File.WriteAllText(Path.Combine(defaultProfile, "tcp.json"), "{ this is not json");
 
         CliResult export = await sandbox.RunAsync("export", "random:count=2", "-o", sandbox.Combine("x.json"));
         CliResult convert = await sandbox.RunAsync("convert", "random:count=2", "-o", sandbox.Combine("x.pcapng"));

@@ -69,6 +69,52 @@ public sealed class StringSettingAttribute(string name, string uiName, string gr
 }
 
 /// <summary>
+/// Marks a string field as a path setting that is registered and loaded at startup.
+/// </summary>
+/// <remarks>Initializes a new path setting attribute.</remarks>
+/// <param name="name">Machine-readable setting name.</param>
+/// <param name="uiName">Human-readable UI name.</param>
+/// <param name="groupName">Setting group name.</param>
+/// <param name="kind">What the path names: an existing file, a new file, a folder, or a file or folder.</param>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class PathSettingAttribute(string name, string uiName, string groupName, SettingPathKind kind) : Attribute
+{
+    /// <summary>Machine-readable setting name (e.g., "can.config_file").</summary>
+    public string Name { get; } = name;
+
+    /// <summary>Human-readable UI name.</summary>
+    public string UiName { get; } = uiName;
+
+    /// <summary>Setting group name for UI grouping.</summary>
+    public string GroupName { get; } = groupName;
+
+    /// <summary>What the path names.</summary>
+    public SettingPathKind Kind { get; } = kind;
+
+    /// <summary>Default path when no override is configured (empty means not set).</summary>
+    public string Default { get; set; } = "";
+
+    /// <summary>Optional file filters (<c>*.ext</c>); not allowed when <see cref="Kind"/> is
+    /// <see cref="SettingPathKind.Folder"/>.</summary>
+    public string[]? Filters
+    {
+        get; set;
+    }
+
+    /// <summary>Whether relative paths are accepted; default <see langword="false"/>.</summary>
+    public bool AllowRelative
+    {
+        get; set;
+    }
+
+    /// <summary>Optional description text.</summary>
+    public string? Description
+    {
+        get; set;
+    }
+}
+
+/// <summary>
 /// Marks a <see cref="double"/> field as an F64 setting that is registered and loaded at startup.
 /// Supports optional min/max range validation.
 /// </summary>

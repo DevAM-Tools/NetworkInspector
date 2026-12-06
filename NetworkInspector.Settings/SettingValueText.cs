@@ -142,7 +142,7 @@ public static class SettingValueText
         // path refuse a value with the same words.
         value = default;
         SettingValue parsed;
-        problem = setting.Type switch
+        problem = SettingTypes.ValueTypeOf(setting.Type) switch
         {
             SettingType.Bool => _ParseBool(setting, text, out parsed),
             SettingType.String => _Accept(SettingValue.String(text), out parsed),
@@ -510,7 +510,7 @@ public static class SettingValueText
         // the same words, prefixed by the 1-based element position. The first bad element ends the parse. The bounds
         // are
         // checked afterwards by SettingValidation, per element, in TryParse.
-        switch (setting.Type)
+        switch (SettingTypes.ValueTypeOf(setting.Type))
         {
             case SettingType.StringArray:
                 return _Accept(SettingValue.StringArray([.. elements]), out parsed);
@@ -603,7 +603,8 @@ public static class SettingValueText
             foreach (JsonElement element in document.RootElement.EnumerateArray())
             {
                 index++;
-                if (setting.Type == SettingType.StringArray && element.ValueKind != JsonValueKind.String)
+                if (SettingTypes.ValueTypeOf(setting.Type) == SettingType.StringArray
+                    && element.ValueKind != JsonValueKind.String)
                 {
                     return _ElementProblem(index - 1, new SettingProblem(SettingProblemKind.WrongType, setting.Name,
                         Invariant($"{SettingValidation.Quote(element.GetRawText())} is not a JSON string")));

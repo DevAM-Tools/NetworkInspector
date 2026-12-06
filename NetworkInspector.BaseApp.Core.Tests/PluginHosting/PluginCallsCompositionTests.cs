@@ -25,7 +25,7 @@ internal sealed class PluginCallsCompositionTests
     /// <param name="plugins">Adds the built-ins.</param>
     /// <param name="abandonedCalls">The value of <c>plugins.abandonedCalls</c>.</param>
     /// <returns>The composition.</returns>
-    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins,
+    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<CorePluginSetup> plugins,
         string abandonedCalls = "8")
     {
         long counter = 0;

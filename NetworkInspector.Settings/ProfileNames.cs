@@ -78,13 +78,11 @@ public static class ProfileNames
     }
 
     /// <summary>
-    /// Checks the syntax and the reserved names of the layout: the rule for every name a user or an agent gives. A
-    /// reserved name
-    /// fails with <c>{name} is reserved</c>.
+    /// Checks a profile name against the syntax rules. Layouts live outside the profiles folder and reserve no
+    /// profile names.
     /// </summary>
     /// <param name="name">The name to check.</param>
-    /// <param name="layout">The layout whose <see cref="SettingsStorageLayout.ReservedFolderNames"/> are no
-    /// profiles.</param>
+    /// <param name="layout">The layout of the application.</param>
     /// <param name="error">The broken rule (see <see cref="TryValidateSyntax"/>); <see langword="null"/> when
     /// acceptable.</param>
     /// <returns><see langword="true"/> when the name is acceptable.</returns>
@@ -92,25 +90,7 @@ public static class ProfileNames
     public static bool TryValidate(string? name, SettingsStorageLayout layout, [NotNullWhen(false)] out string? error)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        if (!TryValidateSyntax(name, out error))
-        {
-            return false;
-        }
-
-        // Compared ignoring case because the reserved names are folders next to the profiles, and Windows and default
-        // macOS
-        // volumes treat "Logs" and "logs" as the same folder. Linear scan: the list is tiny and this is not a hot path.
-        foreach (string reserved in layout.ReservedFolderNames)
-        {
-            if (string.Equals(name, reserved, StringComparison.OrdinalIgnoreCase))
-            {
-                error = name + " is reserved";
-                return false;
-            }
-        }
-
-        error = null;
-        return true;
+        return TryValidateSyntax(name, out error);
     }
 
     #endregion

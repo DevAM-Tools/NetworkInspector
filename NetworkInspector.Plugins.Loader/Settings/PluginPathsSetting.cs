@@ -50,9 +50,13 @@ public static class PluginPathsSetting
         // nothing foreign is loaded until the user adds a path (secure by default; the setting is the opt-in).
         if (applicationSettings.GetSetting(Name) is null)
         {
-            applicationSettings.RegisterSetting(Setting.StringArray(Name, "Plugin paths", GroupName, [],
+            applicationSettings.RegisterSetting(Setting.PathArray(Name, "Plugin paths", GroupName, [],
+                SettingPathKind.FileOrFolder, ["*.dll"],
                 "Plugin files and folders (full paths, any number); a folder contributes the .dll files directly inside it, not those in its subfolders.",
-                SettingActivation.Restart));
+                SettingActivation.Restart,
+                placeholder: OperatingSystem.IsWindows()
+                    ? @"e.g. C:\plugins\my.dll"
+                    : "e.g. /opt/plugins/my.dll"));
         }
     }
 

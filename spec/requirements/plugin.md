@@ -19,7 +19,7 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
     application inside the plugin system assemblies.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp.Core/PluginHosting/PluginKindRegistry.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/PluginKindRegistry.cs) `PluginKindRegistry.Add`, [`NetworkInspector.Plugins.Loader/PluginLoader.cs`](../../NetworkInspector.Plugins.Loader/PluginLoader.cs) `PluginLoader`
+  - **Built in:** [`NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs) `CorePluginSetup.AddKind`, [`NetworkInspector.Plugins.Loader/PluginLoader.cs`](../../NetworkInspector.Plugins.Loader/PluginLoader.cs) `PluginLoader`
 - **REQ-PLUGIN-NI-SAME-SYSTEM** — Network Inspector's `ni` and its built-in plugins shall load through the generic plugin
     system, with the Network Inspector plugin interface defined as one plugin kind.
   - **Done when:** `ni plugins list` lists the four built-in plugins and the sample protocol plugin, each with its
@@ -101,7 +101,7 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
     in the license popup and, after acceptance, shows its page and its app-menu branch.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp.Core/PluginHosting/PluginKindRegistry.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/PluginKindRegistry.cs) `PluginKindRegistry.AddApplicationFolder`, [`NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs) `PluginRow.Origin`
+  - **Built in:** [`NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs) `CorePluginSetup.AddApplicationFolder`, [`NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs) `PluginRow.Origin`
 - **REQ-PLUGIN-LOAD-ORDER** — The system shall load plugins in a stable order: built-in plugins first, then by full path,
     then by entry type name; start in that order and stop in reverse order.
   - **Done when:** Three plugins in two folders log their start and stop; the start lines follow the stated order and the
@@ -188,6 +188,27 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/PluginHost.cs) `ContributionItem`, [`NetworkInspector.BaseApp.Core/PluginHosting/BasePluginBuilder.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/BasePluginBuilder.cs) `BasePluginBuilder`
+- **REQ-PLUGIN-ENABLE** — The plugin system of an application on the base shall be off until the application calls
+    `EnablePlugins` on its core or web builder; plugin kinds, built-in plugins, and application plugin folders shall be
+    declarable only on the setup it returns; calling `EnablePlugins` more than once shall return the same setup;
+    building with plugins turned on and no plugin kind declared shall be refused before touching disk with one sentence
+    naming `EnablePlugins` and `AddKind`.
+  - **Done when:** The minimal application does not call `EnablePlugins` and exposes no plugin surface; the sample calls
+    `EnablePlugins` and loads its plugins as before; calling `EnablePlugins` without `AddKind` is refused at build.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder.EnablePlugins`, [`NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs`](../../NetworkInspector.BaseApp.Core/PluginHosting/CorePluginSetup.cs) `CorePluginSetup`, [`NetworkInspector.BaseApp/BaseApplicationBuilder.cs`](../../NetworkInspector.BaseApp/BaseApplicationBuilder.cs) `BaseApplicationBuilder.EnablePlugins`, [`NetworkInspector.BaseApp/PluginSetup.cs`](../../NetworkInspector.BaseApp/PluginSetup.cs) `PluginSetup`
+- **REQ-PLUGIN-OFF** — While plugins are off, the system shall read no plugin file, create or read no scan cache, load no
+    plugin, register no `plugins.*` setting or plugin limit, hide and omit the Plugins page, omit `plugins.list` and
+    `plugins.settled` from commands and status, omit plugin rows from About and Welcome and plugin groups from the
+    license list, omit the `/_plugins/` route, refuse `--set plugins.…` and `settings.set` for `plugins.*` as unknown,
+    and leave earlier plugin files and stored `plugins.*` values on disk untouched.
+  - **Done when:** Starting the minimal application on a settings folder with a stored `plugins.paths` entry reads no
+    plugin file, creates no scan cache, shows no plugin part on any surface, keeps the stored file unchanged, and refuses
+    `--set plugins.paths=…` with exit code 2.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder.BuildAsync`, [`NetworkInspector.BaseApp/Hosting/ShellEndpoints.cs`](../../NetworkInspector.BaseApp/Hosting/ShellEndpoints.cs) `ShellEndpoints.MapShellEndpoints`, [`NetworkInspector.BaseApp/Components/Pages/ProgramInfo.cs`](../../NetworkInspector.BaseApp/Components/Pages/ProgramInfo.cs) `ProgramInfo.Rows`
 
 ## Retired
 
@@ -197,3 +218,13 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
     plugin the reason as a line of its own; the entry shall expand in place to its contributions and the remaining
     fields; the head shall carry the pre-scan summary and a Plugin paths tool that opens Settings at that setting.
   - **State:** retired · **Replaced by:** REQ-PLUGIN-PAGE-ROWS · **Why:** the details move into the details panel with grouped, closable contributions (owner, 2026-11-24).
+
+- **REQ-PLUGIN-NETWORK-PATHS** — On Windows while `access.networkPaths` is off at start, the plugin scan shall refuse
+    configured network plugin entries and discovered network `.dll` links before any file-system call, recording a
+    `Failed` row with the refusal reason while healthy local plugins still load; the application's own plugin folders are
+    exempt, and cache-only network entries remain unopened with no row.
+  - **Done when:** Configured network paths produce `Failed` rows with zero file calls on the scan seam while local
+    plugins load, application folders remain exempt, and cache-only entries produce no row.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Plugins.Loader/PluginLoaderOptions.cs`](../../NetworkInspector.Plugins.Loader/PluginLoaderOptions.cs) `PluginLoaderOptions.PathRefusal`, [`NetworkInspector.Plugins.Loader/Scanning/PluginScanner.cs`](../../NetworkInspector.Plugins.Loader/Scanning/PluginScanner.cs) `PluginScanner`, [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder`

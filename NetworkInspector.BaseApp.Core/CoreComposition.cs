@@ -84,6 +84,9 @@ public sealed class CoreComposition : IAsyncDisposable
     /// <summary>The plugins of this run.</summary>
     public PluginHost Plugins => _Parts.Runtime.Plugins;
 
+    /// <summary>Whether the application turned plugins on through <see cref="CoreBuilder.EnablePlugins"/>.</summary>
+    public bool PluginsEnabled => _Parts.Runtime.Loader is not null;
+
     /// <summary>The target instances of the commands.</summary>
     public TargetRegistry Targets => _Parts.Runtime.Targets;
 
@@ -154,6 +157,11 @@ public sealed class CoreComposition : IAsyncDisposable
         // No plugin code before acceptance: the scan read metadata only; loading starts here, after the gate opened.
         CoreRuntime runtime = _Parts.Runtime;
         await runtime.Gate.Opened.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (runtime.Loader is null)
+        {
+            return;
+        }
+
         PluginLoadReport loaded = await runtime.Loader.LoadAsync(runtime.Scan, cancellationToken).ConfigureAwait(false);
 
         // The plugins' widget types registered at their commits, after the UI state file was read: their kept states go

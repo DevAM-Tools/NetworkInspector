@@ -247,7 +247,8 @@ public static class SettingValueJson
     {
         try
         {
-            if (type == SettingType.Limit)
+            SettingType valueType = SettingTypes.ValueTypeOf(type);
+            if (valueType == SettingType.Limit)
             {
                 // A refused unit text carries its explanation (and the replacement spelling) in the warning, so the
                 // user sees
@@ -272,7 +273,7 @@ public static class SettingValueJson
                         $"Persisted value for '{SettingValidation.Quote(settingName)}' is not a valid limit: {limitProblem}. The value is ignored.")));
             }
 
-            if (type == SettingType.Bytes)
+            if (valueType == SettingType.Bytes)
             {
                 // Bytes parsing is handled separately because the FormatException from
                 // invalid base64 is a DeserializationError, not a TypeMismatch.
@@ -280,15 +281,15 @@ public static class SettingValueJson
                 return (bytesValue, bytesResult, null);
             }
 
-            if (type == SettingType.Enum)
+            if (valueType == SettingType.Enum)
             {
                 return _TryParseEnumWithMetadata(node, enumMetadata, groupName, settingName);
             }
 
-            if (type is SettingType.BoolArray or SettingType.StringArray or SettingType.F64Array
+            if (valueType is SettingType.BoolArray or SettingType.StringArray or SettingType.F64Array
                 or SettingType.U64Array or SettingType.I64Array)
             {
-                SettingValue? arrayValue = type switch
+                SettingValue? arrayValue = valueType switch
                 {
                     SettingType.BoolArray => _TryParseBoolArray(node),
                     SettingType.StringArray => _TryParseStringArray(node),
@@ -302,7 +303,7 @@ public static class SettingValueJson
                     : SettingLoadResult.TypeMismatch, null);
             }
 
-            SettingValue? value = type switch
+            SettingValue? value = valueType switch
             {
                 SettingType.Bool => (SettingValue?)SettingValue.Bool(node.GetValue<bool>()),
                 SettingType.String => node.GetValue<string>() is { } text

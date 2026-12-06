@@ -14,7 +14,7 @@ internal sealed class PluginActionTests
     /// <param name="folder">The settings folder.</param>
     /// <param name="plugins">Adds the built-ins.</param>
     /// <returns>The composition.</returns>
-    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins)
+    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<CorePluginSetup> plugins)
     {
         CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => TestComposition.WithTestKind(
             builder, plugins));

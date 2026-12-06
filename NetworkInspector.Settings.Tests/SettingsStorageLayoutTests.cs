@@ -11,11 +11,11 @@ internal sealed class SettingsStorageLayoutTests
 
     /// <summary>A second layout, for tests that compare two layouts.</summary>
     private static SettingsStorageLayout _Beta { get; } =
-        SettingsStorageLayout.Create("Beta", ["plugins"], ".beta.lock", ".beta-owned");
+        SettingsStorageLayout.Create("Beta", ".beta.lock", ".beta-owned");
 
     /// <summary>A layout for tests with names that are not the defaults of the library.</summary>
     private static SettingsStorageLayout _Alpha { get; } =
-        SettingsStorageLayout.Create("Alpha", ["logs", "cache"], ".alpha.lock", ".alpha-owned");
+        SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
 
     /// <summary>Saves one changed setting of the group <c>demo</c> into <paramref name="folder"/> with the given
     /// layout.</summary>
@@ -65,7 +65,6 @@ internal sealed class SettingsStorageLayoutTests
 
         _SaveOneValue(folder.Path, _Alpha);
 
-        // Alpha owns nothing that the default manifest lists, so it neither reads nor deletes it.
         await Assert.That(File.Exists(folder.Combine("stale.json"))).IsTrue();
         await Assert.That(File.ReadAllText(folder.Combine(SettingsStorageLayout.DefaultOwnedManifestFileName)))
             .IsEqualTo("[\"stale.json\"]");
@@ -75,16 +74,18 @@ internal sealed class SettingsStorageLayoutTests
     public async Task TheProfileCopySkipsTheLockFileOfItsOwnLayoutAndKeepsAFileNamedLikeAnotherLayoutsLockFile()
     {
         using SettingsTempFolder folder = new();
-        Directory.CreateDirectory(folder.Combine("source"));
-        folder.Write(Path.Combine("source", ".alpha.lock"), string.Empty);
-        folder.Write(Path.Combine("source", ".beta.lock"), "kept");
-        folder.Write(Path.Combine("source", "demo.json"), "{}");
+        string source = Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "source");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, ".alpha.lock"), string.Empty);
+        File.WriteAllText(Path.Combine(source, ".beta.lock"), "kept");
+        File.WriteAllText(Path.Combine(source, "demo.json"), "{}");
 
         bool created = SettingsProfiles.TryCreate(folder.Path, _Alpha, "copy", "source", out string? error);
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(_FileNames(folder.Combine("copy"))).IsEquivalentTo([".beta.lock", "demo.json"]);
+        string copyFolder = Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "copy");
+        await Assert.That(_FileNames(copyFolder)).IsEquivalentTo([".beta.lock", "demo.json"]);
     }
 
     #endregion
@@ -103,7 +104,7 @@ internal sealed class SettingsStorageLayoutTests
         string argument)
     {
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create(
-            applicationName, []));
+            applicationName));
 
         await Assert.That(exception.ParamName).IsEqualTo(argument);
     }
@@ -112,8 +113,8 @@ internal sealed class SettingsStorageLayoutTests
     public async Task AnApplicationNameOfMoreThanOneHundredTwentyCharactersIsRefusedAndOneHundredTwentyIsAccepted()
     {
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create(new string('a',
-            121), []));
-        SettingsStorageLayout accepted = SettingsStorageLayout.Create(new string('a', 120), []);
+            121)));
+        SettingsStorageLayout accepted = SettingsStorageLayout.Create(new string('a', 120));
 
         await Assert.That(exception.ParamName).IsEqualTo("applicationName");
         await Assert.That(accepted.ApplicationName.Length).IsEqualTo(120);
@@ -125,9 +126,16 @@ internal sealed class SettingsStorageLayoutTests
     [Arguments(".a..b", "lockFileName")]
     [Arguments(".settings.json", "lockFileName")]
     [Arguments(".settings.JSON", "lockFileName")]
+    [Arguments("application", "lockFileName")]
+    [Arguments("APPLICATION", "lockFileName")]
+    [Arguments("profiles", "lockFileName")]
+    [Arguments("PROFILES", "lockFileName")]
+    [Arguments(".profiles.lock", "lockFileName")]
+    [Arguments(".PROFILES.LOCK", "lockFileName")]
     public async Task AnInvalidLockFileNameIsRefused(string lockFileName, string argument)
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", [],
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create(
+            "Alpha",
             lockFileName));
 
         await Assert.That(exception.ParamName).IsEqualTo(argument);
@@ -137,9 +145,14 @@ internal sealed class SettingsStorageLayoutTests
     [Arguments("alpha-owned", "ownedManifestFileName")]
     [Arguments(".owned.json", "ownedManifestFileName")]
     [Arguments(".a\\b", "ownedManifestFileName")]
+    [Arguments("application", "ownedManifestFileName")]
+    [Arguments("profiles", "ownedManifestFileName")]
+    [Arguments(".profiles.lock", "ownedManifestFileName")]
     public async Task AnInvalidManifestFileNameIsRefused(string manifestFileName, string argument)
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", [], ".alpha.lock",
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create(
+            "Alpha",
+            ".alpha.lock",
             manifestFileName));
 
         await Assert.That(exception.ParamName).IsEqualTo(argument);
@@ -148,80 +161,32 @@ internal sealed class SettingsStorageLayoutTests
     [Test]
     public async Task TheLockFileAndTheManifestNeedTwoDifferentNames()
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", [], ".same",
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create(
+            "Alpha",
+            ".same",
             ".SAME"));
 
         await Assert.That(exception.ParamName).IsEqualTo("ownedManifestFileName");
     }
 
     [Test]
-    [Arguments("bad/name")]
-    [Arguments("bad:name")]
-    [Arguments(" lead")]
-    public async Task AReservedNameThatNoProfileCouldHaveIsRefused(string reserved)
-    {
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", [
-            reserved]));
-
-        await Assert.That(exception.ParamName).IsEqualTo("reservedFolderNames");
-    }
-
-    [Test]
-    public async Task TheSameReservedNameTwiceIsRefusedIgnoringCase()
-    {
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ["logs",
-            "LOGS"]));
-
-        await Assert.That(exception.ParamName).IsEqualTo("reservedFolderNames");
-        await Assert.That(exception.Message).Contains("LOGS");
-    }
-
-    [Test]
-    public async Task ApplicationAsAReservedNameIsAcceptedAndNotDoubledButTwiceIsRefused()
-    {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["Application", "logs"]);
-        ArgumentException twice = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ["application", "APPLICATION"]));
-
-        await Assert.That(layout.ReservedFolderNames.Count(static name => string.Equals(name, "application", StringComparison
-            .OrdinalIgnoreCase)))
-            .IsEqualTo(1);
-        await Assert.That(layout.ReservedFolderNames).Contains("logs");
-        await Assert.That(twice.ParamName).IsEqualTo("reservedFolderNames");
-    }
-
-    [Test]
-    public async Task ANullListIsRefusedWithTheNullExceptionAndANullElementWithTheArgumentException()
-    {
-        await Assert.That(() => SettingsStorageLayout.Create("Alpha", null!))
-            .Throws<ArgumentNullException>(); // null! is the input under test
-
-        string?[] withNull = ["logs", null];
-        // The elements are the input under test.
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha",
-            withNull!));
-
-        await Assert.That(exception.Message).Contains("index 1");
-    }
-
-    [Test]
     public async Task TheDefaultFileNamesAreUsedWhenALayoutChoosesNone()
     {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", []);
+        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha");
 
         await Assert.That(layout.LockFileName).IsEqualTo(SettingsStorageLayout.DefaultLockFileName);
         await Assert.That(layout.OwnedManifestFileName).IsEqualTo(SettingsStorageLayout.DefaultOwnedManifestFileName);
-        await Assert.That(layout.ReservedFolderNames).IsEquivalentTo(["application"]);
     }
 
     [Test]
     public async Task TwoLayoutsWithTheSameNamesAreEqual()
     {
-        SettingsStorageLayout one = SettingsStorageLayout.Create("Alpha", ["logs"], ".alpha.lock", ".alpha-owned");
-        SettingsStorageLayout two = SettingsStorageLayout.Create("Alpha", ["logs"], ".alpha.lock", ".alpha-owned");
+        SettingsStorageLayout one = SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
+        SettingsStorageLayout two = SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
 
         await Assert.That(one).IsEqualTo(two);
         await Assert.That(one.GetHashCode()).IsEqualTo(two.GetHashCode());
-        await Assert.That(one).IsNotEqualTo(_Alpha);
+        await Assert.That(one).IsNotEqualTo(_Beta);
     }
 
     [Test]
@@ -240,86 +205,55 @@ internal sealed class SettingsStorageLayoutTests
 
     #endregion
 
-    #region Reserved profile names
+    #region Profiles folder layout
 
-    [Test]
-    [Arguments("Logs")]
-    [Arguments("LOGS")]
-    [Arguments("logs")]
-    [Arguments("application")]
-    [Arguments("PRESETS")]
-    public async Task AReservedFolderNameIsNoProfileInAnyLetterCase(string name)
+    [Test, Property("Card", "TEST-PROFILE-FOLDER-LAYOUT")]
+    public async Task ProfilesOperateOnlyInsideProfilesFolderAndIgnoreTopLevelFolders()
     {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "presets"]);
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", "application"));
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", "profiles"));
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ".profiles.lock"));
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ".ok.lock", "application"));
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ".ok.lock", "profiles"));
+        Assert.Throws<ArgumentException>(() => SettingsStorageLayout.Create("Alpha", ".ok.lock", ".profiles.lock"));
 
-        bool valid = ProfileNames.TryValidate(name, layout, out string? error);
-
-        await Assert.That(valid).IsFalse();
-        await Assert.That(error).IsEqualTo(name + " is reserved");
-    }
-
-    [Test]
-    public async Task AProfileNameThatTheLayoutDoesNotReserveIsAccepted()
-    {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "presets"]);
-
-        await Assert.That(ProfileNames.TryValidate("work", layout, out string? error)).IsTrue();
-        await Assert.That(error).IsNull();
-
-        // "plugins" is reserved by NetworkInspector's layout and not by this one.
-        await Assert.That(ProfileNames.TryValidate("plugins", layout, out _)).IsTrue();
-    }
-
-    [Test]
-    public async Task ALayoutWithoutExtraNamesStillReservesTheApplicationFolder()
-    {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", []);
-
-        await Assert.That(ProfileNames.TryValidate("Application", layout, out string? error)).IsFalse();
-        await Assert.That(error).IsEqualTo("Application is reserved");
-    }
-
-    [Test]
-    public async Task CreatingAndRenamingToAReservedNameIsRefusedWithTheNameInTheMessage()
-    {
         using SettingsTempFolder folder = new();
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "presets"]);
-        SettingsProfiles.TryCreate(folder.Path, layout, "work", null, out _);
-
-        bool created = SettingsProfiles.TryCreate(folder.Path, layout, "Logs", null, out string? createError);
-        bool renamed = SettingsProfiles.TryRename(folder.Path, layout, "work", "PRESETS", out string? renameError);
-
-        await Assert.That(created).IsFalse();
-        await Assert.That(createError).IsEqualTo("Profile name 'Logs': Logs is reserved.");
-        await Assert.That(renamed).IsFalse();
-        await Assert.That(renameError).IsEqualTo("Profile name 'PRESETS': PRESETS is reserved.");
-        await Assert.That(Directory.Exists(folder.Combine("Logs"))).IsFalse();
-    }
-
-    [Test]
-    public async Task TheListShowsNeitherReservedFoldersNorHiddenWorkFolders()
-    {
-        using SettingsTempFolder folder = new();
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "presets"]);
-        Directory.CreateDirectory(folder.Combine("work"));
-        Directory.CreateDirectory(folder.Combine("logs"));
-        Directory.CreateDirectory(folder.Combine("Presets"));
+        Directory.CreateDirectory(folder.Combine("webview"));
+        Directory.CreateDirectory(folder.Combine("developer"));
         Directory.CreateDirectory(folder.Combine("application"));
-        Directory.CreateDirectory(folder.Combine(".work-1234"));
 
-        IReadOnlyList<string> profiles = SettingsProfiles.List(folder.Path, layout);
+        await Assert.That(SettingsManagerFactory.ResolveApplicationPath(_Alpha, folder.Path))
+            .IsEqualTo(folder.Combine(SettingsStorageLayout.ApplicationFolderName));
+        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, folder.Path))
+            .IsEqualTo(folder.Path);
+        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, folder.Path, "work"))
+            .IsEqualTo(Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "work"));
 
-        await Assert.That(profiles).IsEquivalentTo(["work"]);
-    }
+        string longName = new('p', 200);
+        await Assert.That(SettingsProfiles.TryCreate(folder.Path, _Alpha, "application", null, out string? e1)).IsTrue();
+        await Assert.That(e1).IsNull();
+        await Assert.That(SettingsProfiles.TryCreate(folder.Path, _Alpha, "logs", null, out string? e2)).IsTrue();
+        await Assert.That(e2).IsNull();
+        await Assert.That(SettingsProfiles.TryCreate(folder.Path, _Alpha, longName, null, out string? e3)).IsTrue();
+        await Assert.That(e3).IsNull();
 
-    [Test]
-    public async Task AFolderThatIsReservedByOneLayoutIsAProfileForAnother()
-    {
-        using SettingsTempFolder folder = new();
-        Directory.CreateDirectory(folder.Combine("plugins"));
+        string profilesDir = folder.Combine(SettingsStorageLayout.ProfilesFolderName);
+        Directory.CreateDirectory(Path.Combine(profilesDir, ".work-hidden"));
+        Directory.CreateDirectory(Path.Combine(profilesDir, "bad name!"));
 
-        await Assert.That(SettingsProfiles.List(folder.Path, _Beta)).IsEmpty();
-        await Assert.That(SettingsProfiles.List(folder.Path, _Alpha)).IsEquivalentTo(["plugins"]);
+        IReadOnlyList<string> listed = SettingsProfiles.List(folder.Path, _Alpha);
+        await Assert.That(listed).IsEquivalentTo(["application", "logs", longName], CollectionOrdering.Matching);
+
+        string mapped = StorageNames.ToStorageName(longName);
+        await Assert.That(Directory.Exists(Path.Combine(profilesDir, mapped))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(profilesDir, mapped + StorageNames.NameFileExtension))).IsTrue();
+        await Assert.That(File.Exists(folder.Combine(mapped + StorageNames.NameFileExtension))).IsFalse();
+        await Assert.That(File.Exists(folder.Combine(".profiles.lock"))).IsTrue();
+
+        await Assert.That(SettingsProfiles.TryRename(folder.Path, _Alpha, "logs", "renamed", out _)).IsTrue();
+        await Assert.That(SettingsProfiles.TryDelete(folder.Path, _Alpha, "renamed", out _)).IsTrue();
+        await Assert.That(SettingsProfiles.List(folder.Path, _Alpha))
+            .IsEquivalentTo(["application", longName], CollectionOrdering.Matching);
     }
 
     #endregion
@@ -332,37 +266,43 @@ internal sealed class SettingsStorageLayoutTests
         string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Alpha");
 
         await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha)).IsEqualTo(expected);
+        await Assert.That(SettingsManagerFactory.ResolveApplicationPath(_Alpha))
+            .IsEqualTo(Path.Combine(expected, SettingsStorageLayout.ApplicationFolderName));
     }
 
     [Test]
-    public async Task AnExplicitPathWinsAndAProfileAddsItsStorageNameAsSubFolder()
+    public async Task AnExplicitPathWinsAndAProfileAddsProfilesAndStorageNameAsSubFolder()
     {
         string basePath = Path.Combine(TestRunTemp.Root, "alpha-base");
 
         await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, basePath)).IsEqualTo(basePath);
-        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, basePath, "work")).IsEqualTo(Path.Combine(basePath,
-            "work"));
+        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, basePath, "work"))
+            .IsEqualTo(Path.Combine(basePath, SettingsStorageLayout.ProfilesFolderName, "work"));
     }
 
     [Test]
-    public async Task ALongProfileNameMapsToTheHashedStorageName()
+    public async Task ALongProfileNameMapsToTheHashedStorageNameInsideProfiles()
     {
         string basePath = Path.Combine(TestRunTemp.Root, "alpha-base");
         string longName = new('x', 200);
 
         string path = SettingsManagerFactory.ResolvePath(_Alpha, basePath, longName);
 
-        await Assert.That(path).IsEqualTo(Path.Combine(basePath, StorageNames.ToStorageName(longName)));
+        await Assert.That(path)
+            .IsEqualTo(Path.Combine(
+                basePath,
+                SettingsStorageLayout.ProfilesFolderName,
+                StorageNames.ToStorageName(longName)));
         await Assert.That(Path.GetFileName(path)).IsNotEqualTo(longName);
     }
 
     [Test]
     public async Task TwoLayoutsWithDifferentApplicationNamesResolveToDifferentFolders()
     {
-        SettingsStorageLayout beta = SettingsStorageLayout.Create("Beta", []);
+        SettingsStorageLayout beta = SettingsStorageLayout.Create("Beta");
 
-        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha)).IsNotEqualTo(SettingsManagerFactory.ResolvePath(
-            beta));
+        await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha))
+            .IsNotEqualTo(SettingsManagerFactory.ResolvePath(beta));
     }
 
     [Test]
@@ -372,11 +312,14 @@ internal sealed class SettingsStorageLayoutTests
 
         await Assert.That(() => SettingsManagerFactory.ResolvePath(null!))
             .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => SettingsManagerFactory.ResolveApplicationPath(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
 
         using SettingsManager manager = SettingsManagerFactory.Create(_Alpha, folder.Path, "work");
 
         await Assert.That(manager.Layout).IsEqualTo(_Alpha);
-        await Assert.That(manager.StoragePath).IsEqualTo(Path.Combine(folder.Path, "work"));
+        await Assert.That(manager.StoragePath)
+            .IsEqualTo(Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "work"));
     }
 
     #endregion

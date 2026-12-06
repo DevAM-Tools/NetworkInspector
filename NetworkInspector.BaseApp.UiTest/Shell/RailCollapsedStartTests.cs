@@ -24,15 +24,15 @@ public sealed class RailCollapsedStartTests : JourneyTest
         int shownLabels = await Page.Locator(".ni-rail .ni-menu-entry .ni-menu-label:visible").CountAsync();
         int entries = await Page.Locator(".ni-rail .ni-menu-entry").CountAsync();
 
-        // Hovering and focusing the Settings icon names its page.
+        // Hovering and focusing the Settings icon names its page on line 1 (with its description below).
         ILocator tip = Page.Locator("#ni-tip");
         ILocator settings = Shells.Entry(Page, "settings");
         await settings.HoverAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Settings");
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^Settings\n"));
         await Page.Mouse.MoveAsync(900, 600);
         await Assertions.Expect(tip).ToBeHiddenAsync();
         await settings.FocusAsync();
-        await Assertions.Expect(tip).ToHaveTextAsync("Settings");
+        await Assertions.Expect(tip).ToHaveTextAsync(new Regex("^Settings\n"));
 
         // A running job: the Jobs icon keeps its count while collapsed.
         await Page.Locator("[data-test=start-counting]").ClickAsync();

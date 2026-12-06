@@ -14,12 +14,9 @@ internal sealed record AttachRecord(int ProcessId, DateTimeOffset ProcessStart, 
 /// application.</summary>
 /// <remarks>
 /// Records live in {default settings folder}/{ApplicationIdentity.AttachFolderName}/{pid}-{port}.json (the folder is
-/// "run"), below the identity's
-/// default folder whatever settings folder the instance uses, so one place lists every instance; each record names its
-/// settings
-/// folder.
-/// Sync: the core reserves the same name in its settings layout (BaseFolders.Run), so the folder never lists as a
-/// profile.
+/// "run"), below the identity's default folder whatever settings folder the instance uses, so one place lists every
+/// instance; each record names its settings folder. Profiles live only under <c>profiles</c>, so the attach folder
+/// never lists as a profile.
 /// Security: a record holds no secret: no access token, no key, no session id (the token exists only in memory and is
 /// never on
 /// disk). It lists a process id, a loopback address, a start time, the application name, and the settings folder, which
@@ -64,10 +61,12 @@ internal static class AttachRecords
     /// <param name="settingsFolder">The settings folder of the instance.</param>
     /// <param name="path">The record file when written.</param>
     /// <param name="problem">The reason when not written.</param>
+    /// <param name="attachFolder">Optional override folder for tests; null uses <see cref="Folder"/>.</param>
     /// <returns><see langword="true"/> when the record exists.</returns>
     public static bool TryWrite(ApplicationIdentity identity, Uri address, string settingsFolder, [NotNullWhen(
         true)] out string? path,
-        [NotNullWhen(false)] out string? problem)
+        [NotNullWhen(false)] out string? problem,
+        string? attachFolder = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(address);
@@ -76,7 +75,9 @@ internal static class AttachRecords
             new DateTimeOffset(self.StartTime.ToUniversalTime(), TimeSpan.Zero), address.AbsoluteUri, Path.GetFullPath(
                 settingsFolder));
         // Process id and port: in-process tests run several hosts in one process, each with its own record.
-        string file = Path.Combine(Folder(identity), Invariant($"{Environment.ProcessId}-{address.Port}.json"));
+        string file = Path.Combine(
+            attachFolder ?? Folder(identity),
+            Invariant($"{Environment.ProcessId}-{address.Port}.json"));
         if (!UserOnlyFile.TryWrite(file, JsonSerializer.SerializeToUtf8Bytes(record, _Options), out problem))
         {
             path = null;
@@ -104,15 +105,18 @@ internal static class AttachRecords
     }
 
     /// <summary>Finds the live instances that use <paramref name="settingsFolder"/>; deletes records of ended processes
-    /// and
-    /// damaged records.</summary>
+    /// and damaged records.</summary>
     /// <param name="identity">The application.</param>
     /// <param name="settingsFolder">The settings folder of the call.</param>
+    /// <param name="attachFolder">Optional override folder for tests; null uses <see cref="Folder"/>.</param>
     /// <returns>The live instances of that folder.</returns>
-    public static IReadOnlyList<AttachRecord> FindLive(ApplicationIdentity identity, string settingsFolder)
+    public static IReadOnlyList<AttachRecord> FindLive(
+        ApplicationIdentity identity,
+        string settingsFolder,
+        string? attachFolder = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
-        string folder = Folder(identity);
+        string folder = attachFolder ?? Folder(identity);
         if (!Directory.Exists(folder))
         {
             return [];

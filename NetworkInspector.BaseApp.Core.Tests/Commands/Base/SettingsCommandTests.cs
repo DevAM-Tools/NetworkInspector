@@ -25,7 +25,8 @@ public sealed class SettingsCommandTests
     public async Task PluginPathsSettableBeforeAcceptanceOnly()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
         await Assert.That(core.Licenses.IsOpen).IsFalse();
         string paths = JsonSerializer.Serialize(new[] { folder.Combine("plugins") });
 
@@ -51,23 +52,26 @@ public sealed class SettingsCommandTests
     public async Task PluginPathsFromAgentsAreAbsoluteAndUnique()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
         string a = folder.Combine("a");
         string b = folder.Combine("b");
-        (string Value, string Entry)[] refused =
+        (string Value, string Entry, string RuleFragment)[] refused =
         [
-            (JsonSerializer.Serialize(_Relative), "plugins"),
-            (JsonSerializer.Serialize(_Parent), "../x"),
-            (JsonSerializer.Serialize(new[] { a, a }), a),
+            (JsonSerializer.Serialize(_Relative), "plugins", "fully qualified"),
+            (JsonSerializer.Serialize(_Parent), "../x", "fully qualified"),
+            (JsonSerializer.Serialize(new[] { a, a }), a, "same path"),
         ];
-        foreach ((string value, string entry) in refused)
+        foreach ((string value, string entry, string ruleFragment) in refused)
         {
             JsonCommandAnswer answer = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, value),
                 CommandOrigin.Rest);
             CommandError error = Expect.Error(answer);
             await Assert.That(error.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
             await Assert.That(error.Parameter).IsEqualTo("value");
-            await Assert.That(error.Message).IsEqualTo(Invariant($"plugins.paths: '{StrictParameters.Clip(entry)}' is refused: absolute paths only, no duplicates."));
+            await Assert.That(error.Message).Contains("plugins.paths");
+            await Assert.That(error.Message).Contains(entry[..Math.Min(entry.Length, 24)]);
+            await Assert.That(error.Message).Contains(ruleFragment);
             await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).PendingText)
                 .IsNull();
         }
@@ -203,7 +207,8 @@ public sealed class ProfileCommandTests
         CommandError error = Expect.Error(last);
         await Assert.That(error.Code).IsEqualTo(CommandErrorCode.InvalidState);
         await Assert.That(error.Message).IsEqualTo("Profile 'default' is the last profile and cannot be deleted.");
-        await Assert.That(Directory.Exists(folder.Combine("default"))).IsTrue();
+        await Assert.That(Directory.Exists(
+            Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "default"))).IsTrue();
 
         await Assert.That((await core.Commands.Run("profiles.create", "{\"name\":\"work\"}", CommandOrigin.Rest)).Ok).IsTrue();
         JsonCommandAnswer deleted = await core.Commands.Run("profiles.delete", "{\"name\":\"work\"}", CommandOrigin.Rest, confirm);

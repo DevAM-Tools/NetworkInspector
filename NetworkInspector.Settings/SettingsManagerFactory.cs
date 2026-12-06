@@ -19,8 +19,12 @@ namespace NetworkInspector.Settings;
 ///   </item>
 ///   <item>
 ///     <b>Profile sub-directory</b> — if <c>profileName</c> is provided
-///     the effective storage path becomes <c>&lt;base&gt;\&lt;profile&gt;</c>.
+///     the effective storage path becomes <c>&lt;base&gt;\profiles\&lt;storage name&gt;</c>.
 ///     Otherwise the base directory itself is used.
+///   </item>
+///   <item>
+///     <b>Application sub-directory</b> — <see cref="ResolveApplicationPath"/> resolves
+///     <c>&lt;base&gt;\application</c>.
 ///   </item>
 /// </list>
 /// </para>
@@ -42,8 +46,8 @@ public static class SettingsManagerFactory
     /// application data folder).
     /// </param>
     /// <param name="profileName">
-    /// Optional profile name. When provided, settings are stored in a sub-directory
-    /// named after the profile within the base directory.
+    /// Optional profile name. When provided, settings are stored under
+    /// <c>&lt;base&gt;/profiles/&lt;storage name&gt;</c>.
     /// Pass <see langword="null"/> or an empty string to use the base directory directly.
     /// </param>
     /// <param name="limits">
@@ -70,6 +74,23 @@ public static class SettingsManagerFactory
     }
 
     /// <summary>
+    /// Resolves the storage path of the application-scoped settings (<c>&lt;base&gt;/application</c>).
+    /// </summary>
+    /// <param name="layout">The layout whose application name names the default base directory.</param>
+    /// <param name="settingsPath">Explicit base directory, or <see langword="null"/> for the platform default.</param>
+    /// <returns>The application settings folder path.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    public static string ResolveApplicationPath(SettingsStorageLayout layout, string? settingsPath = null)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        string basePath = settingsPath
+            ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                layout.ApplicationName);
+        return Path.Combine(basePath, SettingsStorageLayout.ApplicationFolderName);
+    }
+
+    /// <summary>
     /// Resolves the effective storage path from an optional explicit base directory
     /// and an optional profile name, without creating a <see cref="SettingsManager"/>.
     /// Useful when the path itself is needed before constructing the manager.
@@ -79,17 +100,15 @@ public static class SettingsManagerFactory
     /// Explicit base directory. Pass <see langword="null"/> to use the platform default.
     /// </param>
     /// <param name="profileName">
-    /// Optional profile name that becomes a sub-directory of the base directory (its storage name, see
+    /// Optional profile name that becomes a sub-directory under <c>profiles</c> (its storage name, see
     /// <see cref="StorageNames"/>).
     /// The syntax rules of <see cref="ProfileNames.TryValidateSyntax"/> apply: 1 to 256 ASCII letters, digits, spaces,
-    /// dots,
-    /// dashes, and underscores, no leading or trailing space or dot, and no device name.
+    /// dots, dashes, and underscores, no leading or trailing space or dot, and no device name.
     /// </param>
     /// <returns>
     /// The storage path: <paramref name="settingsPath"/> (as given, not made absolute) or the platform default,
-    /// followed by
-    /// the storage name of the profile when one is given. Absolute whenever <paramref name="settingsPath"/> is absolute
-    /// or null.
+    /// followed by <c>profiles/&lt;storage name&gt;</c> when a profile name is given. Absolute whenever
+    /// <paramref name="settingsPath"/> is absolute or null.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -113,24 +132,21 @@ public static class SettingsManagerFactory
             return basePath;
         }
 
-        // Security: the profile name becomes a folder name under the base directory, so it is a path-traversal vector.
-        // The
-        // syntax rule is an allow-list (ASCII letters, digits, space, dot, dash, underscore; no separators and no
-        // leading dot,
-        // so no ".." segment; no device names), and a name that breaks it is refused with an exception rather than
-        // altered.
-        // One rule for every caller; reserved names stay allowed here because the front ends open the "application"
-        // folder
-        // through this method. User-given names are checked with ProfileNames.TryValidate before they get here. The
-        // folder is
-        // the storage name, so long names stay valid folder names.
+        // Security: the profile name becomes a folder name under the profiles folder, so it is a path-traversal
+        // vector. The syntax rule is an allow-list (ASCII letters, digits, space, dot, dash, underscore; no separators
+        // and no leading dot, so no ".." segment; no device names), and a name that breaks it is refused with an
+        // exception rather than altered. The folder is the storage name, so long names stay valid folder names.
         if (!ProfileNames.TryValidateSyntax(profileName, out string? error))
         {
-            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Profile name '{profileName}': {error}."), nameof(
-                profileName));
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"Profile name '{profileName}': {error}."),
+                nameof(profileName));
         }
 
-        return Path.Combine(basePath, StorageNames.ToStorageName(profileName));
+        return Path.Combine(
+            basePath,
+            SettingsStorageLayout.ProfilesFolderName,
+            StorageNames.ToStorageName(profileName));
     }
 
     #endregion

@@ -401,3 +401,52 @@ Cards that prove the generic plugin system: kinds, metadata scan, gate, paths, o
 - **Layer:** UI
 - **Content:** A test plugin adds 500 commands, one of them with a name of 128 characters without a space (the longest command name), and 50 settings. Its details open within one second at 1280 px and at 390 px, the groups Commands and Settings read `500` and `50`, the panel scrolls up and down only, the long name wraps, and closing Commands brings Settings into view without a scroll through 500 lines. Catches details that freeze or bury the later groups under a long one.
 - **State:** active · **Status:** ✅
+
+### TEST-PLUGIN-ENABLE
+
+- **Proves:** REQ-PLUGIN-ENABLE
+- **Class:** happy
+- **Layer:** UI
+- **Content:** The sample turns plugins on with `EnablePlugins`, defines kind `sample`, and adds its application plugin folder. On a fresh settings folder the Plugins page appears in the rail, Settings shows the Plugins group with `plugins.paths` and the five plugin limits, About lists the Plugins row, `plugins.list` and `app.status` (`plugins.settled`) answer, and after license acceptance the sample plugin loads with its page and app-menu branch. Catches a switch that drops a plugin part when turned on.
+- **State:** active · **Status:** ✅
+
+### TEST-PLUGIN-ENABLE-REQUIRED
+
+- **Proves:** REQ-PLUGIN-ENABLE
+- **Class:** absence
+- **Layer:** unit
+- **Content:** The test walks the public members of `CoreBuilder` and `BaseApplicationBuilder` and every public type they return recursively inside `NetworkInspector.*`. No public method named `AddKind`, `AddBuiltIn`, `AddApplicationFolder`, or `AddPluginKind`, and no public property of type `CorePluginSetup` or `PluginSetup` exists outside `CorePluginSetup` and `PluginSetup`. Catches a plugin declaration path left reachable without calling `EnablePlugins`.
+- **State:** active · **Status:** ✅
+
+### TEST-PLUGIN-ENABLE-NO-KIND
+
+- **Proves:** REQ-PLUGIN-ENABLE
+- **Class:** error
+- **Layer:** unit
+- **Content:** Calling `EnablePlugins()` twice on a `CoreBuilder` or `BaseApplicationBuilder` returns the same setup; calling `EnablePlugins()` on both builders in either order wraps the same `CorePluginSetup`; calling `EnablePlugins()` after build throws `InvalidOperationException`. Building a `CoreBuilder` with `EnablePlugins()` and no `AddKind` returns exit code 1 with the sentence naming `EnablePlugins` and `AddKind` without creating files in the settings folder; building a `BaseApplicationBuilder` with `EnablePlugins()` and no `AddKind` throws `InvalidOperationException` with the same sentence. Catches an opt-in without kinds that silently runs an empty plugin host.
+- **State:** active · **Status:** ✅
+
+### TEST-PLUGIN-OFF-SET
+
+- **Proves:** REQ-PLUGIN-OFF
+- **Class:** error
+- **Layer:** integration
+- **Content:** Starting the minimal application with `--set plugins.paths=[]` exits with code 2 naming `plugins.paths` as unknown. Against a running minimal application, `settings.set` for `plugins.paths` over REST is refused with `InvalidParameters` naming `plugins.paths` as unknown. Catches a plugin setting registered while plugins are off.
+- **State:** active · **Status:** ✅
+
+### TEST-PLUGIN-OFF-SURFACES
+
+- **Proves:** REQ-PLUGIN-OFF
+- **Class:** absence
+- **Layer:** UI
+- **Content:** A temporary settings folder contains a stored `application/plugins.json` pointing at `MarkerCtorPlugin`. The minimal application starts on that folder, accepts licenses, and is inspected across every surface: the marker file does not exist and no `plugin-scan-cache` folder was created; the page rail has no `plugins` entry; Settings has no Plugins group or plugin limits; About has no Plugins row; `plugins.list` is unknown; `app.status` omits `plugins.settled`; `GET /_plugins/test.marker/marker.js` returns 404; `application/plugins.json` is byte-for-byte unchanged even after changing and applying another application setting. Catches any plugin surface, file read, or setting overwrite while plugins are off.
+- **State:** active · **Status:** ✅
+
+
+### TEST-PLUGIN-NETWORK-PATHS
+
+- **Proves:** REQ-PLUGIN-NETWORK-PATHS
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** On Windows with `access.networkPaths` off, a configured network plugin path and a discovered network `.dll` link record `Failed` rows naming `access.networkPaths` while healthy local plugins still load and zero disk calls touch refused paths on the recording seam; the application's own plugin folder stays exempt; a cache-only network entry stays unopened and produces no row. Catches plugin scanning contacting network shares at startup.
+- **State:** active · **Status:** ✅

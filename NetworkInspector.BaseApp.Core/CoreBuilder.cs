@@ -48,6 +48,33 @@ public sealed class CoreBuilder
         Texts.AddTranslation<BaseTexts>("de", german, BaseCommandSet.Owner);
     }
 
+    /// <summary>The explicit settings folder chosen by the application through <see cref="UseSettingsFolder"/>, or
+    /// <see langword="null"/> when the identity's default folder is used. <c>--settings-path</c> overrides this value
+    /// for one run.</summary>
+    public string? SettingsFolder { get; private set; }
+
+    /// <summary>Sets the settings folder of the application to a fully qualified path; <c>--settings-path</c> overrides
+    /// it for one run.</summary>
+    /// <param name="fullPath">A fully qualified folder path.</param>
+    /// <exception cref="InvalidOperationException">Called after <see cref="BuildAsync"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fullPath"/> is null, empty, white space, or not fully
+    /// qualified.</exception>
+    public void UseSettingsFolder(string fullPath)
+    {
+        if (Volatile.Read(ref _Built) != 0)
+        {
+            throw new InvalidOperationException("UseSettingsFolder must be called before BuildAsync.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
+        if (!Path.IsPathFullyQualified(fullPath))
+        {
+            throw new ArgumentException("The settings folder must be a fully qualified path.", nameof(fullPath));
+        }
+
+        SettingsFolder = Path.GetFullPath(fullPath);
+    }
+
     /// <summary>The shared UI state; the application adds its parts before <see cref="BuildAsync"/>.</summary>
     public UiStateStore UiState { get; }
 
@@ -57,11 +84,21 @@ public sealed class CoreBuilder
     /// <summary>The popup types.</summary>
     public PopupRegistry Popups { get; } = new();
 
-    /// <summary>The agent file rule (<c>access.restrictAgentFiles</c> and the folder lists); one instance, bound to the
-    /// live
-    /// application settings by <see cref="BuildAsync"/>. A command that reads or writes a path an agent gave checks it
-    /// here.</summary>
+    /// <summary>The agent file rule (<c>access.restrictAgentFiles</c>, <c>access.networkPaths</c>, and the folder
+    /// lists); one instance, bound to the live application settings by <see cref="BuildAsync"/>. A command that reads
+    /// or writes a path an agent gave checks it here.</summary>
     public AgentFileAccess Files { get; } = new();
+
+    /// <summary>Default value of the application setting <c>access.networkPaths</c>; <see langword="false"/> unless
+    /// the application opts in before <see cref="BuildAsync"/>.</summary>
+    public bool NetworkPathsDefault { get; set; }
+
+    /// <summary>Test seam: replaces the file-system probe used by <see cref="Files"/> and <c>files.list</c>.</summary>
+    internal IFileProbe? FileProbe
+    {
+        get => Files.Probe;
+        set => Files.SetProbe(value);
+    }
 
     /// <summary>The widget types and the default dashboard.</summary>
     public WidgetRegistry Widgets { get; } = new();
@@ -108,8 +145,33 @@ public sealed class CoreBuilder
     /// <see cref="BuildAsync"/>.</summary>
     public StatusRegistry Status { get; } = new();
 
-    /// <summary>The plugin kinds of the application and the plugins it ships.</summary>
-    public PluginKindRegistry PluginKinds { get; } = new();
+    /// <summary>The refusal sentence when <see cref="EnablePlugins"/> was called without declaring a plugin
+    /// kind.</summary>
+    internal const string NoPluginKindsSentence =
+        "Plugins are turned on with EnablePlugins, but no plugin kind is declared; "
+        + "declare one with AddKind, or do not turn plugins on.";
+
+    /// <summary>The plugin setup when <see cref="EnablePlugins"/> was called, or <see langword="null"/> while plugins
+    /// are off.</summary>
+    private CorePluginSetup? _PluginSetup;
+
+    /// <summary>Whether plugins were turned on through <see cref="EnablePlugins"/>.</summary>
+    public bool PluginsEnabled => _PluginSetup is not null;
+
+    /// <summary>Turns the plugin system on and returns the setup used to declare plugin kinds, built-ins, and
+    /// application plugin folders. Calling this method again returns the same setup.</summary>
+    /// <returns>The plugin setup.</returns>
+    /// <exception cref="InvalidOperationException">Called after <see cref="BuildAsync"/>.</exception>
+    public CorePluginSetup EnablePlugins()
+    {
+        if (Volatile.Read(ref _Built) != 0)
+        {
+            throw new InvalidOperationException("EnablePlugins must be called before BuildAsync.");
+        }
+
+        _PluginSetup ??= new();
+        return _PluginSetup;
+    }
 
     /// <summary>The settings the application declares per scope kind; frozen by <see cref="BuildAsync"/>.</summary>
     public SettingsDeclarations Settings { get; } = new();
@@ -183,6 +245,56 @@ public sealed class CoreBuilder
         return await _BuildAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Refuses network plugin paths while <c>access.networkPaths</c> is off, exempting the application's own
+    /// declared plugin folders and files directly inside them.</summary>
+    /// <param name="path">The full path of the configured entry or discovered <c>.dll</c>.</param>
+    /// <param name="applicationFolders">The application's own plugin folders.</param>
+    /// <param name="files">The bound file access rule.</param>
+    /// <returns>The refusal sentence, or <see langword="null"/> when allowed.</returns>
+    private static string? _PluginPathRefusal(string path, IReadOnlyList<string> applicationFolders,
+        AgentFileAccess files)
+    {
+        if (_IsInApplicationFolder(path, applicationFolders))
+        {
+            return null;
+        }
+
+        return files.TryCheckNetwork(path, NetworkPermission.FollowSwitch, out string? refusal)
+            ? null
+            : refusal;
+    }
+
+    /// <summary>Whether <paramref name="path"/> equals one of the application's own plugin folders or is a file
+    /// directly inside one.</summary>
+    /// <param name="path">The full path.</param>
+    /// <param name="applicationFolders">The application's own plugin folders.</param>
+    /// <returns><see langword="true"/> when exempt.</returns>
+    private static bool _IsInApplicationFolder(string path, IReadOnlyList<string> applicationFolders)
+    {
+        if (applicationFolders.Count == 0)
+        {
+            return false;
+        }
+
+        StringComparison comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+        string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string? parent = Path.GetDirectoryName(trimmed);
+        foreach (string appFolder in applicationFolders)
+        {
+            string normalized = Path.GetFullPath(appFolder)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(trimmed, normalized, comparison)
+                || (parent is not null && string.Equals(parent, normalized, comparison)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The start sequence; every expected failure returns a refused result.</summary>
     /// <param name="cancellationToken">Cancels the plugin scan.</param>
     /// <returns>The result.</returns>
@@ -197,24 +309,34 @@ public sealed class CoreBuilder
             return new CoreStartResult(null, 1, identityProblem);
         }
 
+        // Plugin opt-in check: EnablePlugins without any kind refuses the start before touching disk.
+        if (_PluginSetup is { HasKinds: false })
+        {
+            return new CoreStartResult(null, 1, NoPluginKindsSentence);
+        }
+
+        bool pluginsEnabled = _PluginSetup is not null;
+
         // Declarations: frozen now; a scope kind must be a target kind, or the instances it means would never exist.
         if (!Settings.TryFreeze(Commands.TargetKinds, out string? declarationProblem))
         {
             return new CoreStartResult(null, 1, declarationProblem);
         }
 
-        // Settings folder: the layout reserves every root folder that is not a profile.
-        SettingsStorageLayout layout = SettingsStorageLayout.Create(identity.SettingsFolderName, BaseFolders.Reserved,
+        // Settings folder: profiles live only under profiles/ and application settings under application/.
+        SettingsStorageLayout layout = SettingsStorageLayout.Create(
+            identity.SettingsFolderName,
             ".settings.lock",
             ".settings-owned");
-        // The path comes from the command line (--settings-path): an invalid path is an expected failure, never an
-        // exception.
-        string requested = _Options.SettingsPath ?? SettingsManagerFactory.ResolvePath(layout);
+        // Precedence: --settings-path > UseSettingsFolder > identity default; an unusable path ends the start.
+        string requested = _Options.SettingsPath ?? SettingsFolder ?? SettingsManagerFactory.ResolvePath(layout);
         string folder = requested;
+        string profilesPath;
         try
         {
             folder = Path.GetFullPath(requested);
             _ = Directory.CreateDirectory(folder);
+            profilesPath = Path.Combine(folder, SettingsStorageLayout.ProfilesFolderName);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
@@ -224,9 +346,20 @@ public sealed class CoreBuilder
             return new CoreStartResult(null, 1, Invariant($"Settings folder {folder} cannot be used: {exception.Message}"));
         }
 
+        if (File.Exists(profilesPath))
+        {
+            return new CoreStartResult(
+                null,
+                1,
+                Invariant($"Settings folder {folder} cannot be used: {profilesPath} is a file, not a folder."));
+        }
+
         // Application settings and limits: groups first (no member creates one implicitly), then the limits, then the
         // settings.
-        SettingsManager app = SettingsManagerFactory.Create(layout, folder, "application");
+        SettingsManager app = new(
+            SettingsManagerFactory.ResolveApplicationPath(layout, folder),
+            layout,
+            SettingsLimitValues.Default);
         Files.Bind(app);
         List<SettingsLoadWarning> warnings = [];
         RunOverrides overrides = new(_Options.RunOverrides);
@@ -236,17 +369,26 @@ public sealed class CoreBuilder
         overrides.ExtraRule = rules.TryCheck;
         try
         {
-            BaseSettings.RegisterGroups(app);
+            BaseSettings.RegisterGroups(app, pluginsEnabled);
             warnings.AddRange(app.RegisterOwnLimits());
             SettingsRegistrar registrar = new(app);
             foreach ((LimitDefinition definition, SettingActivation activation) in BaseAppLimits.Registrations)
             {
+                if (!pluginsEnabled && PluginLimits.All.Contains(definition))
+                {
+                    continue;
+                }
+
                 // Registered before Load: no stored value is read yet, so the result carries no warning to report.
                 _ = registrar.RegisterLimit(definition, activation);
             }
 
-            BaseSettings.RegisterApplication(registrar);
-            PluginPathsSetting.Register(app);
+            BaseSettings.RegisterApplication(registrar, NetworkPathsDefault);
+            if (pluginsEnabled)
+            {
+                PluginPathsSetting.Register(app);
+            }
+
             Settings.RecordBase(SettingScopeId.Application, app);
 
             // The application's declarations: its limits first (activation at once), then its settings, all before the
@@ -331,6 +473,19 @@ public sealed class CoreBuilder
         jobs.HandlerFailed += (_, exception) => hub.Emit(MessageType.Error, "jobs",
             Invariant($"A handler of the job list failed: {SafeExceptionText.Message(exception)}"), exception);
 
+        // Earlier layout: active-profile.txt exists at the top, while profiles/ holds no profile yet. Leave earlier
+        // folders untouched and report once before opening the default profile.
+        if (File.Exists(Path.Combine(folder, ProfileService.ActiveFileName))
+            && SettingsProfiles.List(folder, layout).Count == 0)
+        {
+            hub.Emit(
+                MessageType.Info,
+                "settings",
+                Invariant(
+                    $"Profiles now live in {profilesPath}; earlier profile folders at the top of {folder} "
+                    + $"are left untouched, and a fresh '{SettingsProfiles.DefaultProfile}' profile is created."));
+        }
+
         // Profile: the requested or remembered profile opens with its declarations, its stored-value checks, and the
         // overrides of
         // the profile scope; a missing --profile or a refused override is a usage error (exit 2).
@@ -365,7 +520,7 @@ public sealed class CoreBuilder
         string? commandProblem = null;
         try
         {
-            BaseCommandSet.RegisterCore(Commands, services);
+            BaseCommandSet.RegisterCore(Commands, services, pluginsEnabled);
             Commands.Add(FileCommands.List, new FileListing(Live(BaseAppLimits.UiFileListEntries), services.Paging,
                 Files).ListAsync, BaseCommandSet.Owner);
         }
@@ -416,52 +571,79 @@ public sealed class CoreBuilder
         TargetRegistry targets = new(Commands.TargetKindNames, Commands.TargetKindResets, hub);
         services.Targets = targets;
 
-        // Plugin scan: metadata only, no plugin code runs before the licenses are accepted. The host version and name
-        // come from
-        // the identity, so a skip reason reads "needs Sample Application 2.0.0 or newer, this is 1.4.0".
+        // Plugin scan: metadata only, no plugin code runs before the licenses are accepted. While plugins are off, no
+        // plugin file is read, no scan cache is created, and the empty host starts settled.
         PluginLimitTexts limitTexts = PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint);
-        // The application's own plugin folders come first: the scan names each file once, by its first path, so a file
-        // the application
-        // ships keeps the origin application even when plugins.paths names it too (PluginHost decides the origin by
-        // this order).
-        IReadOnlyList<string> paths = [.. PluginKinds.ApplicationFolders,
-            .. PluginPathsSetting.Read(app.ReadOnly, warning => hub.Emit(MessageType.Warning, "plugins", warning))];
-        _ = identity.TryGetSemanticVersion(
-            out SemanticVersion hostVersion); // True: the identity passed TryValidate above.
         System.Runtime.CompilerServices.StrongBox<CoreParts?> composed = new();
-        IReadOnlyList<PluginKind> kinds = PluginKinds.Build(() => composed
-            .Value!); // Non-null: builders exist only in the load, after the build.
-        PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(folder, "plugin-scan-cache.json"), identity.DisplayName, hostVersion,
-            kinds,
-            PluginKinds.BuiltIns, new PluginLoaderLimits(Live(PluginLimits.MetadataSize), Live(PluginLimits
-                .CallTimeout)), limitTexts));
+        PluginLoader? loader = null;
         PluginScan scan;
-        try
+        bool pluginsAdmitted;
+        PluginHost plugins;
+        PluginContainment containment;
+        if (pluginsEnabled)
         {
-            scan = loader.Scan(paths, cancellationToken);
+            CorePluginSetup pluginSetup = _PluginSetup!; // Non-null: pluginsEnabled is _PluginSetup is not null.
+            IReadOnlyList<string> paths = [.. pluginSetup.ApplicationFolders,
+                .. PluginPathsSetting.Read(app.ReadOnly, warning => hub.Emit(MessageType.Warning, "plugins", warning))];
+            _ = identity.TryGetSemanticVersion(
+                out SemanticVersion hostVersion); // True: the identity passed TryValidate above.
+            IReadOnlyList<PluginKind> kinds = pluginSetup.Build(() => composed
+                .Value!); // Non-null: builders exist only in the load, after the build.
+            IReadOnlyList<string> applicationFolders = pluginSetup.ApplicationFolders;
+            loader = new PluginLoader(new PluginLoaderOptions(
+                Path.Combine(folder, "plugin-scan-cache.json"),
+                identity.DisplayName,
+                hostVersion,
+                kinds,
+                pluginSetup.BuiltIns,
+                new PluginLoaderLimits(Live(PluginLimits.MetadataSize), Live(PluginLimits.CallTimeout)),
+                limitTexts)
+            {
+                PathRefusal = path => _PluginPathRefusal(path, applicationFolders, Files),
+            });
+            try
+            {
+                scan = loader.Scan(paths, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                _ = await _RefuseAsync("The start was cancelled.", jobs, log, app, profiles, null, null, 1)
+                    .ConfigureAwait(false);
+                throw;
+            }
+
+            pluginsAdmitted = scan.Plugins.Any(static plugin => plugin.State == PluginState.Waiting);
+            plugins = new PluginHost(scan, pluginSetup.ApplicationFolders);
+            containment = new PluginContainment(
+                Live(PluginLimits.AbandonedCalls),
+                Live(PluginLimits.CallTimeout),
+                limitTexts,
+                hub,
+                plugins.UiNameOf);
         }
-        catch (OperationCanceledException)
+        else
         {
-            // A cancelled start releases what it opened (the log writer, the jobs, the settings lock), then reports the
-            // cancel.
-            _ = await _RefuseAsync("The start was cancelled.", jobs, log, app, profiles, null, null, 1).ConfigureAwait(false);
-            throw;
+            scan = new PluginScan([], new PrescanSummary(0, 0, 0, 0, TimeSpan.Zero));
+            pluginsAdmitted = false;
+            plugins = new PluginHost(scan, []);
+            plugins.Settle();
+            containment = new PluginContainment(
+                new LimitWriter(PluginLimits.AbandonedCalls).Limit,
+                new LimitWriter(PluginLimits.CallTimeout).Limit,
+                limitTexts,
+                hub,
+                plugins.UiNameOf);
         }
 
         // Unknown overrides: a key no open scope holds is refused like settings.set refuses it. With admitted plugins,
-        // a key whose
-        // first word no setting uses may belong to a plugin; it waits for the load and then becomes one Warning.
-        bool pluginsAdmitted = scan.Plugins.Any(static plugin => plugin.State == PluginState.Waiting);
+        // a key whose first word no setting uses may belong to a plugin; it waits for the load and then becomes one
+        // Warning.
         if (_UnknownOverride(overrides, app, profiles.Current.Manager, Settings.InstanceKeys(),
             pluginsAdmitted) is { } unknown)
         {
             return await _RefuseAsync(unknown, jobs, log, app, profiles, null, null, 2).ConfigureAwait(false);
         }
 
-        // Containment: built before any plugin builder exists, because BasePluginBuilder reads it.
-        PluginHost plugins = new(scan, PluginKinds.ApplicationFolders);
-        PluginContainment containment = new(Live(PluginLimits.AbandonedCalls), Live(PluginLimits.CallTimeout),
-            limitTexts, hub, plugins.UiNameOf);
         plugins.Attach(containment, hub);
         Actions.Attach(containment, hub);
         services.Containment = containment;
@@ -521,6 +703,11 @@ public sealed class CoreBuilder
         // and the
         // state file restores the open page, the dashboard, the details shares, and the application parts (in a window
         // mode only).
+        if (!pluginsEnabled)
+        {
+            Pages.Hide(BasePages.PluginsId);
+        }
+
         if (!Pages.TryFreeze(out string? uiProblem) || !Widgets.TryCheckDefault(out uiProblem))
         {
             return await _RefuseAsync(uiProblem, jobs, log, app, profiles, gate, journal, 1).ConfigureAwait(false);
@@ -554,7 +741,11 @@ public sealed class CoreBuilder
         {
             Status.AddField("licenses.state", () => gate.State, BaseCommandSet.Owner);
             Status.AddField("licenses.hash", () => LicenseHash.Short(gate.Hash), BaseCommandSet.Owner);
-            Status.AddField("plugins.settled", () => plugins.AllSettled, BaseCommandSet.Owner);
+            if (pluginsEnabled)
+            {
+                Status.AddField("plugins.settled", () => plugins.AllSettled, BaseCommandSet.Owner);
+            }
+
             Status.AddField("profile.active", () => profiles.Active, BaseCommandSet.Owner);
         }
         catch (ArgumentException exception)

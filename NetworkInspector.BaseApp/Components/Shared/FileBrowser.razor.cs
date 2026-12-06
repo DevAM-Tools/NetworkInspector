@@ -31,6 +31,10 @@ public partial class FileBrowser
     [Inject]
     private ITexts<BaseTexts> _Texts { get; set; } = null!;
 
+    /// <summary>The composition (network path check for caller Deny).</summary>
+    [Inject]
+    private CoreComposition _Composition { get; set; } = null!;
+
     /// <summary>The window's appearance (re-render on a language change).</summary>
     [CascadingParameter]
     private ShellView? _View { get; set; }
@@ -57,6 +61,10 @@ public partial class FileBrowser
 
     /// <summary>The file name of a save.</summary>
     private string _Name = string.Empty;
+
+    /// <summary>A note from a start-folder fallback (for example a missing or network start folder), cleared on the
+    /// next navigation.</summary>
+    private string? _StartNote;
 
     /// <summary>A problem of the typed path or of the listing, or null.</summary>
     private string? _Problem;
@@ -112,7 +120,41 @@ public partial class FileBrowser
         _ => _Folder.Length > 0,
     };
 
-    /// <summary>Lists the start folder once.</summary>
+    /// <summary>Builds the ordered, de-duplicated start folder fallback chain: caller's start folder, documents,
+    /// home, and the system drive root.</summary>
+    /// <param name="callerStart">Caller's requested start folder, or <see langword="null"/>.</param>
+    /// <param name="documents">User's documents folder, or <see langword="null"/>.</param>
+    /// <param name="home">User's home folder, or <see langword="null"/>.</param>
+    /// <param name="systemRoot">System drive root (for example <c>C:\</c> or <c>/</c>), or
+    /// <see langword="null"/>.</param>
+    /// <returns>The non-empty candidate folders without duplicates.</returns>
+    internal static IReadOnlyList<string> StartFolders(string? callerStart, string? documents, string? home,
+        string? systemRoot)
+    {
+        StringComparer comparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
+        List<string> result = [];
+        HashSet<string> seen = new(comparer);
+        foreach (string? candidate in new[] { callerStart, documents, home, systemRoot })
+        {
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                continue;
+            }
+
+            string trimmed = candidate.Trim();
+            if (seen.Add(trimmed))
+            {
+                result.Add(trimmed);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Lists the start folder once, falling back through documents, home, and the system drive root with a
+    /// note for the first refusal.</summary>
     /// <returns>A task.</returns>
     protected override async Task OnParametersSetAsync()
     {
@@ -128,28 +170,84 @@ public partial class FileBrowser
             ? _Filters[0]
             : string.Empty;
         _Name = Parameters.SuggestedName ?? string.Empty;
-        string start = Parameters.StartFolder is { Length: > 0 } given
-            ? given
-            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        await _ListAsync(start).ConfigureAwait(true);
+        string? systemRoot = OperatingSystem.IsWindows()
+            ? Path.GetPathRoot(Environment.SystemDirectory)
+            : "/";
+        IReadOnlyList<string> candidates = StartFolders(
+            Parameters.StartFolder,
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            systemRoot);
+        string? firstProblem = null;
+        foreach (string candidate in candidates)
+        {
+            (bool ok, List<FileEntry> entries, long filteredOut, CommandError? error) =
+                await _TryListAsync(candidate, _Filter).ConfigureAwait(true);
+            if (ok)
+            {
+                _ApplyFolder(candidate, entries, filteredOut, firstProblem);
+                return;
+            }
+
+            firstProblem ??= error?.Message ?? _T.PathMissing(candidate);
+        }
+
+        _Problem = firstProblem ?? _T.PathMissing(Parameters.StartFolder ?? string.Empty);
     }
 
     /// <summary>Lists a folder: every page of <c>files.list</c> and the count of files the filter hides; a refusal
-    /// shows its sentence
-    /// and keeps the folder shown before.</summary>
+    /// shows its sentence and keeps the folder shown before.</summary>
     /// <param name="folder">The folder.</param>
     /// <returns>A task.</returns>
     private async Task _ListAsync(string folder)
     {
+        (bool ok, List<FileEntry> entries, long filteredOut, CommandError? error) =
+            await _TryListAsync(folder, _Filter).ConfigureAwait(true);
+        if (!ok)
+        {
+            _Problem = error?.Message ?? _T.PathMissing(folder);
+            return;
+        }
+
+        _ApplyFolder(folder, entries, filteredOut, startNote: null);
+    }
+
+    /// <summary>Applies a successfully listed folder to the view state.</summary>
+    private void _ApplyFolder(string folder, List<FileEntry> entries, long filteredOut, string? startNote)
+    {
+        _Folder = folder;
+        _Typed = folder;
+        _Entries = entries;
+        _FilteredOut = filteredOut;
+        _Selected.Clear();
+        _StartNote = startNote;
+        _Problem = null;
+        _Refusal = null;
+    }
+
+    /// <summary>Runs <c>files.list</c> for every page of <paramref name="folder"/> after enforcing a caller's
+    /// <see cref="NetworkPermission.Deny"/>.</summary>
+    /// <param name="folder">The folder path.</param>
+    /// <param name="filter">The active filter text (empty for all files).</param>
+    /// <returns>Whether the listing succeeded, its entries, filtered-out count, and error on failure.</returns>
+    private async Task<(bool Ok, List<FileEntry> Entries, long FilteredOut, CommandError? Error)> _TryListAsync(
+        string folder, string filter)
+    {
+        if (Parameters.Network == NetworkPermission.Deny
+            && !_Composition.Files.TryCheckNetwork(folder, NetworkPermission.Deny, out string? denied))
+        {
+            return (false, [], 0, new CommandError(CommandErrorCode.NotAllowed, denied, "path"));
+        }
+
         List<FileEntry> entries = [];
         long filteredOut = 0;
         string? cursor = null;
         do
         {
             JsonObject parameters = new() { ["path"] = folder };
-            if (_Filter.Length > 0)
+            if (filter.Length > 0)
             {
-                parameters["filter"] = _Filter;
+                parameters["filter"] = filter;
             }
 
             if (cursor is not null)
@@ -157,29 +255,21 @@ public partial class FileBrowser
                 parameters["cursor"] = cursor;
             }
 
-            JsonCommandAnswer answer = await _Commands.RunAsync("files.list", parameters.ToJsonString(), toastOnRefusal: false)
-                .ConfigureAwait(true);
+            JsonCommandAnswer answer = await _Commands.RunAsync("files.list", parameters.ToJsonString(),
+                toastOnRefusal: false).ConfigureAwait(true);
             if (!answer.Ok || answer.ResultJson is null)
             {
-                _Problem = answer.Error?.Message ?? _T.PathMissing(folder);
-                return;
+                return (false, [], 0, answer.Error);
             }
 
             FilesListResult page = JsonSerializer.Deserialize<FilesListResult>(answer.ResultJson, BaseJson.Options)!;
             entries.AddRange(page.Entries);
-            // Every page carries the count of the whole listing; the last page read is the one shown.
             filteredOut = page.FilteredOut;
             cursor = page.Cursor;
         }
         while (cursor is not null);
 
-        _Folder = folder;
-        _Typed = folder;
-        _Entries = entries;
-        _FilteredOut = filteredOut;
-        _Selected.Clear();
-        _Problem = null;
-        _Refusal = null;
+        return (true, entries, filteredOut, null);
     }
 
     /// <summary>The parent folder.</summary>
@@ -192,29 +282,90 @@ public partial class FileBrowser
         }
     }
 
-    /// <summary>A typed path: a folder is entered, a file is selected in its folder, a missing path shows a
-    /// problem.</summary>
+    /// <summary>A typed path: checked by the network rule and listed through <c>files.list</c> without touching the
+    /// file system directly; a folder is entered, a file is selected in its parent folder (retrying unfiltered if the
+    /// filter hides it), and a missing or refused path shows its problem.</summary>
     /// <param name="args">The change.</param>
     /// <returns>A task.</returns>
     private async Task _OnTypedAsync(ChangeEventArgs args)
     {
         string path = (args.Value?.ToString() ?? string.Empty).Trim();
         _Typed = path;
-        if (path.Length > 0 && Path.IsPathFullyQualified(path) && Directory.Exists(path))
+        if (path.Length == 0 || !Path.IsPathFullyQualified(path))
         {
-            await _ListAsync(path).ConfigureAwait(true);
+            _Problem = _T.PathMissing(path);
             return;
         }
 
-        if (path.Length > 0 && Path.IsPathFullyQualified(path) && File.Exists(path) && Path.GetDirectoryName(
-            path) is { } folder)
+        if (Parameters.Network == NetworkPermission.Deny
+            && !_Composition.Files.TryCheckNetwork(path, NetworkPermission.Deny, out string? denied))
         {
-            await _ListAsync(folder).ConfigureAwait(true);
+            _Problem = denied;
+            return;
+        }
+
+        // First try listing the typed path as a folder.
+        (bool folderOk, List<FileEntry> folderEntries, long folderFiltered, CommandError? folderError) =
+            await _TryListAsync(path, _Filter).ConfigureAwait(true);
+        if (folderOk)
+        {
+            _ApplyFolder(path, folderEntries, folderFiltered, startNote: null);
+            return;
+        }
+
+        if (folderError is { Code: CommandErrorCode.NotAllowed or CommandErrorCode.LimitExceeded })
+        {
+            _Problem = folderError.Value.Message;
+            return;
+        }
+
+        // Otherwise inspect its parent folder via files.list to see if it names an existing file.
+        string? parent = Path.GetDirectoryName(path);
+        string fileName = Path.GetFileName(path);
+        if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(fileName))
+        {
+            _Problem = folderError?.Message ?? _T.PathMissing(path);
+            return;
+        }
+
+        (bool parentOk, List<FileEntry> parentEntries, long parentFiltered, CommandError? parentError) =
+            await _TryListAsync(parent, _Filter).ConfigureAwait(true);
+        if (!parentOk)
+        {
+            _Problem = parentError?.Message ?? _T.PathMissing(path);
+            return;
+        }
+
+        StringComparison comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+        FileEntry? found = parentEntries.FirstOrDefault(entry => !entry.Folder
+            && string.Equals(entry.Name, fileName, comparison));
+        if (found is null && parentFiltered > 0 && _Filter.Length > 0)
+        {
+            (bool allOk, List<FileEntry> allEntries, _, _) =
+                await _TryListAsync(parent, string.Empty).ConfigureAwait(true);
+            if (allOk)
+            {
+                found = allEntries.FirstOrDefault(entry => !entry.Folder
+                    && string.Equals(entry.Name, fileName, comparison));
+                if (found is not null)
+                {
+                    _Filter = string.Empty;
+                    parentEntries = allEntries;
+                    parentFiltered = 0;
+                }
+            }
+        }
+
+        if (found is not null)
+        {
+            _ApplyFolder(parent, parentEntries, parentFiltered, startNote: null);
             _Typed = path;
-            _ = _Selected.Add(Path.GetFileName(path));
+            _ = _Selected.Add(found.Name);
             if (Parameters.Mode == FileBrowserMode.Save)
             {
-                _Name = Path.GetFileName(path);
+                _Name = found.Name;
             }
 
             return;

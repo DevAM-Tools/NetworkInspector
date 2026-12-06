@@ -17,9 +17,12 @@ of the process; never change a name between two releases, because the names are 
 | Name | Rule | Example |
 |------|------|---------|
 | Application name | A plain file name of at most 120 characters: no separator, no `..`, no `:`, no wildcard, no device name (`CON`) | `Alpha` |
-| Reserved folders | Folders under the settings base that are no profiles; each must be a valid profile name; `application` is always reserved | `logs`, `cache` |
-| Lock file | Starts with a dot, a plain name, does not end in `.json` | `.alpha.lock` |
+| Lock file | Starts with a dot, a plain name, does not end in `.json`, not `application`, `profiles`, or `.profiles.lock` | `.alpha.lock` |
 | Ownership manifest | The same rules; differs from the lock file | `.alpha-owned` |
+
+Profiles live only inside `<base>/profiles/<name>` (`SettingsStorageLayout.ProfilesFolderName`), while application-scope
+settings live in `<base>/application/`. Nothing at the top of `<base>` is treated as a profile, so host and application
+folders sit beside `profiles/` without a reserved-name list.
 
 `SettingsStorageLayout.Create` throws an `ArgumentException` that names the argument and the rule when a name breaks its rule:
 that is a defect of the setup and shows at the first run. A manager that persists cannot be created without a layout.
@@ -34,7 +37,10 @@ A rejected stored Core limit appears in `Stack.BuildDiagnostics` with its key an
    settingsPath, profileName)` to resolve the folder (the application data folder plus the application name by default, a profile
    as a sub-folder).
 2. Register groups and settings by name through `SettingsRegistrar`: `RegisterStringSetting`, `RegisterBoolSetting`, the integer
-   and float forms with optional `min` and `max`, enum and array forms, and `RegisterLimit` for a limit. A name is a
+   and float forms with optional `min` and `max`, enum and array forms, `Setting.Path` / `Setting.PathArray` (with
+   `SettingPathKind`, optional `*.ext` filters, and `allowRelative` on single paths), and `RegisterLimit` for a limit. Text,
+   number, byte-array, path, and list factories accept an optional trailing one-line `placeholder` hint (never treated as a value
+   and never written to disk; empty or control-character hints are refused). A name is a
    dot-separated ASCII identifier. Pass the group separately. For example, `app.greeting` in group `features` is stored in
    `features.json`. Group names are lower case, and
    `default` is reserved because the file `default.json` holds the settings without a group.
@@ -53,9 +59,9 @@ using NetworkInspector.Settings;
 
 TextWriter output = Console.Out;
 
-// 1. Choose the names of your application once: the folder under the application data folder, the folders next to the
-//    profiles that are no profiles, and the two bookkeeping files of a settings folder. Never change them between releases.
-SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "cache"], ".alpha.lock", ".alpha-owned");
+// 1. Choose the names of your application once: the folder under the application data folder and the two bookkeeping
+//    files of a settings folder. Never change them between releases.
+SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
 
 // A limit is declared once (see the guide of NetworkInspector.Limits) and registered like any other setting.
 LimitDefinition maxEntrySize = new(
@@ -198,12 +204,12 @@ follow the limits of a manager.
 
 ### Use profiles
 
-A profile is a named sub-folder of the settings base. `SettingsProfiles` lists, creates (empty or as a copy), renames, and deletes
-them. Profile mutations take the base folder's persistent `.profiles.lock` across name lookup, copy and publication. Competing
-mutations wait up to the default of `settings.folderLockTimeout`. The layout supplies reserved names and the lock file to
-skip when copying a profile. A failed rename or delete attempts to restore the original folder and reports a recovery failure. A profile name is 1 to 256 ASCII letters, digits, spaces, dots, dashes, and
-underscores without a leading or trailing space or dot, is not a device name, and is not a reserved folder in any letter case;
-`ProfileNames.TryValidate(name, layout, out error)` checks it before the name reaches a path.
+A profile is a named sub-folder under `<base>/profiles/`. `SettingsProfiles` lists, creates (empty or as a copy), renames, and
+deletes them. Profile mutations take the base folder's persistent `.profiles.lock` across name lookup, copy and publication.
+Competing mutations wait up to the default of `settings.folderLockTimeout`. The layout supplies the lock file to skip when
+copying a profile. A failed rename or delete attempts to restore the original folder and reports a recovery failure. A profile
+name is 1 to 256 ASCII letters, digits, spaces, dots, dashes, and underscores without a leading or trailing space or dot and is
+not a device name; `ProfileNames.TryValidate(name, layout, out error)` checks it before the name reaches a path.
 
 ### Several processes
 
@@ -224,14 +230,14 @@ and leaves the folder as it was, so a typo in a hand-edited file cannot cost the
 
 ### Restrict agent file access (base applications)
 
-An application built on `NetworkInspector.BaseApp` has three application settings that bound the files agents may touch. They
-are **open by default**:
+An application built on `NetworkInspector.BaseApp` has four application settings that bound file and network-path access:
 
 | Key | Default | Effect |
 |-----|---------|--------|
 | `access.restrictAgentFiles` | `false` | When `true`, a path from REST, MCP, the command line, or a replay must lie in the lists below |
 | `access.agentReadFolders` | `[]` | Absolute folders agents may read below (an empty list with the restriction on refuses every agent path) |
 | `access.agentWriteFolders` | `[]` | Absolute folders agents may write below |
+| `access.networkPaths` | `false` (or `CoreBuilder.NetworkPathsDefault`) | Windows only: allows opening files, folders, and plugin paths on network shares, network drives, or links to them; while off, agents, file browsers, path editors, and plugin scans refuse network paths before touching them |
 
 Set them in the window, in the settings file, or for one run with `--set access.restrictAgentFiles=true`; agents cannot set an
 `access.*` key themselves (not with `settings.set` nor

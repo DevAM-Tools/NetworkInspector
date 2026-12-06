@@ -47,6 +47,13 @@ let fromKeys = false;
 /** Where the pointer last moved (client px), from pointermove; null before the first move. */
 let lastMove = null;
 
+/** The element the pointer currently rests on (null when the pointer left). */
+let hovered = null;
+
+/** A menu entry or Exit control whose tooltip was shown by touch long press; the trailing click is swallowed so it does not run. */
+let touchTipTarget = null;
+let touchSwallowTimer = 0;
+
 /** The target whose computed tip is awaited; an answer for another target (or after hide) is dropped. */
 let wanted = null;
 
@@ -146,7 +153,13 @@ function targetOf(node) {
     return null;
   }
 
-  const marked = node.closest('[data-tip], [data-tip-overflow], [data-tip-source]');
+  let marked = node.closest('[data-tip], [data-tip-overflow], [data-tip-source]');
+  while (marked && marked.hasAttribute('data-tip-overflow') && !tipOf(marked)) {
+    marked = marked.parentElement
+      ? marked.parentElement.closest('[data-tip], [data-tip-overflow], [data-tip-source]')
+      : null;
+  }
+
   if (marked) {
     return marked;
   }
@@ -248,6 +261,78 @@ function show(target, text = tipOf(target)) {
   place(target, text);
 }
 
+/** Whether two DOMRect-like boxes overlap (positive intersection area). */
+function boxesOverlap(a, b) {
+  return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+}
+
+/** Places a tooltip for an entry inside a menu list or drawer so it never overlaps its entry or open submenu. */
+function placeMenuTip(target, box, size, margin) {
+  const drawer = target.closest('.ni-drawer');
+  const menu = target.closest('[role="menu"]');
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const clampTop = (t) => Math.max(margin, Math.min(t, vh - size.height - margin));
+  const clampLeft = (l) => Math.max(margin, Math.min(l, vw - size.width - margin));
+  if (menu && !drawer) {
+    const mBox = menu.getBoundingClientRect();
+    const sub = target.getAttribute('aria-expanded') === 'true'
+      ? target.parentElement?.querySelector(':scope > [role="menu"]:not([hidden])')
+      : null;
+    const subBox = sub ? sub.getBoundingClientRect() : null;
+    const rightFirst = !(subBox && subBox.left >= mBox.left);
+    const sides = rightFirst ? ['right', 'left'] : ['left', 'right'];
+    const baseTop = clampTop(box.top);
+    for (const side of sides) {
+      const left = side === 'right' ? mBox.right + margin : mBox.left - size.width - margin;
+      if (left < margin || left + size.width > vw - margin) {
+        continue;
+      }
+
+      const cand = { left, top: baseTop, right: left + size.width, bottom: baseTop + size.height };
+      if (!boxesOverlap(cand, box) && !boxesOverlap(cand, mBox) && (!subBox || !boxesOverlap(cand, subBox))) {
+        return { top: baseTop, left };
+      }
+    }
+
+    // Neither side fits cleanly: place below or above the menu list, avoiding the entry and any open submenu.
+    const left = clampLeft(mBox.left);
+    const candidates = [mBox.bottom + margin, mBox.top - size.height - margin];
+    for (const top of candidates) {
+      if (top < margin || top + size.height > vh - margin) {
+        continue;
+      }
+
+      const cand = { left, top, right: left + size.width, bottom: top + size.height };
+      if (!boxesOverlap(cand, box) && (!subBox || !boxesOverlap(cand, subBox))) {
+        return { top, left };
+      }
+    }
+
+    const fallbackTop = box.bottom + margin + size.height <= vh - margin
+      ? box.bottom + margin
+      : clampTop(box.top - size.height - margin);
+    return { top: fallbackTop, left: clampLeft(box.left) };
+  }
+
+  if (drawer) {
+    const dBox = drawer.getBoundingClientRect();
+    const rightLeft = dBox.right + margin;
+    if (rightLeft + size.width <= vw - margin) {
+      return { top: clampTop(box.top), left: rightLeft };
+    }
+
+    let top = box.bottom + margin;
+    if (top + size.height > vh - margin) {
+      top = box.top - size.height - margin;
+    }
+
+    return { top: clampTop(top), left: clampLeft(box.left + (box.width - size.width) / 2) };
+  }
+
+  return null;
+}
+
 /** Puts `text` into the tip and places it at `target`; an empty text shows nothing. */
 function place(target, text) {
   const tip = document.getElementById('ni-tip');
@@ -263,14 +348,21 @@ function place(target, text) {
   const box = target.getBoundingClientRect();
   const size = tip.getBoundingClientRect();
   const margin = 6;
-  let top = box.bottom + margin;
-  if (top + size.height > window.innerHeight - margin) {
-    top = box.top - size.height - margin;
+  const menuPos = placeMenuTip(target, box, size, margin);
+  if (menuPos) {
+    tip.style.top = `${menuPos.top}px`;
+    tip.style.left = `${menuPos.left}px`;
+  } else {
+    let top = box.bottom + margin;
+    if (top + size.height > window.innerHeight - margin) {
+      top = box.top - size.height - margin;
+    }
+
+    const left = Math.min(Math.max(margin, box.left + (box.width - size.width) / 2), window.innerWidth - size.width - margin);
+    tip.style.top = `${Math.max(margin, top)}px`;
+    tip.style.left = `${Math.max(margin, left)}px`;
   }
 
-  const left = Math.min(Math.max(margin, box.left + (box.width - size.width) / 2), window.innerWidth - size.width - margin);
-  tip.style.top = `${Math.max(margin, top)}px`;
-  tip.style.left = `${Math.max(margin, left)}px`;
   target.setAttribute('aria-describedby', 'ni-tip');
   current = target;
 }
@@ -346,6 +438,10 @@ export function initTooltips(root) {
   // A tip that keys showed stays when the page changes under a resting pointer (a list re-renders the row under it); only a
   // real move onto another target replaces it, so a keyboard user does not lose the tip because the mouse happens to rest there.
   root.addEventListener('pointerover', (event) => {
+    if (event.pointerType !== 'touch') {
+      hovered = event.target instanceof Element ? event.target : null;
+    }
+
     if (event.pointerType === 'touch' || (fromKeys && !pointerMoved(event))) {
       return;
     }
@@ -359,6 +455,10 @@ export function initTooltips(root) {
     timer = setTimeout(() => show(target), duration('--tip-delay', 350));
   });
   root.addEventListener('pointerout', (event) => {
+    if (!event.relatedTarget) {
+      hovered = null;
+    }
+
     if (fromKeys && !pointerMoved(event)) {
       return;
     }
@@ -383,6 +483,15 @@ export function initTooltips(root) {
   // Keyboard focus on an element without a tip of its own shows the tip of its active row (a list), else its first cut text,
   // so a cut text inside a focusable element (a list, a menu entry) is readable without a pointer.
   root.addEventListener('focusin', (event) => {
+    // A pointer-shown tip stays while the pointer still rests on its target and script moves non-keyboard focus
+    // (for example clicking a menu branch moves focus to its submenu's first entry).
+    const restsOnTip = !pressing && !fromKeys && current && hovered && current.contains(hovered)
+      && !(event.target instanceof Element && event.target.matches(':focus-visible'));
+    if (restsOnTip) {
+      watchActive(event.target);
+      return;
+    }
+
     let target = targetOf(event.target);
     let text = target ? tipOf(target) : '';
     if (!text && !pressing) {
@@ -419,15 +528,42 @@ export function initTooltips(root) {
   });
   root.addEventListener('touchstart', (event) => {
     const target = targetOf(event.target);
+    touchTipTarget = null;
+    clearTimeout(touchSwallowTimer);
     hide();
     if (target) {
-      timer = setTimeout(() => show(target), duration('--long-press', 500));
+      timer = setTimeout(() => {
+        show(target);
+        // Swallow the trailing click on menu entries and Exit only; list rows use long press for their context menu.
+        if (target.matches('[role^="menuitem"], .ni-menu-entry, [data-test="rail-exit"]')) {
+          touchTipTarget = target;
+        }
+      }, duration('--long-press', 500));
     }
   }, { passive: true });
   root.addEventListener('touchend', () => {
     clearTimeout(timer);
     hideTimer = setTimeout(hide, 1500);
+    if (touchTipTarget) {
+      touchSwallowTimer = setTimeout(() => {
+        touchTipTarget = null;
+      }, 800);
+    }
   }, { passive: true });
+  root.addEventListener('click', (event) => {
+    if (!touchTipTarget) {
+      return;
+    }
+
+    const hit = event.target instanceof Element
+      && (touchTipTarget === event.target || touchTipTarget.contains(event.target));
+    if (hit) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      touchTipTarget = null;
+      clearTimeout(touchSwallowTimer);
+    }
+  }, true);
 }
 
 

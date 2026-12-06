@@ -106,7 +106,7 @@ internal sealed class SettingsDiskCompatTests
     {
         using SettingsTempFolder folder = new();
         _WritePreviousRelease(folder);
-        SettingsStorageLayout other = SettingsStorageLayout.Create("Other", [], ".other.lock", ".other-owned");
+        SettingsStorageLayout other = SettingsStorageLayout.Create("Other", ".other.lock", ".other-owned");
 
         _LoadChangeAndSave(folder, other);
 

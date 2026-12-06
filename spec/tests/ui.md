@@ -841,3 +841,27 @@ Cards that prove the shell, its look, and the shared UI building blocks; design 
 - **Layer:** UI
 - **Content:** The sample runs with its demo plugin loaded. The app menu's top level reads Sample, Sample plugin, Profiles, Help in this order and holds no Exit; Profiles holds the profile list and Manage profiles; Help holds the sample's guides; no entry of the whole tree is named like a page of the rail. The user picks Sample ▸ New counter and the option form opens; the plugin branch carries the plugin badge. A test application that adds an entry with the path `Help/Extra` or `Profiles/Extra` is refused at build with a sentence naming its own branch. Catches an Exit left in the menu and a page link in the menu.
 - **State:** active · **Status:** ✅
+
+### TEST-UI-BASE-ENTRY-TIPS
+
+- **Proves:** REQ-UI-BASE-ENTRY-TIPS
+- **Class:** happy
+- **Layer:** UI
+- **Content:** At 1920 × 1080 and 390 × 844, in English and in German, every base app-menu entry (Profiles, active profile, inactive profile, Manage profiles, Help), the drawer's Menu node, and Exit carry `aria-description` and show a tooltip beyond their label on hover and keyboard focus; a touch long press on Exit shows its tooltip and swallows the trailing click so no close question opens and the application keeps running. Catches missing base menu tooltips, untranslated German tips, or long presses that run destructive entries.
+- **State:** active · **Status:** ✅
+
+### TEST-UI-MENU-TIP-PLACE
+
+- **Proves:** REQ-UI-MENU-TIP-PLACE
+- **Class:** boundary
+- **Layer:** UI
+- **Content:** With a named counter present so `Sample ▸ Counters` has an open submenu, hovering `Counters` places `#ni-tip` inside the viewport without overlapping the `Counters` entry or the open submenu; in the phone drawer at 390 × 844, focusing or hovering a base menu entry places `#ni-tip` inside the viewport without overlapping the entry. Catches menu tooltips covering their own entry or open submenu.
+- **State:** active · **Status:** ✅
+
+### TEST-UI-MENU-BAR-TIPS
+
+- **Proves:** REQ-UI-MENU-BAR-TIPS
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On the sample Gallery page, `File ▸ New counter` carries `aria-description` and shows its tooltip on hover, keyboard focus, and touch long press (without opening the popup on long press); `File ▸ Export counters` is marked `aria-disabled="true"`, carries its disabled reason as `aria-description` and tooltip, and runs nothing when clicked. Catches menu bar entries lacking tooltips or disabled state.
+- **State:** active · **Status:** ✅

@@ -13,7 +13,8 @@ internal sealed class LicenseCommandTests
     public async Task AgentNeedsAnExplicitValidHash()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
         string hash = core.Licenses.Hash;
 
         JsonCommandAnswer missing = await core.Commands.Run("license.accept");
@@ -34,7 +35,8 @@ internal sealed class LicenseCommandTests
     public async Task BeforeAcceptanceOnlyTheReachableCommandsAnswer()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
 
         JsonCommandAnswer messages = await core.Commands.Run("messages.list");
         CommandResult<LicenseReadResult> read = await core.Commands.Run(LicenseCommands.Read);
@@ -55,7 +57,8 @@ internal sealed class LicenseCommandTests
     public async Task TextUnknownIsNotFound()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
+            TestComposition.WithTestKindOnly);
 
         CommandResult<LicenseTextResult> known = await core.Commands.Run(LicenseCommands.Text,
             new LicenseTextParameters("Test.Component", "2.1.0"));

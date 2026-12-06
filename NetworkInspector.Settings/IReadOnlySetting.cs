@@ -103,6 +103,34 @@ public interface IReadOnlySetting
         get;
     }
 
+    /// <summary>What this path setting refers to, or <see langword="null"/> when <see cref="Type"/> is neither
+    /// <see cref="SettingType.Path"/> nor <see cref="SettingType.PathArray"/>.</summary>
+    SettingPathKind? PathKind
+    {
+        get;
+    }
+
+    /// <summary>Declared file extension filters (such as <c>*.json</c>) for path settings; empty for non-path settings
+    /// or when no filters were declared.</summary>
+    IReadOnlyList<string> PathFilters
+    {
+        get;
+    }
+
+    /// <summary>Whether a single <see cref="SettingType.Path"/> accepts relative paths; always <see langword="false"/>
+    /// for <see cref="SettingType.PathArray"/> and non-path settings.</summary>
+    bool AllowsRelativePath
+    {
+        get;
+    }
+
+    /// <summary>Optional one-line input hint shown while a text editor is empty, or <see langword="null"/> when none
+    /// was declared; never treated as a value or stored.</summary>
+    string? Placeholder
+    {
+        get;
+    }
+
     #endregion
 
     #region Current Value

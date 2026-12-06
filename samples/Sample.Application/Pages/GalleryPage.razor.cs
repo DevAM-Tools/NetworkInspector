@@ -138,8 +138,18 @@ public partial class GalleryPage : IDisposable
         SampleTexts t = _T.Current;
         _Roots =
         [
-            new MenuBarItem("file", t.MenuFile, Children: [new MenuBarItem("file/new counter", t.NewCounter, "ui.popup.open",
-                SampleApplication.NewCounterParametersJson())]),
+            new MenuBarItem("file", t.MenuFile, Children:
+            [
+                new MenuBarItem("file/new counter", t.NewCounter, "ui.popup.open",
+                    SampleApplication.NewCounterParametersJson())
+                {
+                    Tooltip = t.NewCounterTip,
+                },
+                new MenuBarItem("file/export", t.ExportCounters)
+                {
+                    DisabledReason = t.ExportDisabledReason,
+                },
+            ]),
             new MenuBarItem("view", t.MenuView, Children: [new MenuBarItem("view/counter", t.CounterTitle, "ui.navigate", "{\"page\":\"counter\"}")]),
         ];
     }

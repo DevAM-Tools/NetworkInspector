@@ -113,7 +113,8 @@ public sealed class ProfileServiceTests
 
         await Assert.That(_Folders(folder.Path)).IsEquivalentTo(before);
         await Assert.That(core.Profiles.TryCreate("Team 2", null, out _)).IsTrue();
-        await Assert.That(Directory.Exists(Path.Combine(folder.Path, "Team 2"))).IsTrue();
+        await Assert.That(Directory.Exists(
+            Path.Combine(folder.Path, SettingsStorageLayout.ProfilesFolderName, "Team 2"))).IsTrue();
         await Assert.That(core.Profiles.TryRename("Team 2", "con", out string? renameProblem)).IsFalse();
         await Assert.That(renameProblem).StartsWith("Profile name 'con': ");
     }

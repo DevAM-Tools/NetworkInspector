@@ -191,7 +191,11 @@ public sealed class OptionFormSession : IDisposable
         List<SettingRow> rows = [];
         foreach (Setting setting in _Manager.AllSettings)
         {
-            string groupUiName = _Manager.GetGroup(setting.GroupName)?.UiName ?? setting.GroupName;
+            SettingGroup? group = _Manager.GetGroup(setting.GroupName);
+            string groupUiName = group?.UiName ?? setting.GroupName;
+            string? groupDescription = string.IsNullOrWhiteSpace(group?.Description)
+                ? null
+                : group.Description;
             _ = _Problems.TryGetValue(setting.Name, out string? problem);
             bool edited = _Start[setting.Name] != setting.PendingValue;
             string[]? choices = setting.EnumMetadata is { } metadata
@@ -200,11 +204,19 @@ public sealed class OptionFormSession : IDisposable
             SettingRowState state = problem is not null ? SettingRowState.Invalid
                 : edited ? SettingRowState.Edited
                 : SettingRowState.Default;
+            bool isPath = setting.Type is SettingType.Path or SettingType.PathArray;
             rows.Add(new SettingRow(setting.Name, setting.UiName, setting.Description ?? string.Empty, setting
                 .GroupName, groupUiName, string.Empty,
                 SettingScopeId.Application, setting.Type.ToString(), SettingValueText.Format(setting, setting
                     .PendingValue),
-                SettingValueText.Format(setting, setting.DefaultValue), null, state, problem, choices, null));
+                SettingValueText.Format(setting, setting.DefaultValue), null, state, problem, choices, null)
+            {
+                GroupDescription = groupDescription,
+                PathKind = isPath ? setting.PathKind : null,
+                PathFilters = isPath ? setting.PathFilters : null,
+                AllowsRelativePath = isPath ? setting.AllowsRelativePath : null,
+                Placeholder = setting.Placeholder,
+            });
         }
 
         return rows;

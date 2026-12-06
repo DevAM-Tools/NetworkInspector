@@ -374,7 +374,9 @@ array with the same fields as one key, or Markdown with one section per limit).
   accepted range or values; an unknown name is refused with the closest known names.
 - **Nothing changes on a refusal.** Every check happens before a file is touched.
 - **Scope.** A name that exists in both scopes needs `--scope`; `--group` narrows a lookup by group.
-- **Paths.** Relative folders of `plugins.paths` are stored as full paths.
+- **Paths and placeholders.** Relative entries on `PathArray` settings (such as `plugins.paths`) and non-relative `Path`
+  settings are resolved against the working directory and stored as full paths; `ni settings list --json` emits `pathKind`,
+  `pathFilters`, `allowsRelativePath`, and declared `placeholder` hints, and `ni settings describe` shows declared placeholders.
 - **Plugins that are not loaded.** A stored value whose plugin is not loaded is listed as `(not loaded)` and takes
   JSON as its value.
 
@@ -394,9 +396,8 @@ ni profile rename <old> <new>
 ni profile delete <name>
 ```
 
-Manages the profile folders under the settings base. No plugin is loaded. A name has 1 to 256 letters, digits, spaces,
-dots, dashes, or underscores and is not one of the reserved folder names (`application`, `logs`, `plugins`,
-`plugins-data`, `plugin-scan-cache`, `host`, `app`, `presets`). The last profile cannot be deleted. The CLI cannot see
+Manages the profile folders under `<base>/profiles/`. No plugin is loaded. A name has 1 to 256 letters, digits, spaces,
+dots, dashes, or underscores and is not a Windows device name. The last profile cannot be deleted. The CLI cannot see
 an application that uses a profile: renaming or deleting a profile that a running application has open changes the
 folder under that application.
 
@@ -408,7 +409,7 @@ The settings base is `NetworkInspector` in the application data folder of the us
 | Path under the base | Content |
 | --- | --- |
 | `application/` | Application-scope settings, shared by all profiles (`plugins.paths`, timeouts) |
-| `<profile>/` | Settings of one profile; `default` is created on first use |
+| `profiles/<profile>/` | Settings of one profile; `default` is created on first use |
 | `logs/ni.log` | Log file (10 MiB, 5 files); plugin log lines and problems |
 | `plugin-scan-cache.json` | Cache of the plugin pre-scan |
 

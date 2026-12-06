@@ -353,13 +353,16 @@ restart keep waiting, and `Changed` is raised. The reset command reads the appli
 settings: the settings library applies a value at once and only records how it takes effect. `core.Targets.TryGetReset(kind, out
 command)` answers the declared command; for a kind without one it answers `false`, and its waiting values keep waiting.
 
-Agent file access is open by default. With `access.restrictAgentFiles` on, a path an agent gives (origin REST, MCP, command line,
-or a replay) must lie in `access.agentReadFolders` (reading) or `access.agentWriteFolders` (writing); the window and plugins are
-never restricted. `core.Files` (`AgentFileAccess`, also `BasePluginBuilder.Files`) checks a path:
-`TryCheckRead(path, context.Origin, "paths", out error)` answers `NotAllowed` with
-`{path} is outside the folders of access.agentReadFolders.`; links and junctions are resolved before the check, and `..` and
-a shared name prefix (`allowedX`) never pass. `files.list` lists one folder (folders first, then files matching `filter`, paged
-with a cursor); a folder above `ui.fileListEntries` answers `LimitExceeded` with the hit sentence, never a cut list.
+Agent file access is open by default for local paths. On Windows, while `access.networkPaths` is off (the base default; opt in
+with `CoreBuilder.NetworkPathsDefault = true`), every agent path check refuses network paths (UNC shares, network drives, links
+to shares, unknown device forms) with `NotAllowed` naming `access.networkPaths` before touching the path, whatever
+`access.restrictAgentFiles` says. With `access.restrictAgentFiles` on, a path an agent gives (origin REST, MCP, command line,
+or a replay) must also lie in `access.agentReadFolders` (reading) or `access.agentWriteFolders` (writing); the window and
+plugins are never restricted. `core.Files` (`AgentFileAccess`, also `BasePluginBuilder.Files`) checks a path:
+`TryCheckRead(path, context.Origin, "paths", out error)` and `TryCheckNetwork(path, permission, out reason)`. Links and
+junctions are resolved before the check, and `..` and a shared name prefix (`allowedX`) never pass. `files.list` lists one
+folder (folders first, then files matching `filter`, paged with a cursor, enforcing `access.networkPaths`); a folder above
+`ui.fileListEntries` answers `LimitExceeded` with the hit sentence, never a cut list.
 
 Popups (`core.Popups`): `ui.popup.open`, `ui.popup.answer`, and `ui.popup.cancel` change the one shared stack; each entry carries
 its page (`OpenPopup.Page`): the `page` parameter (a visible page), else the open page for origin `ui` and the start page for every
@@ -394,7 +397,8 @@ builder.Widgets.TryAdd(new PersistentWidgetType<CounterState>("sample.counter", 
 builder.Widgets.TryAdd(new WidgetType<ClockState>("sample.clock", LocalText.Fixed("Clock"), 8, new(), "Sample"), out _);
 ```
 
-Pages have typed parameters (`ui.navigate` reads them strictly). The base has seven pages (`BasePages.All`); About holds the
+Pages have typed parameters (`ui.navigate` reads them strictly) and an optional `Description`. A minimal base application has
+six base pages (Plugins is added only when the application calls `EnablePlugins()`); About holds the
 licenses, takes `AboutPageParameters(Part)`, and cannot be hidden. `BasePages.LicensesId` (`licenses`) is no page but an alias:
 `ui.navigate` to `licenses` opens `about` with `{"part":"licenses"}` and answers with that page, refuses parameters of its own
 (`Page 'licenses' takes no parameters.`), and `Hide("licenses")` is refused like `Hide("about")`
@@ -482,17 +486,18 @@ frames.Append(frame);   // the writer thread
 
 ## Plugin kinds
 
-An application defines its plugin kinds and the plugins it ships before the build:
+An application opts into plugins with `EnablePlugins()` before defining its plugin kinds and shipped plugins:
 
 ```csharp
 public interface ISamplePlugin : IPluginModule<SamplePluginBuilder>;
 
 public sealed class SamplePluginBuilder(PluginIdentity plugin, CoreBuilderAccess core) : BasePluginBuilder(plugin, core);
 
-builder.PluginKinds.Add<ISamplePlugin, SamplePluginBuilder>("sample",
+CorePluginSetup plugins = builder.EnablePlugins();
+plugins.AddKind<ISamplePlugin, SamplePluginBuilder>("sample",
     static (plugin, core) => new SamplePluginBuilder(plugin, core));
-builder.PluginKinds.AddBuiltIn<CounterPlugin>();
-builder.PluginKinds.AddApplicationFolder("plugins/sample");   // relative to the application's folder, loaded before plugins.paths
+plugins.AddBuiltIn<CounterPlugin>();
+plugins.AddApplicationFolder("plugins/sample");   // relative to the application's folder, loaded before plugins.paths
 ```
 
 An application folder must stay inside `AppContext.BaseDirectory` (rooted paths, `..`, and duplicates are refused when it is

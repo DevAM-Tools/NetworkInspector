@@ -15,7 +15,7 @@ public sealed class PluginStartTests
     /// <param name="folder">The settings folder.</param>
     /// <param name="plugins">Adds the built-ins.</param>
     /// <returns>The composition.</returns>
-    internal static ValueTask<CoreComposition> ComposeAsync(string folder, Action<PluginKindRegistry> plugins) =>
+    internal static ValueTask<CoreComposition> ComposeAsync(string folder, Action<CorePluginSetup> plugins) =>
         TestComposition.BuildAsync(folder, builder => TestComposition.WithTestKind(builder, plugins));
 
     /// <summary>Waits until the plugin rows satisfy a condition, re-checked on every change of the host.</summary>

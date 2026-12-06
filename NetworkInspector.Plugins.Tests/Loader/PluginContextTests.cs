@@ -154,21 +154,27 @@ internal sealed class PluginContextTests
     }
 
     [Test]
-    public async Task ThePathsSettingKeepsFullPathsAndReportsRelativeOnesOnce()
+    public async Task ThePathsSettingRefusesRelativeEntriesAndReadKeepsFullPaths()
     {
         using TempFolder folder = new("context-paths");
         using SettingsManager manager = new();
         PluginPathsSetting.Register(manager);
         Setting paths = Expect.NotNull(manager.GetSetting("plugins.paths"));
-        paths.SetPendingValue(SettingValue.StringArray([folder.Path + " ", "relative/folder", " ", folder.FilePath("a")]));
+        await Assert.That(paths.Type).IsEqualTo(SettingType.PathArray);
+        await Assert.That(paths.PathKind).IsEqualTo(SettingPathKind.FileOrFolder);
+        await Assert.That(paths.PathFilters).IsEquivalentTo(["*.dll"], CollectionOrdering.Matching);
+        await Assert.That(paths.TrySetPendingValue(
+            SettingValue.StringArray([folder.Path, "relative/folder"]), out SettingProblem? problem)).IsFalse();
+        await Assert.That(Expect.NotNull(problem).Kind).IsEqualTo(SettingProblemKind.InvalidPath);
+
+        paths.SetPendingValue(SettingValue.StringArray([folder.Path + " ", folder.FilePath("a")]));
         manager.ApplyChanges();
         List<string> warnings = [];
 
         IReadOnlyList<string> read = PluginPathsSetting.Read(manager.ReadOnly, warnings.Add);
 
         await Assert.That(read).IsEquivalentTo([folder.Path, folder.FilePath("a")]);
-        await Assert.That(warnings.Count).IsEqualTo(1);
-        await Assert.That(warnings[0]).IsEqualTo("plugins.paths: 'relative/folder' is not a full path and is ignored");
+        await Assert.That(warnings).IsEmpty();
     }
 
     #endregion

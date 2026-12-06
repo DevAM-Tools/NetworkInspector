@@ -57,7 +57,7 @@ namespace NetworkInspector.BaseApp.Core.PluginHosting;
 /// guard in the
 /// same change.
 /// </remarks>
-/// <seealso cref="PluginKindRegistry"/>
+/// <seealso cref="CorePluginSetup"/>
 public abstract class BasePluginBuilder : IPluginBuilderStage
 {
     #region State

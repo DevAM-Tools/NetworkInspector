@@ -705,7 +705,10 @@ internal static class AppMenuTree
                     : ProfileCommands.Switch.Name, active
                     ? null
                     : JsonSerializer.Serialize(new ProfileNameParameters(profile), BaseJson.Options),
-                null, active, null, []));
+                null, active, null, [],
+                Tooltip: active
+                    ? t.AppMenuProfileActiveTip(profile)
+                    : t.AppMenuProfileSwitchTip(profile)));
         }
 
         // Manage profiles links to the management home: the profile tab of the Settings page. Invariant: its key
@@ -714,8 +717,10 @@ internal static class AppMenuTree
         // manage keeps its
         // own key profiles/manage).
         profiles.Add(new MenuNode("profiles/:manage", t.ManageProfiles, MenuItemRole.Item, "ui.navigate",
-            "{\"page\":\"settings\",\"parameters\":{\"tab\":\"profile\"}}", null, false, null, []));
-        return new MenuNode("profiles", t.AppMenuProfiles, MenuItemRole.Submenu, null, null, null, false, null, [.. profiles]);
+            "{\"page\":\"settings\",\"parameters\":{\"tab\":\"profile\"}}", null, false, null, [],
+            Tooltip: t.ManageProfilesTip));
+        return new MenuNode("profiles", t.AppMenuProfiles, MenuItemRole.Submenu, null, null, null, false, null,
+            [.. profiles], Tooltip: t.AppMenuProfilesTip);
     }
 
     /// <summary>The Help branch: the application's guides in add order.</summary>
@@ -737,7 +742,7 @@ internal static class AppMenuTree
         }
 
         return new MenuNode("help", input.Texts.AppMenuHelp, MenuItemRole.Submenu, null, null, null, false, null, [
-            .. children]);
+            .. children], Tooltip: input.Texts.AppMenuHelpTip);
     }
 
     /// <summary>The branch of an owner, created on first use in add order.</summary>

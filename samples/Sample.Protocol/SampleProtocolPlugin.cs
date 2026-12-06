@@ -55,7 +55,7 @@ public sealed class SampleProtocolPlugin : IPlugin
         {
             registrar.RegisterGroup("sample", "Sample plugin", "Settings of the Sample.Protocol plugin.");
             registrar.RegisterStringSetting(GreetingSetting, "Greeting", "sample", "Hello from Sample.Protocol",
-                "Text the sample plugin logs when it starts.");
+                "Text the sample plugin logs when it starts.", placeholder: "e.g. Hello from Sample.Protocol");
         });
     }
 

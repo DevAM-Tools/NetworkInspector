@@ -247,12 +247,15 @@ public static class SignalMessageRegistration
         SettingsRegistrar registrar = builder.SettingsRegistrar;
         registrar.RegisterGroup(_GroupName, "Signal Message", "Automotive signal-message configuration");
 
-        SettingRegistrationResult configFile = registrar.RegisterStringSetting(
+        SettingRegistrationResult configFile = registrar.RegisterSetting(Setting.Path(
             ConfigFileSetting,
             "Configuration File",
             _GroupName,
             defaultValue: string.Empty,
-            description: "Path to the signal-message JSON configuration file.");
+            SettingPathKind.ExistingFile,
+            filters: ["*.json"],
+            allowRelative: true,
+            description: "Path to the signal-message JSON configuration file."));
         _AddSettingLoadWarningIfNeeded(configFile, ConfigFileSetting, warnings);
 
         SettingRegistrationResult showRaw = registrar.RegisterBoolSetting(

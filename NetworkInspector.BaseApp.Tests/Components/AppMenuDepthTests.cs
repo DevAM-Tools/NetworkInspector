@@ -60,7 +60,7 @@ public sealed class AppMenuDepthTests
     [Category("Slow")] // Slow by design: a whole application in process, for the load of its built-in plugin.
     public async Task PluginEntryNineLevelsDeepIsRefusedWithOneErrorAndThePluginKeepsItsOtherEntries()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.EnablePlugins()
             .AddBuiltIn<MenuDepthPlugin>());
         await sample.AcceptLicensesAsync();
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();
@@ -88,11 +88,12 @@ public sealed class AppMenuDepthTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync(static builder =>
         {
-            builder.Core.PluginKinds.AddBuiltIn<MenuSubmenuPlugin>();
-            builder.Core.PluginKinds.AddBuiltIn<MenuSubmenuTwicePlugin>();
-            builder.Core.PluginKinds.AddBuiltIn<MenuSubmenuDeepPlugin>();
-            builder.Core.PluginKinds.AddBuiltIn<MenuSubmenuIconPlugin>();
-            builder.Core.PluginKinds.AddBuiltIn<MenuBadPathPlugin>();
+            PluginSetup plugins = builder.EnablePlugins();
+            plugins.AddBuiltIn<MenuSubmenuPlugin>();
+            plugins.AddBuiltIn<MenuSubmenuTwicePlugin>();
+            plugins.AddBuiltIn<MenuSubmenuDeepPlugin>();
+            plugins.AddBuiltIn<MenuSubmenuIconPlugin>();
+            plugins.AddBuiltIn<MenuBadPathPlugin>();
         });
         await sample.AcceptLicensesAsync();
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();

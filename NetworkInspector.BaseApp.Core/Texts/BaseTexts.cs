@@ -39,6 +39,27 @@ public class BaseTexts : TextSet
     /// <summary>The title of the About page.</summary>
     public virtual string AboutTitle => "About";
 
+    /// <summary>Short description of the Welcome page.</summary>
+    public virtual string WelcomeDescription => "Overview and agent addresses of this application";
+
+    /// <summary>Short description of the Settings page.</summary>
+    public virtual string SettingsDescription => "Configure profile, application, and instance settings";
+
+    /// <summary>Short description of the Messages page.</summary>
+    public virtual string MessagesDescription => "View notices, warnings, and errors reported during this run";
+
+    /// <summary>Short description of the Jobs page.</summary>
+    public virtual string JobsDescription => "Monitor running and completed background jobs";
+
+    /// <summary>Short description of the Commands page.</summary>
+    public virtual string CommandsDescription => "Inspect the command catalog and journal of executed commands";
+
+    /// <summary>Short description of the Plugins page.</summary>
+    public virtual string PluginsDescription => "Inspect loaded, skipped, and failed plugins";
+
+    /// <summary>Short description of the About page.</summary>
+    public virtual string AboutDescription => "Program information, version, and third-party licenses";
+
     #endregion
 
     #region Shell frame
@@ -66,11 +87,36 @@ public class BaseTexts : TextSet
     /// <summary>The app menu branch of the application's guides (left out without guides).</summary>
     public virtual string AppMenuHelp => "Help";
 
+    /// <summary>Tooltip of the Help branch in the app menu.</summary>
+    public virtual string AppMenuHelpTip => "Guides and reference pages for this application";
+
     /// <summary>The app menu branch with one entry per profile and Manage profiles.</summary>
     /// <remarks>Its own text, not <see cref="Profiles"/>: the German plural "Profile" reads like the English
     /// <see cref="ProfileTab"/>
     /// and would show an English-looking word in the German drawer.</remarks>
     public virtual string AppMenuProfiles => "Profiles";
+
+    /// <summary>Tooltip of the Profiles branch in the app menu.</summary>
+    public virtual string AppMenuProfilesTip => "Switch the active profile or manage profiles";
+
+    /// <summary>Tooltip of the active profile entry in the app menu.</summary>
+    /// <param name="name">The active profile name.</param>
+    /// <returns>The tooltip.</returns>
+    public virtual string AppMenuProfileActiveTip(string name) => Invariant($"Active profile: {name}");
+
+    /// <summary>Tooltip of an inactive profile entry in the app menu.</summary>
+    /// <param name="name">The profile name.</param>
+    /// <returns>The tooltip.</returns>
+    public virtual string AppMenuProfileSwitchTip(string name) => Invariant($"Switch to profile {name}");
+
+    /// <summary>Tooltip of the Manage profiles entry in the app menu.</summary>
+    public virtual string ManageProfilesTip => "Create, rename, copy, or delete profiles on Settings";
+
+    /// <summary>Tooltip of the top-level Menu node in the phone drawer.</summary>
+    public virtual string AppMenuDrawerTip => "Open the application menu";
+
+    /// <summary>Tooltip description of the Exit control.</summary>
+    public virtual string ExitDescription => "Ask for confirmation and close the application";
 
     /// <summary>The one node of the phone drawer that holds the app menu's top level, above the pages.</summary>
     public virtual string Menu => "Menu";
@@ -351,6 +397,15 @@ public class BaseTexts : TextSet
     /// <summary>The tooltip of the button that adds a folder path to a list.</summary>
     public virtual string AddFolderTip => "Add a folder";
 
+    /// <summary>The tooltip of the button that chooses an existing file for a single path setting.</summary>
+    public virtual string ChooseFileTip => "Choose a file";
+
+    /// <summary>The tooltip of the button that chooses a folder for a single path setting.</summary>
+    public virtual string ChooseFolderTip => "Choose a folder";
+
+    /// <summary>The tooltip of the button that chooses a new file to save for a single path setting.</summary>
+    public virtual string ChooseNewFileTip => "Choose where to save";
+
     /// <summary>The placeholder of the add field of a path list.</summary>
     public virtual string PathPlaceholder => "Type a path or choose one";
 
@@ -607,6 +662,18 @@ public class BaseTexts : TextSet
 
     /// <summary>The Profile tab.</summary>
     public virtual string ProfileTab => "Profile";
+
+    /// <summary>Tooltip of the Profile tab on Settings, naming the active profile.</summary>
+    /// <param name="activeProfile">The active profile name.</param>
+    /// <returns>The tooltip.</returns>
+    public virtual string ProfileScopeTip(string activeProfile) =>
+        Invariant($"Values apply to the active profile ({activeProfile}).");
+
+    /// <summary>Tooltip of the Application tab on Settings.</summary>
+    public virtual string ApplicationScopeTip => "Values apply to every profile of this application.";
+
+    /// <summary>Scope line added to an instance tab's tooltip on Settings.</summary>
+    public virtual string InstanceScopeTip => "Values apply to this instance only.";
 
     /// <summary>The name of the dark theme in the theme choice of the Settings page.</summary>
     /// <remarks>
@@ -888,6 +955,16 @@ public class BaseTexts : TextSet
 
     /// <summary>The menu entry that opens the profile management.</summary>
     public virtual string ManageProfiles => "Manage profiles";
+
+    /// <summary>Explanation of profiles shown on the Profile tab while plugins are enabled.</summary>
+    public virtual string ProfileExplanationWithPlugins =>
+        "Profiles store personal settings such as appearance and layout separately. "
+        + "Application-wide settings, plugins, the dashboard, and the command journal are shared across every profile.";
+
+    /// <summary>Explanation of profiles shown on the Profile tab while plugins are off.</summary>
+    public virtual string ProfileExplanationWithoutPlugins =>
+        "Profiles store personal settings such as appearance and layout separately. "
+        + "Application-wide settings, the dashboard, and the command journal are shared across every profile.";
 
     /// <summary>The notice after a switch dropped pending values.</summary>
     /// <param name="count">The dropped values.</param>
@@ -1198,7 +1275,7 @@ public class BaseTexts : TextSet
     public virtual string StatusActivityTip => "Activity: busy while a job is pending or running";
 
     /// <summary>The tooltip of the base status item of the active profile.</summary>
-    public virtual string StatusProfileTip => "Profile";
+    public virtual string StatusProfileTip => "Active profile: holds personal settings; switch in the app menu";
 
     /// <summary>The tooltip of the base status item of the language.</summary>
     public virtual string StatusLanguageTip => "Language";
@@ -1491,6 +1568,9 @@ public class BaseTexts : TextSet
 
     /// <summary>The title of the dashboard page.</summary>
     public virtual string DashboardTitle => "Dashboard";
+
+    /// <summary>Short description of the dashboard page.</summary>
+    public virtual string DashboardDescription => "Arrange and view widgets in a customizable workspace";
 
     /// <summary>The add control of the dashboard.</summary>
     public virtual string AddWidget => "Add widget";
@@ -1871,6 +1951,27 @@ public class BaseTextsGerman : BaseTexts
     /// <inheritdoc/>
     public override string AboutTitle => "Über";
 
+    /// <inheritdoc/>
+    public override string WelcomeDescription => "Übersicht und Agenten-Adressen dieser Anwendung";
+
+    /// <inheritdoc/>
+    public override string SettingsDescription => "Profil-, Anwendungs- und Instanzeinstellungen bearbeiten";
+
+    /// <inheritdoc/>
+    public override string MessagesDescription => "Hinweise, Warnungen und Fehler dieser Ausführung ansehen";
+
+    /// <inheritdoc/>
+    public override string JobsDescription => "Laufende und beendete Hintergrundaufträge verfolgen";
+
+    /// <inheritdoc/>
+    public override string CommandsDescription => "Befehlskatalog und Protokoll ausgeführter Befehle prüfen";
+
+    /// <inheritdoc/>
+    public override string PluginsDescription => "Geladene, übersprungene und fehlgeschlagene Plugins prüfen";
+
+    /// <inheritdoc/>
+    public override string AboutDescription => "Programminformationen, Version und Lizenzen von Drittanbietern";
+
     #endregion
 
     #region Shell frame
@@ -1897,7 +1998,28 @@ public class BaseTextsGerman : BaseTexts
     public override string AppMenuHelp => "Hilfe";
 
     /// <inheritdoc/>
+    public override string AppMenuHelpTip => "Anleitungen und Hilfeseiten für diese Anwendung";
+
+    /// <inheritdoc/>
     public override string AppMenuProfiles => "Benutzerprofile";
+
+    /// <inheritdoc/>
+    public override string AppMenuProfilesTip => "Aktives Profil wechseln oder Profile verwalten";
+
+    /// <inheritdoc/>
+    public override string AppMenuProfileActiveTip(string name) => Invariant($"Aktives Profil: {name}");
+
+    /// <inheritdoc/>
+    public override string AppMenuProfileSwitchTip(string name) => Invariant($"Zum Profil {name} wechseln");
+
+    /// <inheritdoc/>
+    public override string ManageProfilesTip => "Profile in den Einstellungen erstellen, umbenennen, kopieren oder löschen";
+
+    /// <inheritdoc/>
+    public override string AppMenuDrawerTip => "Anwendungsmenü öffnen";
+
+    /// <inheritdoc/>
+    public override string ExitDescription => "Bestätigung anfordern und die Anwendung beenden";
 
     /// <inheritdoc/>
     public override string Menu => "Menü";
@@ -2130,6 +2252,15 @@ public class BaseTextsGerman : BaseTexts
     public override string AddFolderTip => "Ordner hinzufügen";
 
     /// <inheritdoc/>
+    public override string ChooseFileTip => "Datei auswählen";
+
+    /// <inheritdoc/>
+    public override string ChooseFolderTip => "Ordner auswählen";
+
+    /// <inheritdoc/>
+    public override string ChooseNewFileTip => "Speicherort auswählen";
+
+    /// <inheritdoc/>
     public override string PathPlaceholder => "Pfad eingeben oder auswählen";
 
     /// <inheritdoc/>
@@ -2342,6 +2473,16 @@ public class BaseTextsGerman : BaseTexts
     public override string ProfileTab => "Profil";
 
     /// <inheritdoc/>
+    public override string ProfileScopeTip(string activeProfile) =>
+        Invariant($"Werte gelten für das aktive Profil ({activeProfile}).");
+
+    /// <inheritdoc/>
+    public override string ApplicationScopeTip => "Werte gelten für jedes Profil dieser Anwendung.";
+
+    /// <inheritdoc/>
+    public override string InstanceScopeTip => "Werte gelten nur für diese Instanz.";
+
+    /// <inheritdoc/>
     public override string ThemeDark => "Dunkel";
 
     /// <inheritdoc/>
@@ -2539,6 +2680,16 @@ public class BaseTextsGerman : BaseTexts
 
     /// <inheritdoc/>
     public override string ManageProfiles => "Profile verwalten";
+
+    /// <inheritdoc/>
+    public override string ProfileExplanationWithPlugins =>
+        "Profile speichern persönliche Einstellungen wie Darstellung und Layout getrennt. "
+        + "Anwendungsweite Einstellungen, Plugins, das Dashboard und das Befehlsprotokoll gelten für alle Profile gemeinsam.";
+
+    /// <inheritdoc/>
+    public override string ProfileExplanationWithoutPlugins =>
+        "Profile speichern persönliche Einstellungen wie Darstellung und Layout getrennt. "
+        + "Anwendungsweite Einstellungen, das Dashboard und das Befehlsprotokoll gelten für alle Profile gemeinsam.";
 
     /// <inheritdoc/>
     public override string PendingDiscarded(int count, string active) => count == 1
@@ -2752,7 +2903,7 @@ public class BaseTextsGerman : BaseTexts
     public override string StatusActivityTip => "Aktivität: beschäftigt, solange ein Auftrag wartet oder läuft";
 
     /// <inheritdoc/>
-    public override string StatusProfileTip => "Profil";
+    public override string StatusProfileTip => "Aktives Profil: enthält persönliche Einstellungen; Wechsel im Anwendungsmenü";
 
     /// <inheritdoc/>
     public override string StatusLanguageTip => "Sprache";
@@ -2991,6 +3142,9 @@ public class BaseTextsGerman : BaseTexts
 
     /// <inheritdoc/>
     public override string DashboardTitle => "Dashboard";
+
+    /// <inheritdoc/>
+    public override string DashboardDescription => "Widgets in einem anpassbaren Arbeitsbereich anordnen und ansehen";
 
     /// <inheritdoc/>
     public override string AddWidget => "Widget hinzufügen";

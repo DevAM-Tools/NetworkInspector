@@ -90,6 +90,32 @@ public sealed record SettingRow(string Key, [property: UntrustedText] string UiN
     /// setting's declared activation, so a row never states another activation than the one Apply sorts the key
     /// by.</remarks>
     public SettingRowActivation Activation { get; init; }
+
+    /// <summary>The English description of the setting's group, or <see langword="null"/> when the group declared
+    /// none.</summary>
+    [UntrustedText]
+    public string? GroupDescription { get; init; }
+
+    /// <summary>What a path or path-list setting names, or <see langword="null"/> for every other setting
+    /// type.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SettingPathKind? PathKind { get; init; }
+
+    /// <summary>File filters (<c>*.ext</c>) of a path or path-list setting, or <see langword="null"/> for every other
+    /// setting type.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? PathFilters { get; init; }
+
+    /// <summary>Whether a path or path-list setting accepts relative paths, or <see langword="null"/> for every other
+    /// setting type.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AllowsRelativePath { get; init; }
+
+    /// <summary>Optional one-line input hint shown while an editor is empty, or <see langword="null"/> when none was
+    /// declared; never treated as a value.</summary>
+    [UntrustedText]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Placeholder { get; init; }
 }
 
 /// <summary>The facts of a limit row.</summary>
@@ -650,9 +676,12 @@ public sealed class SettingsService
             {
                 SettingGroup? group = manager.GetGroup(setting.GroupName);
                 string groupUiName = group?.UiName ?? setting.GroupName;
+                string? groupDescription = string.IsNullOrWhiteSpace(group?.Description)
+                    ? null
+                    : group.Description;
                 if (_Matches(query, setting, groupUiName))
                 {
-                    rows.Add(_Row(scope, setting, groupUiName));
+                    rows.Add(_Row(scope, setting, groupUiName, groupDescription));
                 }
             }
         }
@@ -693,8 +722,9 @@ public sealed class SettingsService
     /// <param name="scope">The scope.</param>
     /// <param name="setting">The setting.</param>
     /// <param name="groupUiName">The UI name of its group.</param>
+    /// <param name="groupDescription">The description of its group, or null.</param>
     /// <returns>The row.</returns>
-    private SettingRow _Row(SettingScopeId scope, Setting setting, string groupUiName)
+    private SettingRow _Row(SettingScopeId scope, Setting setting, string groupUiName, string? groupDescription = null)
     {
         string key = setting.Name;
         _ = _Refused.TryGetValue((scope, key), out string? refused);
@@ -716,6 +746,7 @@ public sealed class SettingsService
         string[]? choices = setting.EnumMetadata is { } metadata
             ? [.. metadata.AllowedValues.Select(static allowed => allowed.Name)]
             : _Rules.ChoicesOf(key);
+        bool isPath = setting.Type is SettingType.Path or SettingType.PathArray;
         return new SettingRow(key, setting.UiName, setting.Description ?? string.Empty, setting.GroupName, groupUiName,
             _Declarations.OwnerOf(scope, key), scope, setting.Type.ToString(), SettingValueText.Format(setting, value),
             SettingValueText.Format(setting, setting.DefaultValue), dirty
@@ -725,6 +756,11 @@ public sealed class SettingsService
         {
             ChoiceLabels = _ChoiceLabelsOf(key, choices),
             Activation = _ActivationOf(setting.Activation),
+            GroupDescription = groupDescription,
+            PathKind = isPath ? setting.PathKind : null,
+            PathFilters = isPath ? setting.PathFilters : null,
+            AllowsRelativePath = isPath ? setting.AllowsRelativePath : null,
+            Placeholder = setting.Placeholder,
         };
     }
 

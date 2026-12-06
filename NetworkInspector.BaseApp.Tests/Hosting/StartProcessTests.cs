@@ -114,7 +114,10 @@ public sealed class StartProcessTests
             await first.SetSettingAsync("ui.theme", "dark");
             await second.SetSettingAsync("ui.theme", "light");
 
-            using JsonDocument appearance = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "default",
+            using JsonDocument appearance = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+                folder,
+                SettingsStorageLayout.ProfilesFolderName,
+                "default",
                 "appearance.json")));
             await Assert.That(appearance.RootElement.GetProperty("ui.theme").GetProperty("name").GetString()).IsEqualTo("light");
         }

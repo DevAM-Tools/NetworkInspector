@@ -4,19 +4,14 @@
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
 /// <summary>
-/// The value rules the settings library does not model, one entry per key: <c>ui.language</c> names a known language;
-/// the path
-/// lists <c>plugins.paths</c>, <c>access.agentReadFolders</c>, and <c>access.agentWriteFolders</c> hold fully qualified
-/// paths
-/// without duplicates. <see cref="TryCheck"/> is the one check of every way a value enters: <c>settings.set</c> and the
-/// Settings
-/// page (<see cref="SettingsService.TrySetPending"/>), a run override (<see cref="RunOverrides.ExtraRule"/>), and the
-/// check of
-/// stored values when a profile opens. <c>ui.scale</c> needs no entry: its enum choices
-/// (<see cref="ScaleRule.Choices"/>) refuse
-/// every other value at each of those ways in the library. <see cref="ChoicesOf"/> lists the allowed values of a key
-/// whose rule is
-/// a closed list (the languages), so the rows offer them as choices.
+/// The value rules the settings library does not model: <c>ui.language</c> names a known language.
+/// <see cref="TryCheck"/> is the one check of every way a value enters: <c>settings.set</c> and the Settings page
+/// (<see cref="SettingsService.TrySetPending"/>), a run override (<see cref="RunOverrides.ExtraRule"/>), and the check
+/// of stored values when a profile opens. <c>ui.scale</c> needs no entry: its enum choices
+/// (<see cref="ScaleRule.Choices"/>) refuse every other value at each of those ways in the library, and path settings
+/// (<c>plugins.paths</c>, <c>access.agentReadFolders</c>, <c>access.agentWriteFolders</c>) carry their rules through
+/// <see cref="SettingType.PathArray"/>. <see cref="ChoicesOf"/> lists the allowed values of a key whose rule is a
+/// closed list (the languages), so the rows offer them as choices.
 /// </summary>
 /// <param name="texts">The text registry; its languages are the allowed values of <c>ui.language</c>.</param>
 /// <remarks>Thread-safe: reads the registry's immutable language snapshot only.</remarks>
@@ -103,7 +98,6 @@ internal sealed class ValueRules(TextRegistry texts)
         problem = key switch
         {
             Language => _CheckLanguage(value),
-            PluginPathsSetting.Name or AgentReadFolders or AgentWriteFolders => _CheckPaths(key, value),
             _ => null,
         };
         return problem is null;
@@ -130,40 +124,6 @@ internal sealed class ValueRules(TextRegistry texts)
 
         string known = string.Join(", ", languages.Select(static language => language.Code));
         return Invariant($"{Language}: '{StrictParameters.Clip(code)}' is refused: one of the languages {known}.");
-    }
-
-    /// <summary>Every entry must be fully qualified and appear once; the order is kept.</summary>
-    /// <param name="key">The key.</param>
-    /// <param name="value">The value.</param>
-    /// <returns>The refusal naming the first bad entry, or null.</returns>
-    /// <remarks>Security: path lists are checked where every client's value enters, so an agent that bypasses the
-    /// editor cannot
-    /// store a relative path. Threat: a relative path means another folder per working directory (a plugin folder or an
-    /// agent
-    /// folder that silently moves). Rejected: normalizing silently (the person would not see what is stored). Residual
-    /// risk: an
-    /// absolute path the user did not mean is the user's choice.</remarks>
-    private static string? _CheckPaths(string key, SettingValue value)
-    {
-        if (!value.TryGetAsStringArray(out string[] entries))
-        {
-            return null;
-        }
-
-        // Windows file systems ignore case by default; elsewhere two spellings are two folders.
-        StringComparer comparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
-        HashSet<string> seen = new(entries.Length, comparer);
-        foreach (string entry in entries)
-        {
-            if (!Path.IsPathFullyQualified(entry) || !seen.Add(entry))
-            {
-                return Invariant($"{key}: '{StrictParameters.Clip(entry)}' is refused: absolute paths only, no duplicates.");
-            }
-        }
-
-        return null;
     }
 
     #endregion

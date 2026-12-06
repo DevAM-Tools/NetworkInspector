@@ -4,8 +4,8 @@
    expanded and in the drawer; collapsed, it hides and becomes the tooltip.
    Sync: Styles/shell.css (.ni-rail-exit, .ni-rail-exit-button, .ni-rail-exit-label) and the UI tests (data-test=rail-exit). *@
 <div class="ni-rail-exit">
-    <button type="button" class="ni-rail-exit-button" data-test="rail-exit" aria-label="@_Label" data-tip="@(Collapsed ? _Label : null)"
-            @onclick="_ExitAsync">
+    <button type="button" class="ni-rail-exit-button" data-test="rail-exit" aria-label="@_Label"
+            aria-description="@_Description" data-tip="@_Tip" @onclick="_ExitAsync">
         <IconView Name="@Icons.Exit" />
         <span class="ni-rail-exit-label" data-tip-overflow>@_Label</span>
     </button>

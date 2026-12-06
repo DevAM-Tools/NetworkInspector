@@ -33,10 +33,30 @@ public sealed class AgentFileAccess
     /// <summary>The application settings, bound once by the composition.</summary>
     private SettingsManager? _Settings;
 
+    /// <summary>The file-system probe seam used by the network classifier and file browser checks.</summary>
+    private IFileProbe _Probe = SystemFileProbe.Instance;
+
     /// <summary>Creates the access rule; the composition binds the settings.</summary>
-    internal AgentFileAccess()
+    /// <param name="probe">Optional file-system probe seam for tests.</param>
+    internal AgentFileAccess(IFileProbe? probe = null)
     {
+        if (probe is not null)
+        {
+            _Probe = probe;
+        }
     }
+
+    /// <summary>The active file-system probe seam.</summary>
+    internal IFileProbe Probe => Volatile.Read(ref _Probe);
+
+    /// <summary>Whether the applied value of <c>access.networkPaths</c> is currently on.</summary>
+    internal bool NetworkAllowed =>
+        Volatile.Read(ref _Settings)?.GetBoolSetting(BaseSettings.AccessNetworkPaths) == true;
+
+    /// <summary>Replaces the probe seam before binding (test seam).</summary>
+    /// <param name="probe">The probe, or <see langword="null"/> for <see cref="SystemFileProbe.Instance"/>.</param>
+    internal void SetProbe(IFileProbe? probe) =>
+        Volatile.Write(ref _Probe, probe ?? SystemFileProbe.Instance);
 
     /// <summary>Binds the live application settings once.</summary>
     /// <param name="settings">The application settings manager.</param>
@@ -49,6 +69,66 @@ public sealed class AgentFileAccess
             throw new InvalidOperationException("The agent file access is bound already.");
         }
     }
+
+    /// <summary>Checks whether <paramref name="path"/> is allowed under the network-paths rule for a window caller
+    /// (<see cref="CommandOrigin.Ui"/>).</summary>
+    /// <param name="path">The path to check.</param>
+    /// <param name="permission">Whether to follow <c>access.networkPaths</c> or deny network paths outright.</param>
+    /// <param name="refusal">One sentence explaining the refusal when returning <see langword="false"/>; otherwise
+    /// <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the path is allowed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    public bool TryCheckNetwork(string path, NetworkPermission permission, [NotNullWhen(false)] out string? refusal) =>
+        TryCheckNetworkAs(CommandOrigin.Ui, path, permission, out refusal);
+
+    /// <summary>Checks whether <paramref name="path"/> is allowed under the network-paths rule for a given origin
+    /// and caller permission.</summary>
+    /// <param name="origin">Who asks.</param>
+    /// <param name="path">The path to check.</param>
+    /// <param name="permission">The caller's permission (<see cref="NetworkPermission.Deny"/> refuses network paths
+    /// whatever the switch says; <see cref="NetworkPermission.FollowSwitch"/> follows the applied switch).</param>
+    /// <param name="refusal">The refusal sentence when returning <see langword="false"/>; otherwise
+    /// <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when allowed.</returns>
+    internal bool TryCheckNetworkAs(CommandOrigin origin, string path, NetworkPermission permission,
+        [NotNullWhen(false)] out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        _ = origin;
+        if (!NetworkPaths.IsNetworkPath(path, Probe))
+        {
+            refusal = null;
+            return true;
+        }
+
+        if (permission == NetworkPermission.Deny)
+        {
+            refusal = NetworkDenied(path);
+            return false;
+        }
+
+        if (NetworkAllowed)
+        {
+            refusal = null;
+            return true;
+        }
+
+        refusal = NetworkRefusal(path);
+        return false;
+    }
+
+    /// <summary>Refusal sentence when <c>access.networkPaths</c> is off.</summary>
+    /// <param name="path">The network path.</param>
+    /// <returns>One sentence naming the clipped path and <c>access.networkPaths</c>.</returns>
+    internal static string NetworkRefusal(string path) =>
+        Invariant($"{ClipPath(path)} is a network path; turn on {BaseSettings.AccessNetworkPaths} in the application settings to use it.");
+
+    /// <summary>Refusal sentence when a caller explicitly denied network paths via
+    /// <see cref="NetworkPermission.Deny"/>.</summary>
+    /// <param name="path">The network path.</param>
+    /// <returns>One sentence naming the clipped path.</returns>
+    internal static string NetworkDenied(string path) =>
+        Invariant($"{ClipPath(path)} is a network path and is not allowed here.");
 
     /// <summary>Checks a path an origin wants to read.</summary>
     /// <param name="path">The path (untrusted).</param>
@@ -197,9 +277,21 @@ public sealed class AgentFileAccess
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(parameter);
         error = null;
+        if (!IsAgent(origin))
+        {
+            return true;
+        }
+
+        // Security: network check runs before folder lists and before Resolve, regardless of access.restrictAgentFiles
+        // or whether settings have been bound (fail closed when unbound).
+        if (!TryCheckNetworkAs(origin, path, NetworkPermission.FollowSwitch, out string? networkRefusal))
+        {
+            error = new CommandError(CommandErrorCode.NotAllowed, networkRefusal, parameter);
+            return false;
+        }
+
         SettingsManager? settings = Volatile.Read(ref _Settings);
-        if (!IsAgent(origin) || settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles)
-            != true)
+        if (settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles) != true)
         {
             return true;
         }
@@ -222,8 +314,16 @@ public sealed class AgentFileAccess
             return false;
         }
 
+        bool networkAllowed = NetworkAllowed;
+        IFileProbe probe = Probe;
         foreach (string folder in settings.GetStringArraySetting(listKey) ?? [])
         {
+            if (!networkAllowed && NetworkPaths.IsNetworkPath(folder, probe))
+            {
+                // Skip stored network folders while the switch is off so Resolve never contacts them.
+                continue;
+            }
+
             try
             {
                 if (IsInside(resolved, Resolve(folder)))

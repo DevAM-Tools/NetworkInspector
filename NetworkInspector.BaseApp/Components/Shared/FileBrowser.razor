@@ -15,6 +15,10 @@
             </select>
         }
     </div>
+    @if (_StartNote is not null)
+    {
+        <p class="ni-field-note" data-test="file-note">@_StartNote</p>
+    }
     @if (_Problem is not null)
     {
         <p class="ni-problem" role="alert" data-test="file-problem">@_Problem</p>

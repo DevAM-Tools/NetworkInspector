@@ -3,28 +3,30 @@
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The kind registry: names and duplicates.</summary>
-internal sealed class PluginKindRegistryTests
+/// <summary>The plugin setup: names and duplicates.</summary>
+internal sealed class CorePluginSetupTests
 {
     [Test]
     public async Task DuplicateKind()
     {
         CoreBuilder builder = new(new CoreOptions(TestComposition.Identity, StartMode.NoUi, null, null, [], null));
-        TestPluginBuilder.Define(builder.PluginKinds);
+        CorePluginSetup plugins = builder.EnablePlugins();
+        TestPluginBuilder.Define(plugins);
 
-        await Assert.That(() => TestPluginBuilder.Define(builder.PluginKinds)).Throws<ArgumentException>();
+        await Assert.That(() => TestPluginBuilder.Define(plugins)).Throws<ArgumentException>();
     }
 
     [Test]
     public async Task InvalidName()
     {
         CoreBuilder builder = new(new CoreOptions(TestComposition.Identity, StartMode.NoUi, null, null, [], null));
+        CorePluginSetup plugins = builder.EnablePlugins();
 
-        await Assert.That(() => builder.PluginKinds.Add<ITestPlugin, TestPluginBuilder>("Test", TestPluginBuilder.Create))
+        await Assert.That(() => plugins.AddKind<ITestPlugin, TestPluginBuilder>("Test", TestPluginBuilder.Create))
             .Throws<ArgumentException>();
-        await Assert.That(PluginKindRegistry.IsValidName("test2")).IsTrue();
-        await Assert.That(PluginKindRegistry.IsValidName("2test")).IsFalse();
-        await Assert.That(PluginKindRegistry.IsValidName(new string('a', 65))).IsFalse();
+        await Assert.That(CorePluginSetup.IsValidName("test2")).IsTrue();
+        await Assert.That(CorePluginSetup.IsValidName("2test")).IsFalse();
+        await Assert.That(CorePluginSetup.IsValidName(new string('a', 65))).IsFalse();
     }
 }
 
@@ -41,7 +43,7 @@ internal sealed class BasePluginBuilderTests
     /// <param name="plugins">Adds the built-ins.</param>
     /// <param name="origins">Receives the origin of each run of <c>sample.origin</c>.</param>
     /// <returns>The composition.</returns>
-    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins,
+    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<CorePluginSetup> plugins,
         List<CommandOrigin>? origins = null)
     {
         CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder =>

@@ -42,7 +42,13 @@ public enum FileBrowserMode : byte
 /// markup.</param>
 public sealed record FileBrowserParameters(FileBrowserMode Mode, string? StartFolder = null,
     IReadOnlyList<string>? Filters = null,
-    bool MultiSelect = false, string? SuggestedName = null, string? ForSetting = null);
+    bool MultiSelect = false, string? SuggestedName = null, string? ForSetting = null)
+{
+    /// <summary>Whether network paths follow <c>access.networkPaths</c> or are denied outright by the caller; defaults
+    /// to <see cref="NetworkPermission.FollowSwitch"/>. An agent's value is ignored when opening through
+    /// <c>ui.popup.open</c>.</summary>
+    public NetworkPermission Network { get; init; } = NetworkPermission.FollowSwitch;
+}
 
 /// <summary>The answer of the file browser.</summary>
 /// <param name="Paths">Full paths; one entry except an Open with MultiSelect, whose entries share one folder.</param>
@@ -260,17 +266,25 @@ internal static class FileBrowserRules
             return _Refuse("The chosen files must lie in one folder.");
         }
 
+        NetworkPermission permission = parameters?.Network ?? NetworkPermission.FollowSwitch;
+        IFileProbe probe = files.Probe;
         foreach (string path in paths)
         {
+            // Security: network check before any existence probe so a disallowed share is never contacted.
+            if (!files.TryCheckNetworkAs(origin, path, permission, out string? networkRefusal))
+            {
+                return new CommandError(CommandErrorCode.NotAllowed, networkRefusal, "paths");
+            }
+
             string clipped = AgentFileAccess.ClipPath(path);
             switch (mode)
             {
-                case FileBrowserMode.Open when !File.Exists(path):
+                case FileBrowserMode.Open when !probe.FileExists(path):
                     return _Refuse(Invariant($"{clipped} does not exist."));
-                case FileBrowserMode.Save when Path.GetDirectoryName(path) is not { } parent || !Directory.Exists(
+                case FileBrowserMode.Save when Path.GetDirectoryName(path) is not { } parent || !probe.FolderExists(
                     parent):
                     return _Refuse(Invariant($"The folder of {clipped} does not exist."));
-                case FileBrowserMode.Folder when !Directory.Exists(path):
+                case FileBrowserMode.Folder when !probe.FolderExists(path):
                     return _Refuse(Invariant($"{clipped} does not exist."));
                 default:
                     break;

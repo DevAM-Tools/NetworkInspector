@@ -256,7 +256,8 @@ public sealed partial class CanProtocol : IProtocol
     #region Settings
 
     /// <summary>Path to JSON config file for CAN message name resolution.</summary>
-    [StringSetting("can.config_file", "Configuration File", "can",
+    [PathSetting("can.config_file", "Configuration File", "can", SettingPathKind.ExistingFile,
+        Filters = ["*.json"], AllowRelative = true,
         Description = "Path to JSON file mapping CAN IDs to message names")]
     private string? _ConfigFile;
 

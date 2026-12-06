@@ -129,11 +129,13 @@ Every snippet is copied from the sample application; the file and member are nam
    builder.Core.Texts.AddTranslation<SampleTexts>("de", german, SampleOwner.Name);
    ```
 
-8. **Define a plugin kind.** From `Configure`; the contract, a plugin, and its build are in the
+8. **Enable plugins and define a plugin kind.** Plugins stay off unless the application opts in with `EnablePlugins()`.
+   From `Configure`; the contract, a plugin, and its build are in the
    [plugin guide § 14](../plugins/guide.md#14-plugin-kinds-of-your-own-application):
 
    ```csharp
-   builder.AddPluginKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
+   PluginSetup plugins = builder.EnablePlugins();
+   plugins.AddKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
    ```
 
 9. **Ship licenses.** Reference [`NetworkInspector.Licensing.Build`](../../NetworkInspector.Licensing.Build/README.md) (the web
@@ -192,7 +194,8 @@ Every snippet is copied from the sample application; the file and member are nam
 | Action and subject kind | `builder.Actions.AddAction`, `AddSubjectKind` | [SampleCounter.cs](../../samples/Sample.Application/SampleCounter.cs) |
 | Status field | `builder.Core.Status.AddField` | [SampleCounter.cs](../../samples/Sample.Application/SampleCounter.cs) |
 | Close impact line | `builder.Core.CloseImpact.Add` | [SampleCounter.cs](../../samples/Sample.Application/SampleCounter.cs) |
-| Plugin kind | `builder.AddPluginKind` | [Sample.Application.Contract](../../samples/Sample.Application.Contract/) |
+| Settings root and network paths | `builder.Core.UseSettingsFolder`, `builder.Core.NetworkPathsDefault` | [SampleApplication.cs](../../samples/Sample.Application/SampleApplication.cs) |
+| Plugins and plugin kinds | `builder.EnablePlugins()` (`AddKind`, `AddApplicationFolder`, `AddBuiltIn`) | [Sample.Application.Contract](../../samples/Sample.Application.Contract/) |
 | Page and start page | `builder.Pages.Add`, `StartPage` | [Pages/](../../samples/Sample.Application/Pages/) |
 | Page top row | `PageTopRow`, `Tool`, `ToolRow`, `MenuBar` | [Pages/](../../samples/Sample.Application/Pages/) |
 | App menu branch and guide | `builder.Shell.AddMenuEntry`, `AddGuide`, live entries `AppMenuEntries.Add` | [SampleApplication.cs](../../samples/Sample.Application/SampleApplication.cs), [Shell/](../../samples/Sample.Application/Shell/) |

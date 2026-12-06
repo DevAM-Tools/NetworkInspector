@@ -72,6 +72,11 @@ public partial class ProfileManager : IDisposable
     /// <summary>The base texts now.</summary>
     private BaseTexts _T => _Texts.Current;
 
+    /// <summary>The explanation of what profiles hold and what stays shared across profiles.</summary>
+    private string _Explanation => _Composition.PluginsEnabled
+        ? _T.ProfileExplanationWithPlugins
+        : _T.ProfileExplanationWithoutPlugins;
+
     /// <inheritdoc/>
     public void Dispose()
     {

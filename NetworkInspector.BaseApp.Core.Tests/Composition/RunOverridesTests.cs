@@ -13,8 +13,10 @@ internal sealed class RunOverridesTests
     /// <returns>The manager.</returns>
     private static SettingsManager _Manager(TempFolder folder)
     {
-        SettingsStorageLayout layout = SettingsStorageLayout.Create("TestApp", []);
-        SettingsManager manager = SettingsManagerFactory.Create(layout, folder.Path, "application");
+        SettingsStorageLayout layout = SettingsStorageLayout.Create("TestApp");
+        SettingsManager manager = new(
+            SettingsManagerFactory.ResolveApplicationPath(layout, folder.Path),
+            layout);
         manager.RegisterGroup("test", "Test");
         manager.RegisterGroup("commands", "Commands");
         SettingsRegistrar registrar = new(manager);

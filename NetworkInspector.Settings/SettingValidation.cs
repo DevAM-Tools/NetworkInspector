@@ -105,19 +105,17 @@ internal static class SettingValidation
     internal static SettingProblem? Validate(IReadOnlySetting setting, SettingValue value)
     {
         // The type is compared first so that the checks below can rely on the value holding the payload of the setting
-        // type.
-        if (setting.Type != value.Type)
+        // type. Path and PathArray store String and StringArray payloads respectively.
+        if (SettingTypes.ValueTypeOf(setting.Type) != value.Type)
         {
             return new SettingProblem(SettingProblemKind.WrongType, setting.Name, Invariant(
                 $"expected {setting.Type}, got {value.Type}"));
         }
 
-        // Only numeric types, enumerations, and their arrays carry constraints; Bool, String, Bytes, BoolArray, and
-        // StringArray
-        // accept every value of their type (the final null arm). Array settings apply the bounds of the setting to each
-        // element. The element delegates capture the setting and allocate per call; that is accepted because validation
-        // runs on
-        // edits, loads, and text parsing, never on the read path of a setting.
+        // Only numeric types, enumerations, paths, and their arrays carry constraints; Bool, String, Bytes, BoolArray,
+        // and StringArray accept every value of their type (the final null arm). Array settings apply the bounds of
+        // the setting to each element. The element delegates capture the setting and allocate per call; that is
+        // accepted because validation runs on edits, loads, and text parsing, never on the read path of a setting.
         return setting.Type switch
         {
             SettingType.F64 when value.TryGetAsF64(out double f64v) => ValidateF64(setting, f64v),
@@ -125,6 +123,10 @@ internal static class SettingValidation
             SettingType.I64 when value.TryGetAsI64(out long i64v) => ValidateI64(setting, i64v),
             SettingType.Limit when value.TryGetAsLimit(out LimitValue limit) => ValidateLimit(setting, limit),
             SettingType.Enum => ValidateEnum(setting, value),
+            SettingType.Path when value.TryGetAsString(out string path) =>
+                PathRules.ValidateSingle(setting, path, OperatingSystem.IsWindows()),
+            SettingType.PathArray when value.TryGetAsStringArray(out string[] paths) =>
+                PathRules.ValidateArray(setting, paths, OperatingSystem.IsWindows()),
             SettingType.F64Array when value.TryGetAsF64Array(out double[] f64a) =>
                 _ValidateElements(f64a, element => ValidateF64(setting, element)),
             SettingType.U64Array when value.TryGetAsU64Array(out ulong[] u64a) =>

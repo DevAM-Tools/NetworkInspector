@@ -7,6 +7,114 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.25.0] — Profiles folder, opt-in plugins, typed path settings, Windows network-path guard, tooltips, and placeholders
+
+Delta since 0.24.0. Version is `0.25.0` in `Directory.Build.props`.
+
+**Profiles live in `profiles/`.** Profile folders now sit exclusively under `<settings>/profiles/<name>` for both
+`NetworkInspector.BaseApp` applications and `ni`, so host folders (`webview`, `developer`, `logs`) at the top of the settings
+folder are never listed as profiles and every valid folder name is allowed as a profile. Applications can choose a custom
+settings root via `CoreBuilder.UseSettingsFolder(fullPath)`.
+
+**Plugins are opt-in.** Plugins stay completely off (six base pages, no plugin scan, no `plugins.*` settings, limits,
+commands, status fields, or `/_plugins/` route) until an application calls `EnablePlugins()` and registers at least one kind.
+
+**Typed path settings and pickers.** `SettingType.Path` and `SettingType.PathArray` carry `SettingPathKind`, `*.ext`
+filters, and relative-path rules; `SettingEditor` renders `File…` and `Folder…` pickers purely by type, and `plugins.paths`,
+`access.agent*Folders`, and the four protocol `*.config_file` settings use the new types.
+
+**Windows network-path guard (`access.networkPaths`).** Off by default on Windows, `access.networkPaths` prevents path
+editors, the file browser, `files.list`, every agent file command, and `plugins.paths` scanning from contacting UNC shares,
+network drives, unknown device paths, or links resolving to a share.
+
+**Placeholders, explanations, and tooltips.** Text, number, byte-array, path, and list settings can declare one-line
+placeholder hints shown while inputs are empty; pages, profiles, Settings scope tabs, Settings groups, and every base menu
+and drawer entry carry clear descriptions and non-obscuring tooltips.
+
+```csharp
+builder.Core.UseSettingsFolder(@"C:\Data\MyAppSettings");
+PluginSetup plugins = builder.EnablePlugins();
+plugins.AddKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
+```
+
+### Highlights
+
+| Area | What you get | Start here |
+| --- | --- | --- |
+| Profiles & storage | `<settings>/profiles/<name>`, `CoreBuilder.UseSettingsFolder`, no reserved folder list | [Profiles folder ADR](docs/decisions/profiles-folder.md) |
+| Plugins opt-in | `EnablePlugins()` (`CorePluginSetup` / `PluginSetup`), silent off state, six minimal base pages | [Plugin opt-in ADR](docs/decisions/plugin-opt-in.md) |
+| Path settings | `SettingType.Path` / `PathArray`, `SettingPathKind`, `[PathSetting]`, type-driven pickers | [Settings guide](docs/guides/settings.md) |
+| Network paths | `access.networkPaths`, `NetworkPaths` classifier, `FileBrowserParameters.Network`, `PluginLoaderOptions.PathRefusal` | [Network paths ADR](docs/decisions/network-paths-rule.md) |
+| Placeholders | Trailing `placeholder` parameter on `Setting` / `SettingsRegistrar`, CLI/REST output, contrast-checked input hints | [Settings README](NetworkInspector.Settings/README.md) |
+| Explanations & tips | `PageDeclaration.Description`, `MenuBarItem.Tooltip`/`DisabledReason`, profile/scope/group/menu tooltips (en + de) | [BaseApp README](NetworkInspector.BaseApp/README.md) |
+
+### Added
+
+- **Dedicated `profiles/` folder and application-chosen settings root.** `SettingsStorageLayout.ProfilesFolderName`
+  (`"profiles"`) isolates profile directories under `<settings>/profiles/<name>`. `CoreBuilder.UseSettingsFolder(fullPath)`
+  and `CoreBuilder.SettingsFolder` let an application choose a full settings root (still overridable for one run via
+  `--settings-path`) while keeping attach records and desktop WebView data under the identity's default folder.
+- **Opt-in plugin setup (`CorePluginSetup`, `PluginSetup`).** `CoreBuilder.EnablePlugins()` and
+  `BaseApplicationBuilder.EnablePlugins()` return the setup object hosting `AddKind`, `AddApplicationFolder`, and
+  `AddBuiltIn`; read-only `CoreBuilder.PluginsEnabled`, `CorePluginSetup.HasKinds`, and `CoreComposition.PluginsEnabled`
+  expose the state.
+- **Typed path settings (`SettingType.Path`, `SettingType.PathArray`, `SettingPathKind`, `[PathSetting]`).**
+  `Setting.Path` and `Setting.PathArray` declare `SettingPathKind` (`ExistingFile`, `NewFile`, `Folder`, `FileOrFolder`),
+  validated `*.ext` `PathFilters`, and `AllowsRelativePath` (single paths only). `SettingProblemKind.InvalidPath` reports
+  control characters, disallowed relative paths, Windows bare `\\`/`\\server`, and lexically duplicate entries across all
+  entry points. `[PathSetting]` is supported by `NetworkInspector.Generators` for protocol dissectors. `settings.read` and
+  `ni settings list --json` expose `pathKind`, `pathFilters`, and `allowsRelativePath`.
+- **Windows network-path switch (`access.networkPaths`).** Added `access.networkPaths` (default `false`; opt in via
+  `CoreBuilder.NetworkPathsDefault = true`; non-writable by agents), `NetworkPaths` classifier (UNC, `\\?\UNC\`, `\\.\UNC\`,
+  `\??\UNC\`, unknown device forms fail-closed, `DriveType.Network`, hop-by-hop link walk up to 63 hops without contacting
+  targets), `AgentFileAccess.TryCheckNetwork`, `FileBrowserParameters.Network` (`NetworkPermission.FollowSwitch` / `Deny`),
+  and `PluginLoaderOptions.PathRefusal`. While off on Windows, agent file commands refuse network paths with `NotAllowed`
+  independent of `access.restrictAgentFiles`, file browsers and path editors refuse new shares and fall back to local start
+  folders with notes while keeping stored network list entries removable, and `plugins.paths` network entries become
+  `failed` rows (the application's own plugin folders are always scanned).
+- **Declared setting placeholders.** Added `IReadOnlySetting.Placeholder`, `ReadOnlySettingView.Placeholder`,
+  `Setting.Placeholder`, trailing optional `placeholder` parameter on all twelve text/number/bytes/path/list `Setting`
+  factories and matching `SettingsRegistrar.Register…Setting` methods, `SettingRow.Placeholder` (marked `[UntrustedText]`)
+  on `SettingsService.Read` and `OptionFormSession.Rows()`, `"placeholder"` in `ni settings list --json`, and
+  `Placeholder:` / `"placeholder"` in `ni settings describe`. Added `--muted` full-opacity placeholder styling in
+  `SettingEditor` and English placeholders on all non-limit base, loader, and sample text-input settings.
+- **Explanations, page descriptions, and menu tooltips.** Added `PageDeclaration.Description` (with English and German
+  descriptions on every base page, rail tooltips, and `ui.pages` output), `SettingRow.GroupDescription` with one-line
+  ellipsized Settings group headers and full tooltips, Settings scope-tab tooltips naming the active profile or scope,
+  localized profile management explanations and status/menu tooltips, tooltips on every base app-menu and drawer entry
+  (hover, focus, long press without activation, accessible description) placed clear of entries and submenus, and
+  `MenuBarItem.Tooltip` / `MenuBarItem.DisabledReason`.
+
+### Changed
+
+- **Shipped path settings now use `Path` / `PathArray`.** `plugins.paths` (`PathArray`, `FileOrFolder`, `["*.dll"]`),
+  `access.agentReadFolders` and `access.agentWriteFolders` (`PathArray`, `Folder`), and the four protocol `*.config_file`
+  settings (`can.config_file`, `pdu_transport.config_file`, `someip.config_file`, `signal_message.config_file` as `Path`,
+  `ExistingFile`, `["*.json"]`, relative allowed) now declare typed path settings; `SettingEditor` selects pickers solely
+  from `PathKind` with no hardcoded keys.
+- **`ni settings set` resolves relative paths by declared type.** Relative values on `PathArray` and non-relative `Path`
+  settings are resolved against the current working directory before validation; relative values on `AllowsRelativePath`
+  settings are kept as written.
+
+### Breaking
+
+- **Profiles folder layout (no migration, no downgrade).** Profile folders moved from `<settings>/<profile>/` to
+  `<settings>/profiles/<profile>/` for both BaseApp and `ni`. Earlier top-level profile folders remain untouched on disk
+  (BaseApp starts with one `Info` message and creates `profiles/default`). Downgrading an earlier release onto a settings
+  folder of this release is not supported: the earlier release lists `profiles` as a profile and deleting it removes every
+  profile.
+- **`SettingsStorageLayout.Create` signature and `BaseFolders.Reserved` removed.** Remove the `reservedFolderNames`
+  argument when calling `SettingsStorageLayout.Create(applicationName, lockFileName, ownedManifestFileName)`.
+- **Plugins opt-in (`AddPluginKind` / `CoreBuilder.PluginKinds` removed).** Replace `builder.AddPluginKind` and
+  `builder.Core.PluginKinds` with `builder.EnablePlugins()` / `coreBuilder.EnablePlugins()`. Applications that do not call
+  `EnablePlugins()` now have six base pages (no Plugins page) and no `plugins.*` settings, limits, commands, or `/_plugins/`
+  route.
+- **Agent-visible setting type names.** `settings.read` and `ni settings list --json` now report `Path` / `PathArray`
+  instead of `String` / `StringArray` for `plugins.paths`, `access.agent*Folders`, and the four `*.config_file` settings
+  (persisted and wire JSON value shapes are unchanged).
+
+---
+
 ## [0.24.0] — Live capture, a frame cache that spills to disk, streaming `ni` output, and a FrameBuilder that refuses invalid frames
 
 Delta since 0.23.0. Version is `0.24.0` in `Directory.Build.props`.

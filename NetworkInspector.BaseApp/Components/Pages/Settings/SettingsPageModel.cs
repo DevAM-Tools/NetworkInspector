@@ -25,9 +25,10 @@ internal sealed record SettingsSectionView(string Key, string? Title, IReadOnlyL
 /// <param name="Sections">The parts in display order: one per owner in the Limits group, one without a title in any
 /// other group.
 /// Their rows together are <paramref name="Rows"/>.</param>
+/// <param name="Description">The English description of the group, or null when none is declared.</param>
 internal sealed record SettingsGroupView(string Key, string Title, bool FromPlugin, IReadOnlyList<SettingRow> Rows,
     int Edited,
-    IReadOnlyList<SettingsSectionView> Sections);
+    IReadOnlyList<SettingsSectionView> Sections, string? Description = null);
 
 /// <summary>The smallest and the largest accepted value of a setting, in their display forms.</summary>
 /// <param name="Min">The smallest value, for example <c>0</c> or <c>1 KiB</c>.</param>
@@ -115,8 +116,10 @@ internal static class SettingsPageModel
         List<SettingsGroupView> groups = new(settings.Count + plugins.Count + 1);
         foreach ((string key, string title, bool plugin, List<SettingRow> bucket) in settings)
         {
+            string? description = bucket.Select(static r => r.GroupDescription)
+                .FirstOrDefault(static d => !string.IsNullOrWhiteSpace(d));
             groups.Add(new SettingsGroupView(key, title, plugin, bucket, Edited(bucket), [new SettingsSectionView(string
-                .Empty, null, bucket)]));
+                .Empty, null, bucket)], description));
         }
 
         if (limitOwners.Count > 0)
@@ -126,8 +129,10 @@ internal static class SettingsPageModel
 
         foreach ((string key, string title, bool plugin, List<SettingRow> bucket) in plugins)
         {
+            string? description = bucket.Select(static r => r.GroupDescription)
+                .FirstOrDefault(static d => !string.IsNullOrWhiteSpace(d));
             groups.Add(new SettingsGroupView(key, title, plugin, bucket, Edited(bucket), [new SettingsSectionView(string
-                .Empty, null, bucket)]));
+                .Empty, null, bucket)], description));
         }
 
         return groups;

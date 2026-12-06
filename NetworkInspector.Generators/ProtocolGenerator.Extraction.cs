@@ -346,6 +346,14 @@ public sealed partial class ProtocolGenerator
                         settings.Add(si.Value);
                     }
                 }
+                else if (fqn == _FqnPathSettingAttribute)
+                {
+                    SettingInfo? si = _ExtractPathSettingInfo(fieldSymbol, attr, className, diagnostics);
+                    if (si is not null)
+                    {
+                        settings.Add(si.Value);
+                    }
+                }
                 else if (fqn == _FqnF64SettingAttribute)
                 {
                     SettingInfo? si = _ExtractF64SettingInfo(fieldSymbol, attr, className, diagnostics);
@@ -627,6 +635,75 @@ public sealed partial class ProtocolGenerator
 
         return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "String", defaultValue, desc);
     }
+
+    /// <summary>Extracts a <c>[PathSetting]</c> descriptor.</summary>
+    private static SettingInfo? _ExtractPathSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr,
+        string className, List<DiagnosticInfo> diagnostics)
+    {
+        if (!_TryExtractSettingHeader(fieldSymbol, attr, "PathSettingAttribute", className, diagnostics,
+            out string name, out string uiName, out string groupName))
+        {
+            return null;
+        }
+
+        if (attr.ConstructorArguments.Length < 4 || attr.ConstructorArguments[3].Value is not { } kindRaw)
+        {
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "PathSettingAttribute",
+                fieldSymbol.Name, className));
+            return null;
+        }
+
+        string? pathKind = _PathKindName(kindRaw);
+        if (pathKind is null)
+        {
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "PathSettingAttribute",
+                fieldSymbol.Name, className));
+            return null;
+        }
+
+        string defaultValue = "";
+        string? filtersExpr = null;
+        bool allowRelative = false;
+        string? desc = null;
+        foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
+        {
+            if (named.Key == "Default" && named.Value.Value is string s)
+            {
+                defaultValue = s;
+            }
+            else if (named.Key == "Filters" && !named.Value.IsNull)
+            {
+                string? formatted = _TryFormatStringArrayLiteral(named.Value, fieldSymbol.Name, className, diagnostics);
+                if (formatted is null)
+                {
+                    return null;
+                }
+
+                filtersExpr = formatted;
+            }
+            else if (named.Key == "AllowRelative" && named.Value.Value is bool ar)
+            {
+                allowRelative = ar;
+            }
+            else if (named.Key == "Description")
+            {
+                desc = named.Value.Value as string;
+            }
+        }
+
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Path", defaultValue, desc,
+            PathKind: pathKind, PathFilters: filtersExpr, AllowRelative: allowRelative);
+    }
+
+    /// <summary>Maps a <c>SettingPathKind</c> numeric value to its enum member name.</summary>
+    private static string? _PathKindName(object raw) => _TryToUInt64(raw) switch
+    {
+        0 => "ExistingFile",
+        1 => "NewFile",
+        2 => "Folder",
+        3 => "FileOrFolder",
+        _ => null,
+    };
 
     /// <summary>Extracts an <c>[F64Setting]</c> descriptor.</summary>
     private static SettingInfo? _ExtractF64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,

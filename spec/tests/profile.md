@@ -93,3 +93,51 @@ Cards that prove the active profile, switching, profile management, profile name
 - **Layer:** UI
 - **Content:** The user presses Rename on `work` and enters `con`, then the name of an existing profile. Each time the field stays open, the sentence with the rule shows below it, and the profile is still `work`. Catches a refused rename that closes the field without a word.
 - **State:** active · **Status:** ✅
+
+### TEST-PROFILE-FOLDER-LAYOUT
+
+- **Proves:** REQ-PROFILE-FOLDER
+- **Class:** happy
+- **Layer:** unit
+- **Content:** `SettingsStorageLayout.Create` refuses `application`, `profiles`, and `.profiles.lock` as lock or manifest names; `ResolveApplicationPath` resolves `<base>/application`; `ResolvePath` resolves `<base>/profiles/<storage name>` for a profile and `<base>` for null; `SettingsProfiles` creates, lists, renames, and deletes profiles (including `application`, `logs`, and a mapped long name with its `.name` sidecar) exclusively inside `<base>/profiles`, skips hidden and invalid folders inside `profiles`, and ignores top-level folders such as `webview` and `developer`. Catches top-level folders leaking into profiles or profile files written outside `profiles`.
+- **State:** active · **Status:** ✅
+
+### TEST-PROFILE-FOLDER-NI
+
+- **Proves:** REQ-PROFILE-FOLDER
+- **Class:** happy
+- **Layer:** integration
+- **Content:** `ni profile create`, `list`, `rename`, and `delete` and `ni settings set --scope application` operate on `<base>/profiles/<name>` and `<base>/application`; top-level folders such as `logs` and `webview` are not listed as profiles, and a profile named `application` works. Catches `ni` keeping the old top-level profile layout.
+- **State:** active · **Status:** ✅
+
+### TEST-PROFILE-FOLDER-START
+
+- **Proves:** REQ-PROFILE-FOLDER
+- **Class:** error
+- **Layer:** integration
+- **Content:** Starting the core with a file named `profiles` at the top of the settings base ends the start with exit code 1 and a message naming the path; starting with `--profile webview` when `webview` exists only at the top of the settings base refuses the start with exit code 2. Catches silent failure or reading top-level folders as profiles.
+- **State:** active · **Status:** ✅
+
+### TEST-PROFILE-FOLDER-UPGRADE
+
+- **Proves:** REQ-PROFILE-FOLDER
+- **Class:** boundary
+- **Layer:** integration
+- **Content:** Starting the core on an earlier layout with `active-profile.txt` and top-level profile folders (including a top-level folder `profiles` containing group files) leaves those top-level files byte-for-byte untouched, emits one Info message, and creates `profiles/default`. Catches silent migration or corruption of earlier folders.
+- **State:** active · **Status:** ✅
+
+### TEST-PROFILE-FOLDER
+
+- **Proves:** REQ-PROFILE-FOLDER
+- **Class:** happy
+- **Layer:** UI
+- **Content:** The sample starts on a settings folder holding `webview` and `developer` at the top; both the UI Profiles list and `profiles.list` show only `default`, and creating a profile named `application` succeeds under `profiles/application`. Catches host folders appearing as profiles in the UI.
+- **State:** active · **Status:** ✅
+
+### TEST-PROFILE-EXPLAINED
+
+- **Proves:** REQ-PROFILE-EXPLAINED
+- **Class:** happy
+- **Layer:** UI
+- **Content:** In English and in German, the sample's Profile tab shows the profile explanation naming shared plugins, dashboard, and command journal; the app menu's Profiles branch, active and inactive profile entries, Manage profiles, and the status bar profile item each show an explanatory tooltip beyond their label. In the minimal application (plugins off), the Profile tab explanation omits plugins. Catches unexplained profile controls or plugin references while plugins are off.
+- **State:** active · **Status:** ✅

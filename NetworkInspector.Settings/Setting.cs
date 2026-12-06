@@ -118,6 +118,13 @@ public sealed class Setting : IReadOnlySetting
     /// settings.</param>
     /// <param name="acceptUnsignedPreload">Whether an unsigned base-unit preload from an earlier schema is
     /// accepted.</param>
+    /// <param name="pathKind">What a path or path-list setting names, or <see langword="null"/> for other
+    /// types.</param>
+    /// <param name="pathFilters">Optional file filters (<c>*.ext</c>) for path types, or
+    /// <see langword="null"/>.</param>
+    /// <param name="allowsRelativePath">Whether relative paths are accepted on a single path setting.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while an editor is empty, or
+    /// <see langword="null"/>.</param>
     private Setting(
         string name,
         string uiName,
@@ -132,7 +139,11 @@ public sealed class Setting : IReadOnlySetting
         LimitDefinition? limit = null,
         LimitWriter? live = null,
         bool preserveExplicitDefault = false,
-        bool acceptUnsignedPreload = false)
+        bool acceptUnsignedPreload = false,
+        SettingPathKind? pathKind = null,
+        IReadOnlyList<string>? pathFilters = null,
+        bool allowsRelativePath = false,
+        string? placeholder = null)
     {
         // Names are validated here, at construction, so a Setting that exists always has a valid identity (the
         // constructor is
@@ -149,6 +160,23 @@ public sealed class Setting : IReadOnlySetting
         {
             throw InvalidNameSettingsException.ForName(groupName);
         }
+        if (placeholder is not null)
+        {
+            if (string.IsNullOrWhiteSpace(placeholder))
+            {
+                throw new ArgumentException(
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"Setting '{name}': placeholder must not be empty or whitespace."),
+                    nameof(placeholder));
+            }
+            if (PathRules.HasControlCharacter(placeholder))
+            {
+                throw new ArgumentException(
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"Setting '{name}': placeholder must not contain control characters."),
+                    nameof(placeholder));
+            }
+        }
         _PreserveExplicitDefault = preserveExplicitDefault;
         _AcceptUnsignedPreload = acceptUnsignedPreload;
         Name = name;
@@ -162,6 +190,10 @@ public sealed class Setting : IReadOnlySetting
         EnumMetadata = enumMetadata;
         Activation = activation;
         LimitDefinition = limit;
+        PathKind = pathKind;
+        PathFilters = pathFilters ?? [];
+        AllowsRelativePath = allowsRelativePath;
+        Placeholder = placeholder;
 
         // The holder follows the default value of this setting: for an ordinary limit the default of the definition,
         // for the loader
@@ -226,6 +258,18 @@ public sealed class Setting : IReadOnlySetting
     /// text and JSON codecs rely on it.
     /// </summary>
     public LimitDefinition? LimitDefinition { get; }
+
+    /// <inheritdoc/>
+    public SettingPathKind? PathKind { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> PathFilters { get; }
+
+    /// <inheritdoc/>
+    public bool AllowsRelativePath { get; }
+
+    /// <inheritdoc/>
+    public string? Placeholder { get; }
 
     /// <summary>
     /// The read side of the live holder of the limit: hot code keeps this object and reads <see cref="Limit.Ceiling"/>
@@ -815,15 +859,112 @@ public sealed class Setting : IReadOnlySetting
     /// <c>null</c> and is copied.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting String(
         string name, string uiName, string groupName,
         string defaultValue, string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         SettingValue def = SettingValue.String(defaultValue);
         return new Setting(name, uiName, description, groupName,
-            SettingType.String, def, null, null, null, activation);
+            SettingType.String, def, null, null, null, activation, placeholder: placeholder);
+    }
+
+    /// <summary>Creates a new single-path setting.</summary>
+    /// <param name="name">The setting name, a dot-separated ASCII identifier such as <c>app.configFile</c>.</param>
+    /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
+    /// <param name="groupName">The group; lower case, or empty for the default group.</param>
+    /// <param name="defaultValue">The default path (empty string for not set); must satisfy the path rules.</param>
+    /// <param name="kind">What the path names: existing file, new file, folder, or file or folder.</param>
+    /// <param name="filters">Optional file filters (<c>*.ext</c>); not allowed when <paramref name="kind"/> is
+    /// <see cref="SettingPathKind.Folder"/>.</param>
+    /// <param name="allowRelative">Whether relative paths are accepted; default <see langword="false"/>.</param>
+    /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
+    /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
+    /// <exception cref="InvalidNameSettingsException">Thrown when <paramref name="name"/> or
+    /// <paramref name="groupName"/> is not a valid identifier.</exception>
+    /// <exception cref="InvalidUiNameSettingsException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="defaultValue"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="kind"/>, <paramref name="filters"/>,
+    /// <paramref name="defaultValue"/>, or <paramref name="placeholder"/> violates a rule.</exception>
+    public static Setting Path(
+        string name, string uiName, string groupName,
+        string defaultValue, SettingPathKind kind,
+        IReadOnlyList<string>? filters = null,
+        bool allowRelative = false,
+        string? description = null,
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
+    {
+        SettingValue def = SettingValue.String(defaultValue);
+        IReadOnlyList<string> validatedFilters = PathRules.ValidateDeclaration(name, kind, filters);
+        Setting setting = new(name, uiName, description, groupName,
+            SettingType.Path, def, null, null, null, activation,
+            pathKind: kind, pathFilters: validatedFilters, allowsRelativePath: allowRelative,
+            placeholder: placeholder);
+        SettingProblem? problem = PathRules.ValidateSingle(setting, defaultValue, OperatingSystem.IsWindows());
+        if (problem is not null)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"Path setting '{name}': {problem.Message}."),
+                nameof(defaultValue));
+        }
+
+        return setting;
+    }
+
+    /// <summary>Creates a new path-list setting. Entries are always fully qualified and unique after lexical
+    /// normalization.</summary>
+    /// <param name="name">The setting name, a dot-separated ASCII identifier such as <c>app.folders</c>.</param>
+    /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
+    /// <param name="groupName">The group; lower case, or empty for the default group.</param>
+    /// <param name="defaultValue">The default paths (copied); every entry must be fully qualified and unique.</param>
+    /// <param name="kind">What each entry names: existing file, new file, folder, or file or folder.</param>
+    /// <param name="filters">Optional file filters (<c>*.ext</c>); not allowed when <paramref name="kind"/> is
+    /// <see cref="SettingPathKind.Folder"/>.</param>
+    /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
+    /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
+    /// <exception cref="InvalidNameSettingsException">Thrown when <paramref name="name"/> or
+    /// <paramref name="groupName"/> is not a valid identifier.</exception>
+    /// <exception cref="InvalidUiNameSettingsException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="defaultValue"/> or one of its elements is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="kind"/>, <paramref name="filters"/>,
+    /// <paramref name="defaultValue"/>, or <paramref name="placeholder"/> violates a rule.</exception>
+    public static Setting PathArray(
+        string name, string uiName, string groupName,
+        string[] defaultValue, SettingPathKind kind,
+        IReadOnlyList<string>? filters = null,
+        string? description = null,
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
+    {
+        SettingValue def = SettingValue.StringArray(defaultValue);
+        IReadOnlyList<string> validatedFilters = PathRules.ValidateDeclaration(name, kind, filters);
+        Setting setting = new(name, uiName, description, groupName,
+            SettingType.PathArray, def, null, null, null, activation,
+            pathKind: kind, pathFilters: validatedFilters, allowsRelativePath: false, placeholder: placeholder);
+        SettingProblem? problem = PathRules.ValidateArray(setting, defaultValue, OperatingSystem.IsWindows());
+        if (problem is not null)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"Path setting '{name}': {problem.Message}."),
+                nameof(defaultValue));
+        }
+
+        return setting;
     }
 
     /// <summary>Creates a new f64 setting with optional min/max constraints.</summary>
@@ -843,12 +984,15 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting F64(
         string name, string uiName, string groupName,
         double defaultValue, double? min = null, double? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         // A setting never holds NaN or infinity: JSON cannot represent them (the persistence form would be invalid) and
         // the
@@ -891,7 +1035,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.F64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.F64, def, minVal, maxVal, null, activation);
+            SettingType.F64, def, minVal, maxVal, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new u64 setting with optional min/max constraints.</summary>
@@ -911,12 +1055,15 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting U64(
         string name, string uiName, string groupName,
         ulong defaultValue, ulong? min = null, ulong? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         if (min.HasValue && max.HasValue && min.Value > max.Value)
         {
@@ -942,7 +1089,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.U64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.U64, def, minVal, maxVal, null, activation);
+            SettingType.U64, def, minVal, maxVal, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new i64 setting with optional min/max constraints.</summary>
@@ -962,18 +1109,21 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting I64(
         string name, string uiName, string groupName,
         long defaultValue, long? min = null, long? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
         => CreateI64(name, uiName, groupName, defaultValue, min, max, description, activation,
-            preserveExplicitDefault: false);
+            preserveExplicitDefault: false, placeholder: placeholder);
 
     internal static Setting CreateI64(string name, string uiName, string groupName, long defaultValue, long? min,
         long? max,
-        string? description, SettingActivation activation, bool preserveExplicitDefault)
+        string? description, SettingActivation activation, bool preserveExplicitDefault, string? placeholder = null)
     {
         if (min.HasValue && max.HasValue && min.Value > max.Value)
         {
@@ -999,7 +1149,8 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.I64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.I64, def, minVal, maxVal, null, activation, preserveExplicitDefault: preserveExplicitDefault);
+            SettingType.I64, def, minVal, maxVal, null, activation,
+            preserveExplicitDefault: preserveExplicitDefault, placeholder: placeholder);
     }
 
     /// <summary>Creates a new byte array setting. The default array is copied, so later changes to it do not reach the
@@ -1018,15 +1169,18 @@ public sealed class Setting : IReadOnlySetting
     /// <c>null</c> and is copied.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting Bytes(
         string name, string uiName, string groupName,
         byte[] defaultValue, string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         SettingValue def = SettingValue.Bytes(defaultValue);
         return new Setting(name, uiName, description, groupName,
-            SettingType.Bytes, def, null, null, null, activation);
+            SettingType.Bytes, def, null, null, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new boolean array setting. The default array is copied.</summary>
@@ -1044,15 +1198,18 @@ public sealed class Setting : IReadOnlySetting
     /// <c>null</c> and is copied.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting BoolArray(
         string name, string uiName, string groupName,
         bool[] defaultValue, string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         SettingValue def = SettingValue.BoolArray(defaultValue);
         return new Setting(name, uiName, description, groupName,
-            SettingType.BoolArray, def, null, null, null, activation);
+            SettingType.BoolArray, def, null, null, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new string array setting. The default array is copied.</summary>
@@ -1070,15 +1227,18 @@ public sealed class Setting : IReadOnlySetting
     /// <c>null</c> and is copied.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting StringArray(
         string name, string uiName, string groupName,
         string[] defaultValue, string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         SettingValue def = SettingValue.StringArray(defaultValue);
         return new Setting(name, uiName, description, groupName,
-            SettingType.StringArray, def, null, null, null, activation);
+            SettingType.StringArray, def, null, null, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new F64 array setting with optional per-element min/max constraints.</summary>
@@ -1101,12 +1261,15 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting F64Array(
         string name, string uiName, string groupName,
         double[] defaultValue, double? min = null, double? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         // For the array types min and max bound each element, not the length; they are stored as scalar values of the
         // element
@@ -1152,7 +1315,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.F64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.F64Array, def, minVal, maxVal, null, activation);
+            SettingType.F64Array, def, minVal, maxVal, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new U64 array setting with optional per-element min/max constraints.</summary>
@@ -1175,12 +1338,15 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting U64Array(
         string name, string uiName, string groupName,
         ulong[] defaultValue, ulong? min = null, ulong? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         ArgumentNullException.ThrowIfNull(defaultValue);
         if (min.HasValue && max.HasValue && min.Value > max.Value)
@@ -1211,7 +1377,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.U64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.U64Array, def, minVal, maxVal, null, activation);
+            SettingType.U64Array, def, minVal, maxVal, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new I64 array setting with optional per-element min/max constraints.</summary>
@@ -1234,12 +1400,15 @@ public sealed class Setting : IReadOnlySetting
     /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
     /// <returns>A new setting at its default value; it belongs to no manager until it is registered.</returns>
     public static Setting I64Array(
         string name, string uiName, string groupName,
         long[] defaultValue, long? min = null, long? max = null,
         string? description = null,
-        SettingActivation activation = SettingActivation.Immediate)
+        SettingActivation activation = SettingActivation.Immediate,
+        string? placeholder = null)
     {
         ArgumentNullException.ThrowIfNull(defaultValue);
         if (min.HasValue && max.HasValue && min.Value > max.Value)
@@ -1270,7 +1439,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.I64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.I64Array, def, minVal, maxVal, null, activation);
+            SettingType.I64Array, def, minVal, maxVal, null, activation, placeholder: placeholder);
     }
 
     /// <summary>Creates a new enum setting from allowed value pairs.</summary>

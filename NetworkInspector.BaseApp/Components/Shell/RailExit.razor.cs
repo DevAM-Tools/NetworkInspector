@@ -17,11 +17,6 @@ namespace NetworkInspector.BaseApp.Components.Shell;
 /// <seealso cref="DesktopCloseFlow"/>
 public partial class RailExit
 {
-    /// <summary>Whether the rail shows icons only: the label hides and becomes the tooltip. The drawer's copy is never
-    /// collapsed.</summary>
-    [Parameter]
-    public bool Collapsed { get; set; }
-
     /// <summary>The composition (the display name of the application).</summary>
     [Inject]
     private CoreComposition _Composition { get; set; } = null!;
@@ -34,10 +29,18 @@ public partial class RailExit
     [CascadingParameter]
     private ShellView? _View { get; set; }
 
-    /// <summary>The label, the accessible name, and (collapsed) the tooltip in the window language: for example
-    /// <c>Exit Sample Application</c>; English before the first cascade.</summary>
-    private string _Label => _Composition.Texts.Get<BaseTexts>(_View is { } view ? view.Language : "en")
-        .ExitApplication(_Composition.Identity.DisplayName);
+    /// <summary>The base texts in the window language.</summary>
+    private BaseTexts _T => _Composition.Texts.Get<BaseTexts>(_View is { } view ? view.Language : "en");
+
+    /// <summary>The label and accessible name in the window language: for example <c>Exit Sample Application</c>;
+    /// English before the first cascade.</summary>
+    private string _Label => _T.ExitApplication(_Composition.Identity.DisplayName);
+
+    /// <summary>The short description of what Exit does.</summary>
+    private string _Description => _T.ExitDescription;
+
+    /// <summary>The tooltip shown in every rail state and in the drawer: title followed by description.</summary>
+    private string _Tip => _Label + "\n" + _Description;
 
     /// <summary>Asks the close question and ends the application when the person chooses Close; Keep open, Escape, and
     /// Review leave

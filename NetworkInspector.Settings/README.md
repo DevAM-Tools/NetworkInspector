@@ -11,11 +11,11 @@ package keeps them in one place with a type, a default, a range, and a text a us
 
 | What you get | How |
 |--------------|-----|
-| Typed values | `Setting` with bool, string, 64-bit integers, float, bytes, enum, arrays, and limit values; each with default and range |
+| Typed values | `Setting` with bool, string, path, path list (`SettingPathKind`, `*.ext` filters, relative-path rule), 64-bit integers, float, bytes, enum, arrays, and limit values; each with default, range, and optional one-line `placeholder` hint (never stored as a value) |
 | One text form and one JSON form | `SettingValueText` for command lines and text boxes, `SettingValueJson` for files and remote clients, with the same refusals |
 | Sparse files | Ordinary settings store values that differ from their defaults. Inherited limits preserve an explicitly applied default as an override until reset or unset |
 | Safe saving | Atomic file replacement and a cross-process lock; two processes that change different keys with `SaveChanged` never lose each other's changes |
-| Profiles | `SettingsProfiles`: list, create, copy, rename, and delete named settings folders |
+| Profiles | `SettingsProfiles`: list, create, copy, rename, and delete named profile folders under `<base>/profiles/` |
 | Limits as settings | `SettingsRegistrar.RegisterLimit` registers a limit of `NetworkInspector.Limits` as a setting that accepts `256 MiB` or `off`, refuses `off` and every change where the definition says so, and keeps a live holder (`GetLiveLimit`, read side only: it cannot change the limit) for hot loops |
 | Inherited limits | `RegisterInheritedLimit` distinguishes a missing override from an explicitly applied value, including the displayed default. `ReadOnlySettingView.GetLimitOverride()` returns that applied value. |
 
@@ -35,9 +35,9 @@ using NetworkInspector.Settings;
 
 TextWriter output = Console.Out;
 
-// 1. Choose the names of your application once: the folder under the application data folder, the folders next to the
-//    profiles that are no profiles, and the two bookkeeping files of a settings folder. Never change them between releases.
-SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "cache"], ".alpha.lock", ".alpha-owned");
+// 1. Choose the names of your application once: the folder under the application data folder and the two bookkeeping
+//    files of a settings folder. Never change them between releases.
+SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ".alpha.lock", ".alpha-owned");
 
 // A limit is declared once (see the guide of NetworkInspector.Limits) and registered like any other setting.
 LimitDefinition maxEntrySize = new(

@@ -68,31 +68,124 @@ public sealed class SettingEditorCodeTests
         await Assert.That(() => SettingEditor.MoveState(0, 2, 1, null!)).Throws<ArgumentNullException>();
     }
 
-    [Test]
-    public async Task PluginPathsBrowseWithTheDllFilterAndTheKeyInBothModes()
-    {
-        FileBrowserParameters file = SettingEditor.BrowseParameters("plugins.paths", FileBrowserMode.Open);
-        FileBrowserParameters folder = SettingEditor.BrowseParameters("plugins.paths", FileBrowserMode.Folder);
+    private static SettingRow _PathRow(string key, SettingPathKind? kind, IReadOnlyList<string>? filters = null,
+        bool isArray = false) =>
+        new(key, key, "A path.", "sample", "Sample", "Sample", SettingScopeId.Application,
+            isArray ? "PathArray" : "Path", isArray ? "[]" : string.Empty, isArray ? "[]" : string.Empty,
+            null, SettingRowState.Default, null, null, null)
+        {
+            PathKind = kind,
+            PathFilters = filters,
+            AllowsRelativePath = false,
+        };
 
-        await Assert.That(file.Mode).IsEqualTo(FileBrowserMode.Open);
-        await Assert.That(file.ForSetting).IsEqualTo("plugins.paths");
-        await Assert.That(file.Filters).IsEquivalentTo(["*.dll"], CollectionOrdering.Matching);
-        await Assert.That(folder.Mode).IsEqualTo(FileBrowserMode.Folder);
-        await Assert.That(folder.Filters).IsEquivalentTo(["*.dll"], CollectionOrdering.Matching);
-        await Assert.That(file.MultiSelect).IsFalse();
-        await Assert.That(file.StartFolder).IsNull();
+    [Test]
+    public async Task ThePickersFollowThePathKind()
+    {
+        await Assert.That(SettingEditor.PickersOf(SettingPathKind.ExistingFile))
+            .IsEquivalentTo([FileBrowserMode.Open], CollectionOrdering.Matching);
+        await Assert.That(SettingEditor.PickersOf(SettingPathKind.NewFile))
+            .IsEquivalentTo([FileBrowserMode.Save], CollectionOrdering.Matching);
+        await Assert.That(SettingEditor.PickersOf(SettingPathKind.Folder))
+            .IsEquivalentTo([FileBrowserMode.Folder], CollectionOrdering.Matching);
+        await Assert.That(SettingEditor.PickersOf(SettingPathKind.FileOrFolder))
+            .IsEquivalentTo([FileBrowserMode.Folder, FileBrowserMode.Open], CollectionOrdering.Matching);
+        await Assert.That(SettingEditor.PickersOf(null)).IsEmpty();
+        await Assert.That(SettingEditor.PickersOf((SettingPathKind)99)).IsEmpty();
     }
 
     [Test]
-    public async Task OtherPathListsBrowseEveryFileWithTheirKey()
+    public async Task StartFolderOfReturnsContainingFolderForLocalFullPathOnly()
     {
-        FileBrowserParameters read = SettingEditor.BrowseParameters("access.agentReadFolders", FileBrowserMode.Folder);
-        FileBrowserParameters write = SettingEditor.BrowseParameters("access.agentWriteFolders", FileBrowserMode.Open);
+        string sample = OperatingSystem.IsWindows()
+            ? @"C:\work\sub\config.json"
+            : "/work/sub/config.json";
+        string expected = OperatingSystem.IsWindows()
+            ? @"C:\work\sub"
+            : "/work/sub";
+        string root = OperatingSystem.IsWindows()
+            ? @"C:\"
+            : "/";
 
+        await Assert.That(SettingEditor.StartFolderOf(sample)).IsEqualTo(expected);
+        await Assert.That(SettingEditor.StartFolderOf(null)).IsNull();
+        await Assert.That(SettingEditor.StartFolderOf(string.Empty)).IsNull();
+        await Assert.That(SettingEditor.StartFolderOf("   ")).IsNull();
+        await Assert.That(SettingEditor.StartFolderOf("relative/file.json")).IsNull();
+        await Assert.That(SettingEditor.StartFolderOf(root)).IsNull();
+        if (OperatingSystem.IsWindows())
+        {
+            await Assert.That(SettingEditor.StartFolderOf(@"\\server\share\sub\file.json"))
+                .IsEqualTo(@"\\server\share\sub");
+            await Assert.That(SettingEditor.StartFolderOf(@"\\?\C:\work\file.json"))
+                .IsEqualTo(@"\\?\C:\work");
+        }
+    }
+
+    [Test]
+    public async Task PickerValueSelectsSingleTextOrLastListEntry()
+    {
+        await Assert.That(SettingEditor.PickerValue("C:/a/b.json", [], isList: false)).IsEqualTo("C:/a/b.json");
+        await Assert.That(SettingEditor.PickerValue("   ", [], isList: false)).IsNull();
+        await Assert.That(SettingEditor.PickerValue(string.Empty, [], isList: true)).IsNull();
+        await Assert.That(SettingEditor.PickerValue(string.Empty, ["C:/first"], isList: true)).IsEqualTo("C:/first");
+        await Assert.That(SettingEditor.PickerValue(string.Empty, ["C:/first", "C:/second"], isList: true))
+            .IsEqualTo("C:/second");
+        await Assert.That(() => SettingEditor.PickerValue(null!, [], isList: false)).Throws<ArgumentNullException>();
+        await Assert.That(() => SettingEditor.PickerValue(string.Empty, null!, isList: true))
+            .Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task PickerTipCoversEveryModeInEnglishAndGerman()
+    {
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Open, isList: false, _En)).IsEqualTo("Choose a file");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Open, isList: true, _En)).IsEqualTo("Add a file");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Folder, isList: false, _En)).IsEqualTo("Choose a folder");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Folder, isList: true, _En)).IsEqualTo("Add a folder");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Save, isList: false, _En)).IsEqualTo("Choose where to save");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Open, isList: false, _De)).IsEqualTo("Datei auswählen");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Folder, isList: false, _De)).IsEqualTo("Ordner auswählen");
+        await Assert.That(SettingEditor.PickerTip(FileBrowserMode.Save, isList: false, _De)).IsEqualTo("Speicherort auswählen");
+        await Assert.That(() => SettingEditor.PickerTip(FileBrowserMode.Open, isList: false, null!))
+            .Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task BrowseParametersFollowRowFiltersStartFolderAndSaveSuggestion()
+    {
+        SettingRow plugins = _PathRow("plugins.paths", SettingPathKind.FileOrFolder, ["*.dll"], isArray: true);
+        FileBrowserParameters open = SettingEditor.BrowseParameters(plugins, FileBrowserMode.Open, null);
+        FileBrowserParameters folder = SettingEditor.BrowseParameters(plugins, FileBrowserMode.Folder, null);
+
+        await Assert.That(open.ForSetting).IsEqualTo("plugins.paths");
+        await Assert.That(open.Filters).IsEquivalentTo(["*.dll"], CollectionOrdering.Matching);
+        await Assert.That(folder.Filters).IsEquivalentTo(["*.dll"], CollectionOrdering.Matching);
+        await Assert.That(open.SuggestedName).IsNull();
+
+        SettingRow saveRow = _PathRow("test.export.file", SettingPathKind.NewFile, ["*.csv"]);
+        string fileValue = OperatingSystem.IsWindows()
+            ? @"C:\work\report.csv"
+            : "/work/report.csv";
+        string folderValue = OperatingSystem.IsWindows()
+            ? @"C:\work\"
+            : "/work/";
+        FileBrowserParameters save = SettingEditor.BrowseParameters(saveRow, FileBrowserMode.Save, fileValue);
+        FileBrowserParameters saveEmpty = SettingEditor.BrowseParameters(saveRow, FileBrowserMode.Save, null);
+        FileBrowserParameters saveFolderOnly =
+            SettingEditor.BrowseParameters(saveRow, FileBrowserMode.Save, folderValue);
+
+        await Assert.That(save.Filters).IsEquivalentTo(["*.csv"], CollectionOrdering.Matching);
+        await Assert.That(save.StartFolder).IsEqualTo(OperatingSystem.IsWindows() ? @"C:\work" : "/work");
+        await Assert.That(save.SuggestedName).IsEqualTo("report.csv");
+        await Assert.That(saveEmpty.SuggestedName).IsNull();
+        await Assert.That(saveFolderOnly.SuggestedName).IsNull();
+
+        SettingRow noFilters = _PathRow("access.agentReadFolders", SettingPathKind.Folder, [], isArray: true);
+        FileBrowserParameters read = SettingEditor.BrowseParameters(noFilters, FileBrowserMode.Folder, null);
         await Assert.That(read.Filters).IsNull();
-        await Assert.That(read.ForSetting).IsEqualTo("access.agentReadFolders");
-        await Assert.That(write.Filters).IsNull();
-        await Assert.That(write.ForSetting).IsEqualTo("access.agentWriteFolders");
+        await Assert.That(() => SettingEditor.BrowseParameters(null!, FileBrowserMode.Open, null))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -135,14 +228,5 @@ public sealed class SettingEditorCodeTests
     {
         await Assert.That(_En.ScaleShownNote).IsEqualTo("This window shows {0} because it is too narrow for {1}.");
         await Assert.That(_De.ScaleShownNote).IsEqualTo("Dieses Fenster zeigt {0}, weil es für {1} zu schmal ist.");
-    }
-
-    [Test]
-    public async Task BrowseParametersRefuseAMissingKey()
-    {
-        await Assert.That(() => SettingEditor.BrowseParameters(string.Empty, FileBrowserMode.Open))
-            .Throws<ArgumentException>();
-        await Assert.That(() => SettingEditor.BrowseParameters(null!, FileBrowserMode.Open))
-            .Throws<ArgumentException>();
     }
 }
