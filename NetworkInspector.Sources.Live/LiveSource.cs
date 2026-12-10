@@ -130,13 +130,20 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Short lock synchronizing reuse and disposal of <see cref="_CancelRegistration"/>.</summary>
     private readonly Lock _CancelRegLock = new();
 
+    /// <summary>Non-zero while <see cref="_CancelRegistration"/> holds an active cancelable token.</summary>
+    private int _HasRegisteredToken;
+
     /// <summary>Cancelable token currently bound to <see cref="_CancelRegistration"/> on the <see cref="NextFrame"/>
-    /// loop.</summary>
+    /// loop (accessed only under <see cref="_CancelRegLock"/>).</summary>
     private CancellationToken _RegisteredToken;
 
     /// <summary>Active callback registration signalling <c>pcap_breakloop</c> when <see cref="_RegisteredToken"/>
     /// cancels.</summary>
     private CancellationTokenRegistration _CancelRegistration;
+
+    /// <summary>Reusable managed wait signal woken immediately by <see cref="Stop"/>, <see cref="Dispose"/>, or
+    /// cancellation during idle multi-handle sweeps (no kernel <see cref="WaitHandle"/> allocated).</summary>
+    private readonly ManualResetEventSlim _IdleWaitEvent = new(false);
 
     /// <summary>Immutable options snapshot active for this capture.</summary>
     private readonly LiveSourceOptions _Options;
@@ -159,12 +166,14 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// Linux/macOS).</summary>
     private readonly int _HeaderByteLength;
 
+    /// <summary>Configured frame-payload slab size in bytes (<c>0</c> disables slabs).</summary>
+    private readonly int _FrameSlabSize;
+
     /// <summary>
-    /// Optional shared uninitialized frame-payload slab allocator; <see langword="null"/> when
-    /// <see cref="LiveSourceOptions.FrameSlabSize"/> is 0. Allocates slabs lazily on demand so silent interfaces retain
-    /// 0 bytes.
+    /// Lazily instantiated shared uninitialized frame-payload slab allocator; allocated on the first slab-eligible
+    /// frame so silent captures retain zero slab bytes.
     /// </summary>
-    private readonly FrameSlabAllocator? _Slabs;
+    private FrameSlabAllocator? _Slabs;
 
     /// <summary>Lifecycle state (<see cref="_StateCreated"/>, <see cref="_StateRunning"/>, or
     /// <see cref="_StateStopped"/>).</summary>
@@ -191,6 +200,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Monotonic <see cref="Stopwatch"/> timestamp recorded in <see cref="Start"/> for
     /// <see cref="LiveSourceOptions.MaxDuration"/>.</summary>
     private long _StartTimestamp;
+
+    /// <summary>Monotonic <see cref="Stopwatch"/> timestamp of the last idle multi-handle stats poll.</summary>
+    private long _LastIdleStatsPollTimestamp;
 
     /// <summary>Next slot index to probe first in multi-handle round-robin <see cref="_NextFrameMulti"/>.</summary>
     private int _NextSlotIndex;
@@ -254,9 +266,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             ? 16
             : 24;
         _ErrorTolerance = (int)options.ErrorTolerance;
-        _Slabs = options.FrameSlabSize > 0
-            ? new FrameSlabAllocator(options.FrameSlabSize)
-            : null;
+        _FrameSlabSize = options.FrameSlabSize;
     }
 
     /// <summary>Checks whether host <c>Npcap</c> (Windows) or <c>libpcap</c> (Linux/macOS) is installed and
@@ -378,6 +388,12 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return false;
         }
 
+        if (interfaceSelector.Contains('\0'))
+        {
+            error = new LiveCaptureError(LiveCaptureErrorCode.InvalidOption, "Interface selector must not contain NUL characters.");
+            return false;
+        }
+
         LiveSourceOptions effective = options ?? new LiveSourceOptions();
         if (!InterfaceDiscovery.TryList(native, osProvider, effective, out IReadOnlyList<LiveInterfaceInfo>? interfaces,
             out error))
@@ -431,6 +447,12 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return false;
         }
 
+        if (networkInterface.DeviceName.Contains('\0'))
+        {
+            error = new LiveCaptureError(LiveCaptureErrorCode.InvalidOption, "Interface device name must not contain NUL characters.");
+            return false;
+        }
+
         if (!_TryValidateFilterLimit(effective, out string? filter, out bool hasFilter, out int filterUtf8Length,
             out error))
         {
@@ -455,7 +477,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         {
             LimitValue snapLimit = effective.SnapLength;
             int configuredSnapLen = snapLimit.IsOff
-                ? (int)LiveLimits.SnapLength.DefaultValue.Ceiling
+                ? (int)LiveLimits.SnapLength.Maximum
                 : (int)Math.Min(snapLimit.Ceiling, int.MaxValue);
 
             int timeoutMs = (int)Math.Clamp(
@@ -471,7 +493,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             _ = native.SetTimeout(handle, timeoutMs);
             _ = native.SetBufferSize(handle, configuredBufferSize);
             _ = native.SetImmediateMode(handle, effective.ImmediateMode);
-            bool nanoPrecision = native.TryEnableNanoPrecision(handle);
+            bool requestedNano = native.TryEnableNanoPrecision(handle);
 
             int status = native.Activate(handle);
             if (status < 0)
@@ -481,6 +503,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 native.Close(handle);
                 return false;
             }
+
+            bool nanoPrecision = native.IsNanoPrecisionActive(handle, requestedNano);
 
             int rawDlt = native.DataLink(handle);
             LinkType linkType = DltMap.ToLinkType(rawDlt, native.DltToLinkType(rawDlt));
@@ -546,7 +570,16 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
         if (bufferLimit.IsOff)
         {
-            bufferBytes = int.MaxValue;
+            if (handleCount == 1)
+            {
+                bufferBytes = int.MaxValue;
+            }
+            else
+            {
+                long taperedOff = (2L * int.MaxValue) / (handleCount + 1L);
+                bufferBytes = (int)Math.Max(LiveLimits.KernelBufferSize.Minimum, Math.Min(taperedOff, int.MaxValue));
+            }
+
             error = null;
             return true;
         }
@@ -602,7 +635,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         for (int i = 0; i < interfaces.Count; i++)
         {
             LiveInterfaceInfo candidate = interfaces[i];
-            if ((candidate.IsUp || candidate.IsLoopback) && !string.IsNullOrWhiteSpace(candidate.DeviceName))
+            if ((candidate.IsUp || candidate.IsLoopback)
+                && !string.IsNullOrWhiteSpace(candidate.DeviceName)
+                && !candidate.DeviceName.Contains('\0'))
             {
                 candidates.Add(candidate);
             }
@@ -630,7 +665,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
         LimitValue snapLimit = effective.SnapLength;
         int configuredSnapLen = snapLimit.IsOff
-            ? (int)LiveLimits.SnapLength.DefaultValue.Ceiling
+            ? (int)LiveLimits.SnapLength.Maximum
             : (int)Math.Min(snapLimit.Ceiling, int.MaxValue);
         int configuredTimeoutMs = (int)Math.Clamp(
             effective.ReadTimeout.TotalMilliseconds,
@@ -642,6 +677,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
         List<LiveHandleSlot> openedSlots = new(candidates.Count);
         List<string> warnings = [];
+        int activatedCount = 0;
         int bpfFailures = 0;
         LiveCaptureError? firstPermError = null;
         LiveCaptureError? firstBpfError = null;
@@ -676,7 +712,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                     _ = native.SetTimeout(handle, timeoutMs);
                     _ = native.SetBufferSize(handle, perHandleBuffer);
                     _ = native.SetImmediateMode(handle, effective.ImmediateMode);
-                    bool nanoPrecision = native.TryEnableNanoPrecision(handle);
+                    bool requestedNano = native.TryEnableNanoPrecision(handle);
 
                     int status = native.Activate(handle);
                     if (status < 0)
@@ -697,13 +733,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                         continue;
                     }
 
-                    if (candidates.Count > 1)
-                    {
-                        // Without pcap_setnonblock (old libpcap) or when it fails, the handle stays blocking with the 1
-                        // ms read
-                        // timeout set above, so round-robin polling still returns within one timeout per idle handle.
-                        _ = native.TrySetNonBlock(handle, nonBlocking: true, out _);
-                    }
+                    activatedCount++;
+                    bool nanoPrecision = native.IsNanoPrecisionActive(handle, requestedNano);
 
                     int rawDlt = native.DataLink(handle);
                     LinkType linkType = DltMap.ToLinkType(rawDlt, native.DltToLinkType(rawDlt));
@@ -737,7 +768,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
             if (openedSlots.Count == 0)
             {
-                if (bpfFailures == candidates.Count && firstBpfError is not null)
+                if (bpfFailures > 0 && bpfFailures == activatedCount && firstBpfError is not null)
                 {
                     error = firstBpfError;
                     return false;
@@ -754,6 +785,16 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 return false;
             }
 
+            // Enable non-blocking mode only when two or more handles actually survived activation; a single surviving
+            // handle runs through _NextFrameSingle and must stay blocking so idle links do not spin at 100% CPU.
+            if (openedSlots.Count > 1)
+            {
+                for (int i = 0; i < openedSlots.Count; i++)
+                {
+                    _ = native.TrySetNonBlock(openedSlots[i].Handle, nonBlocking: true, out _);
+                }
+            }
+
             string sourceUiName = InterfaceSanitizer.FallbackInterfaceUiName(
                 string.IsNullOrWhiteSpace(effective.UiName)
                     ? "any"
@@ -766,7 +807,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 native,
                 snapLimit,
                 configuredSnapLen,
-                warnings);
+                Array.AsReadOnly(warnings.ToArray()));
             error = null;
             return true;
         }
@@ -801,8 +842,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         : null;
 
     /// <summary>Control-character-sanitized startup diagnostics for candidate adapters skipped while opening
-    /// multi-interface <c>any</c>.</summary>
-    internal IReadOnlyList<string> StartupWarnings { get; }
+    /// multi-interface <c>any</c>. Immutable; thread-safe.</summary>
+    public IReadOnlyList<string> StartupWarnings { get; }
 
     /// <inheritdoc/>
     public int? EstimatedFrameCount => _Options.MaxFrames > 0
@@ -913,7 +954,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
 
         _StartTimestamp = Stopwatch.GetTimestamp();
+        _LastIdleStatsPollTimestamp = _StartTimestamp;
         Volatile.Write(ref _Registry, registry);
+        _PollStatsWithGate();
     }
 
     /// <inheritdoc/>
@@ -923,6 +966,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         FrameInterfaceRegistry? registry = Volatile.Read(ref _Registry);
         if (registry is null)
         {
+            // Dispose sets _Disposed before clearing _Registry; re-check so a concurrent Dispose throws
+            // ObjectDisposedException rather than reporting an unstarted source.
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _Disposed) != 0, this);
             throw new InvalidOperationException("LiveSource.Start must be called before reading frames.");
         }
 
@@ -940,7 +986,10 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return null;
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            _ThrowCanceled(cancellationToken);
+        }
 
         // Perf: reuse one registration across consecutive NextFrame calls sharing the same cancelable token so CLI and
         // Session loops pay zero per-packet registration atomics; terminal exits and Dispose() release the
@@ -1007,11 +1056,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                                 }
                                 else if (dataPtr != 0)
                                 {
-                                    // Perf: bump-allocate from a 64 KiB uninitialized slab
-                                    // (zero per-frame byte[] for frames <= 16 KiB).
-                                    payload = _Slabs is not null
-                                        ? _Slabs.Allocate(capturedLength)
-                                        : GC.AllocateUninitializedArray<byte>(capturedLength);
+                                    // Perf: lazily allocate a 64 KiB uninitialized slab on the first eligible frame
+                                    // (zero idle slab bytes and zero per-frame byte[] for frames <= 16 KiB).
+                                    payload = _AllocatePayload(capturedLength);
                                     new ReadOnlySpan<byte>((void*)dataPtr, capturedLength).CopyTo(payload.Span);
                                     headerValid = true;
                                 }
@@ -1096,7 +1143,11 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
             if (rc == 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    _ThrowCanceled(cancellationToken);
+                }
+
                 if (Volatile.Read(ref _StopRequested) != 0 || _IsBoundReached())
                 {
                     _ReleaseCancelRegistration();
@@ -1110,7 +1161,11 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
             if (rc == -2)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    _ThrowCanceled(cancellationToken);
+                }
+
                 _ReleaseCancelRegistration();
                 Volatile.Write(ref _Exhausted, 1);
                 Volatile.Write(ref _State, _StateStopped);
@@ -1208,11 +1263,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                                     }
                                     else if (dataPtr != 0)
                                     {
-                                        // Perf: silent interfaces never reach _Slabs.Allocate, retaining zero slab
+                                        // Perf: silent interfaces never reach _AllocatePayload, retaining zero slab
                                         // bytes.
-                                        payload = _Slabs is not null
-                                            ? _Slabs.Allocate(capturedLength)
-                                            : GC.AllocateUninitializedArray<byte>(capturedLength);
+                                        payload = _AllocatePayload(capturedLength);
                                         new ReadOnlySpan<byte>((void*)dataPtr, capturedLength).CopyTo(payload.Span);
                                         headerValid = true;
                                     }
@@ -1234,7 +1287,6 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
                     if (rc == 0)
                     {
-                        _PollSlotStatsInsideGate(slot);
                         continue;
                     }
 
@@ -1355,26 +1407,45 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
             if (outcome == -2)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    _ThrowCanceled(cancellationToken);
+                }
+
                 _ReleaseCancelRegistration();
                 Volatile.Write(ref _Exhausted, 1);
                 Volatile.Write(ref _State, _StateStopped);
                 return null;
             }
 
-            // Full sweep saw only idle handles (rc == 0): check cancellation and bounds, then sleep up to 1 ms
-            // cooperatively.
-            cancellationToken.ThrowIfCancellationRequested();
+            // Full sweep saw only idle handles (rc == 0): check cancellation and bounds, poll stats at most once per
+            // ReadTimeout, and wait up to 1 ms on the stop/cancel-signaled slim event (zero WaitHandle allocation).
+            if (cancellationToken.IsCancellationRequested)
+            {
+                _ThrowCanceled(cancellationToken);
+            }
+
             if (Volatile.Read(ref _StopRequested) != 0 || _IsBoundReached())
             {
+                _PollStatsWithGate();
                 _ReleaseCancelRegistration();
                 Volatile.Write(ref _Exhausted, 1);
                 Volatile.Write(ref _State, _StateStopped);
                 return null;
             }
 
-            _ = cancellationToken.WaitHandle.WaitOne(1);
-            cancellationToken.ThrowIfCancellationRequested();
+            long nowTs = Stopwatch.GetTimestamp();
+            if (Stopwatch.GetElapsedTime(_LastIdleStatsPollTimestamp, nowTs) >= _Options.ReadTimeout)
+            {
+                _LastIdleStatsPollTimestamp = nowTs;
+                _PollStatsWithGate();
+            }
+
+            _ = _IdleWaitEvent.Wait(1, CancellationToken.None);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                _ThrowCanceled(cancellationToken);
+            }
         }
     }
 
@@ -1387,6 +1458,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     public void Stop()
     {
         Volatile.Write(ref _StopRequested, 1);
+        _IdleWaitEvent.Set();
         _SignalBreakLoop();
     }
 
@@ -1402,6 +1474,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         Volatile.Write(ref _StopRequested, 1);
         Volatile.Write(ref _State, _StateStopped);
         Volatile.Write(ref _Registry, null);
+        _IdleWaitEvent.Set();
         _ReleaseCancelRegistration();
 
         // Wake any blocking pcap_next_ex before closing the gate, then wait for all native sections to drain.
@@ -1431,7 +1504,15 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         filterUtf8Length = 0;
         if (hasFilter)
         {
-            filterUtf8Length = Encoding.UTF8.GetByteCount(filter!); // Invariant: hasFilter verified non-null.
+            if (filter!.Contains('\0')) // Invariant: hasFilter verified non-null.
+            {
+                error = new LiveCaptureError(
+                    LiveCaptureErrorCode.InvalidFilter,
+                    "Capture filter must not contain NUL characters.");
+                return false;
+            }
+
+            filterUtf8Length = Encoding.UTF8.GetByteCount(filter);
             LimitValue maxFilterLimit = effective.MaxFilterLength;
             if (!maxFilterLimit.IsOff && filterUtf8Length > maxFilterLimit.Ceiling)
             {
@@ -1447,6 +1528,31 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         return true;
     }
 
+    /// <summary>Allocates a payload buffer of <paramref name="capturedLength"/> bytes, lazily creating
+    /// <see cref="_Slabs"/> on the first slab-eligible frame so silent captures retain zero slab bytes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private Memory<byte> _AllocatePayload(int capturedLength)
+    {
+        if (_FrameSlabSize <= 0 || capturedLength > (_FrameSlabSize >> 2))
+        {
+            return GC.AllocateUninitializedArray<byte>(capturedLength);
+        }
+
+        _Slabs ??= new FrameSlabAllocator(_FrameSlabSize);
+        return _Slabs.Allocate(capturedLength);
+    }
+
+    /// <summary>Releases any cancellation registration, transitions to stopped, and throws
+    /// <see cref="OperationCanceledException"/>.</summary>
+    [DoesNotReturn]
+    private void _ThrowCanceled(CancellationToken cancellationToken)
+    {
+        _ReleaseCancelRegistration();
+        Volatile.Write(ref _State, _StateStopped);
+        cancellationToken.ThrowIfCancellationRequested();
+        throw new OperationCanceledException(cancellationToken);
+    }
+
     /// <summary>
     /// Ensures <see cref="_CancelRegistration"/> is bound to <paramref name="cancellationToken"/> when cancelable,
     /// reusing the existing registration when consecutive <see cref="NextFrame"/> calls pass the same token.
@@ -1457,7 +1563,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     {
         if (!cancellationToken.CanBeCanceled)
         {
-            if (_RegisteredToken.CanBeCanceled)
+            if (Volatile.Read(ref _HasRegisteredToken) != 0)
             {
                 _ReleaseCancelRegistration();
             }
@@ -1465,35 +1571,41 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return;
         }
 
-        if (cancellationToken == _RegisteredToken)
-        {
-            return;
-        }
-
-        _SwapCancelRegistration(cancellationToken);
+        _EnsureCancelRegistrationSlow(cancellationToken);
     }
 
-    /// <summary>Slow path replacing <see cref="_CancelRegistration"/> when the caller passes a different cancelable
-    /// token.</summary>
-    /// <param name="cancellationToken">New cancelable token to bind.</param>
+    /// <summary>Checks and swaps <see cref="_CancelRegistration"/> under <see cref="_CancelRegLock"/> so concurrent
+    /// <see cref="Dispose"/> never races on <see cref="_RegisteredToken"/>.</summary>
+    /// <param name="cancellationToken">Cancelable token to bind.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void _SwapCancelRegistration(CancellationToken cancellationToken)
+    private void _EnsureCancelRegistrationSlow(CancellationToken cancellationToken)
     {
         CancellationTokenRegistration previous;
         lock (_CancelRegLock)
         {
+            if (cancellationToken == _RegisteredToken && Volatile.Read(ref _Disposed) == 0)
+            {
+                return;
+            }
+
             previous = _CancelRegistration;
             if (Volatile.Read(ref _Disposed) != 0)
             {
                 _RegisteredToken = default;
                 _CancelRegistration = default;
+                Volatile.Write(ref _HasRegisteredToken, 0);
             }
             else
             {
                 _RegisteredToken = cancellationToken;
+                Volatile.Write(ref _HasRegisteredToken, 1);
                 _CancelRegistration = cancellationToken.UnsafeRegister(
-                    static state => ((LiveSource)state!)._SignalBreakLoop(),
-                        // Invariant: state is always this LiveSource.
+                    static state =>
+                    {
+                        LiveSource self = (LiveSource)state!; // Invariant: state is always this LiveSource.
+                        self._IdleWaitEvent.Set();
+                        self._SignalBreakLoop();
+                    },
                     this);
             }
         }
@@ -1511,6 +1623,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             previous = _CancelRegistration;
             _RegisteredToken = default;
             _CancelRegistration = default;
+            Volatile.Write(ref _HasRegisteredToken, 0);
         }
 
         previous.Dispose();
@@ -1557,13 +1670,16 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return;
         }
 
+        LimitValue reportedLimit = _SnapLimit.IsOff
+            ? LimitValue.Of(_ConfiguredSnapLen)
+            : _SnapLimit;
         FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs
         {
             FrameIndex = _NextFrameId,
             Kind = FrameReadErrorKind.Other,
             Message = LiveLimits.SnapLength.HitMessage(
                 Invariant($"A captured packet had {originalLength} bytes on the wire and was cut to {capturedLength} bytes"),
-                _SnapLimit),
+                reportedLimit),
         });
     }
 
@@ -1708,7 +1824,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         if (status == _PcapErrorNoSuchDevice)
         {
             string shown = InterfaceSanitizer.SanitizeText(selector)
-                ?? selector;
+                ?? InterfaceSanitizer.InvalidFallback;
             return new LiveCaptureError(LiveCaptureErrorCode.InterfaceNotFound, Invariant($"Capture interface '{shown}' was not found."));
         }
 

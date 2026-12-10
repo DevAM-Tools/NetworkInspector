@@ -25,7 +25,6 @@
     <Compile Include="..\NetworkInspector.Sources\ReaderGate.cs" Link="Shared\ReaderGate.cs" />
     <Compile Include="..\NetworkInspector.Sources\ReaderSlot.cs" Link="Shared\ReaderSlot.cs" />
     <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapConstants.cs" Link="Shared\Pcapng\PcapConstants.cs" />
-    <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapPadding.cs" Link="Shared\Pcapng\PcapPadding.cs" />
     <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapInterfacePropertyKeys.cs" Link="Shared\Pcapng\PcapInterfacePropertyKeys.cs" />
   </ItemGroup>
 </Project>

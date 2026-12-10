@@ -31,7 +31,7 @@ internal sealed class MatchCache
 {
     #region Fields
 
-    /// <summary>Ids that have a cached verdict. Written first by <see cref="Store"/>.</summary>
+    /// <summary>Ids that have a cached verdict. Written after <see cref="_Matched"/> by <see cref="Store"/>.</summary>
     private RoaringBitmap _Evaluated = new();
 
     /// <summary>Ids whose cached verdict is "match". A subset of <see cref="_Evaluated"/>.</summary>
@@ -78,24 +78,26 @@ internal sealed class MatchCache
     }
 
     /// <summary>
-    /// Stores a verdict. A negative id (an invalid packet id) is ignored. Storing the same id again with a different
-    /// verdict does not clear an earlier "matched" bit; callers store each id once.
+    /// Stores a verdict. A negative id (an invalid packet id) or an already-evaluated id is ignored so the first
+    /// recorded verdict wins.
     /// </summary>
     public void Store(PacketId packetId, bool matched)
     {
         int value = packetId.Value;
-        if (value < 0)
+        if (value < 0 || _Evaluated.Contains((uint)value))
         {
             return;
         }
 
-        // Evaluated is added before Matched, and the two additions are not atomic as a pair: a concurrent reader of
-        // the views can briefly see a packet as evaluated but not yet matched.
-        _Evaluated.Add((uint)value);
+        // Publish Matched before Evaluated with a barrier so a concurrent view reader checking Evaluated first never
+        // observes a matching packet as evaluated-false.
         if (matched)
         {
             _Matched.Add((uint)value);
+            Interlocked.MemoryBarrier();
         }
+
+        _Evaluated.Add((uint)value);
     }
 
     /// <summary>

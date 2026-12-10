@@ -176,12 +176,12 @@ internal sealed class FieldModelReviewTests
                     {
                         valueRefused = true;
                     }
-                    child.AppendLazy(protocol.Item, FieldValue.NewU64(33), (in LazyContext innerContext) =>
-                    {
-                        _ = innerContext.Input.Data.TryGetAsU64(out nested);
-                        return 0;
-                    });
                     _ = outerContext.Input.Data.TryGetAsU64(out after);
+                    return 0;
+                });
+                skipped.AppendLazy(protocol.Item, FieldValue.NewU64(33), (in LazyContext innerContext) =>
+                {
+                    _ = innerContext.Input.Data.TryGetAsU64(out nested);
                     return 0;
                 });
             };
@@ -249,12 +249,8 @@ internal sealed class FieldModelReviewTests
                 root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                 {
                     MutField outer = outerContext.Container;
-                    outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in LazyContext siblingContext) =>
-                    {
-                        MutField sibling = siblingContext.Container;
-                        sibling.Append(protocol.Item, FieldValue.None);
-                        return 0;
-                    });
+                    MutField sibling = outer.InsertAfter(protocol.Container, FieldValue.None);
+                    sibling.Append(protocol.Item, FieldValue.None);
                     return 0;
                 });
                 if (path == 0)
@@ -556,14 +552,8 @@ internal sealed class FieldModelReviewTests
                         throw new InvalidOperationException("The observed sibling is missing.");
                     }
                     MutField group = newSibling.Append(protocol.Container, FieldValue.None);
-                    group.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext nestedContext) =>
-                    {
-                        MutField nested = nestedContext.Container;
-                        calls.Add("nested");
-                        nested.Append(protocol.Container, FieldValue.None);
-                        return 0;
-                    });
-                    calls.Add("nested returned");
+                    group.Append(protocol.Container, FieldValue.None);
+                    calls.Add("sibling appended");
                     return 0;
                 });
                 earlier = sibling.AsField();
@@ -600,11 +590,10 @@ internal sealed class FieldModelReviewTests
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
             await Assert.That(parsed).IsTrue();
             await Assert.That(packet!.ErrorCount).IsEqualTo(0);
-            await Assert.That(string.Join(",", calls)).IsEqualTo("observer,nested returned,outer,observer returned");
+            await Assert.That(string.Join(",", calls)).IsEqualTo("observer,sibling appended,outer,observer returned");
             packet.MaterializeAll();
-            await Assert.That(calls[^1]).IsEqualTo("nested");
             await Assert.That(childrenDuringVisit).IsEqualTo((ushort)2);
-            await Assert.That(_ReadAllocated(packet)).IsEqualTo(3);
+            await Assert.That(_ReadAllocated(packet)).IsEqualTo(2);
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
         }
     }
@@ -724,7 +713,7 @@ internal sealed class FieldModelReviewTests
                         MutField c = cContext.Container;
                         for (int nested = 0; nested < 4; nested++)
                         {
-                            _ = c.AppendLazy(container, FieldValue.None, static (in LazyContext _) => 0);
+                            _ = c.Append(container, FieldValue.None);
                         }
 
                         return 0;
@@ -741,7 +730,7 @@ internal sealed class FieldModelReviewTests
                 await Task.WhenAll(readers).WaitAsync(TimeSpan.FromSeconds(10));
 
                 await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-                await Assert.That(_ReadAllocated(packet)).IsEqualTo(64 * 5);
+                await Assert.That(_ReadAllocated(packet)).IsEqualTo(64);
                 await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(before + 64 * 4);
             }
         }
@@ -803,7 +792,7 @@ internal sealed class FieldModelReviewTests
                     MutField c = cContext.Container;
                     events.Add("outer");
                     c.Append(group, FieldValue.None);
-                    _ = c.AppendLazyWithCustomText(group, FieldValue.NewU64(7), new LazyString("sibling"), fill);
+                    _ = c.Append(item, FieldValue.NewU64(7));
                     events.Add("outer done");
                     return 0;
                 });
@@ -826,8 +815,8 @@ internal sealed class FieldModelReviewTests
             await Assert.That(before).IsEqualTo("parse done");
             if (mode == FieldTreeMode.Build)
             {
-                await Assert.That(string.Join(",", events)).IsEqualTo("parse done,outer,sibling:7,outer done,nested:3,independent");
-                await Assert.That(_ReadAllocated(packet)).IsEqualTo(4);
+                await Assert.That(string.Join(",", events)).IsEqualTo("parse done,outer,outer done,nested:3,independent");
+                await Assert.That(_ReadAllocated(packet)).IsEqualTo(3);
             }
             else
             {
@@ -978,12 +967,8 @@ internal sealed class FieldModelReviewTests
                 _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                 {
                     MutField outer = outerContext.Container;
-                    _ = outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in LazyContext siblingContext) =>
-                    {
-                        MutField sibling = siblingContext.Container;
-                        _ = sibling.Append(protocol.Item, FieldValue.NewU64(5));
-                        return 0;
-                    });
+                    MutField sibling = outer.InsertAfter(protocol.Container, FieldValue.None);
+                    _ = sibling.Append(protocol.Item, FieldValue.NewU64(5));
                     return 0;
                 });
                 if (!targeted)
@@ -1039,7 +1024,7 @@ internal sealed class FieldModelReviewTests
     }
 
     [Test]
-    public async Task MaterializeAllBeforeSealOutsideAPopulatorStillExpandsNestedFields()
+    public async Task MaterializeAllBeforeSealRefusesNestedLazyInsidePopulator()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId _) = _BuildStack();
         using (stack)
@@ -1062,7 +1047,8 @@ internal sealed class FieldModelReviewTests
             packet.MaterializeAll();
 
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(4);
+            await Assert.That(packet.ErrorCount).IsEqualTo(1);
+            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(3);
         }
     }
 
@@ -1739,12 +1725,8 @@ internal sealed class FieldModelReviewTests
                     });
                     _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                     {
-                        _ = outerContext.Container.AppendLazy(protocol.Container, FieldValue.None, (
-                            in LazyContext nestedContext) =>
-                        {
-                            _ = nestedContext.Container.Append(protocol.Item, FieldValue.NewU64(77));
-                            return 0;
-                        });
+                        MutField nested = outerContext.Container.Append(protocol.Container, FieldValue.None);
+                        _ = nested.Append(protocol.Item, FieldValue.NewU64(77));
                         return 0;
                     });
                 };

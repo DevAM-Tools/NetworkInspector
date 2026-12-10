@@ -111,6 +111,15 @@ internal static class AscReadProblems
 
     #region Limit hits
 
+    /// <summary>
+    /// The summary sentence that replaces reports beyond <see cref="AscSource.MaxReportedSkipsLimit"/>.
+    /// </summary>
+    /// <param name="reportLimit">The configured report limit in effect.</param>
+    /// <returns>The hit sentence.</returns>
+    internal static string ReportLimitMessage(LimitValue reportLimit) => AscSource.MaxReportedSkipsLimit.HitMessage(
+        Invariant($"The reader found more than {reportLimit.Ceiling} problems; later problems are counted but not reported one by one"),
+        reportLimit);
+
     /// <summary>The sentence of a line above <see cref="AscSource.MaxLineLengthLimit"/>.</summary>
     /// <param name="offset">File or stream offset of the line.</param>
     /// <param name="length">Length of the line without its line end.</param>

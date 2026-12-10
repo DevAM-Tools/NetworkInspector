@@ -339,15 +339,21 @@ internal static class EthernetParser
     }
 
     /// <summary>
-    /// Reads the channel of Type 120 (and 121–123) without reconstructing the Ethernet frame. Only the header size is
-    /// checked, not frame_length, so an object with a bad frame_length is still indexed here and fails later in the
-    /// full
-    /// parse.
+    /// Reads the channel of Type 120 (and 121–123) without reconstructing the Ethernet frame, mirroring the
+    /// O(1) header and <c>frame_length</c> checks of <c>TryParseType120</c> so unparsable objects are never
+    /// indexed as ghost frames.
     /// </summary>
     internal static bool TryGetChannelType120(ReadOnlySpan<byte> payload, out ushort channel)
     {
         channel = 0;
         if (payload.Length < _Type120HeaderSize)
+        {
+            return false;
+        }
+
+        int frameLength = BinaryPrimitives.ReadUInt16LittleEndian(payload[_Type120FrameLengthOffset..]);
+        int available = payload.Length - _Type120HeaderSize;
+        if (frameLength < _MinEthernetFrameSize || available < frameLength)
         {
             return false;
         }
@@ -401,13 +407,20 @@ internal static class EthernetParser
     }
 
     /// <summary>
-    /// Reads Type 102 channel without reconstructing the Ethernet frame. Only the header size is checked (see
-    /// <see cref="TryGetChannelType120"/>).
+    /// Reads Type 102 channel without reconstructing the Ethernet frame, mirroring the O(1) <c>frame_length</c>
+    /// check of <c>TryParseType102</c>.
     /// </summary>
     internal static bool TryGetChannelType102(ReadOnlySpan<byte> payload, out ushort channel)
     {
         channel = 0;
         if (payload.Length < _Type102HeaderSize)
+        {
+            return false;
+        }
+
+        int frameLength = BinaryPrimitives.ReadUInt16LittleEndian(payload[_Type102FrameLengthOffset..]);
+        int available = payload.Length - _Type102HeaderSize;
+        if (frameLength < _MinEthernetFrameSize || available < frameLength)
         {
             return false;
         }

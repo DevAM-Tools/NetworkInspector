@@ -155,16 +155,18 @@ internal static class AscFlexRayParser
             return false;
         }
 
-        // dataLen is at most MaxPayloadBytes (254), so the rental is small and bounded. The pooled scratch avoids a
-        // throwaway array per line; BuildFrame copies the payload into the frame, so the rental is returned right
-        // after.
-        // Fewer data tokens than the declared count give a shorter payload (parsedCount), not zero-filled bytes.
+        // dataLen is at most MaxPayloadBytes (254), so the rental is small and bounded. Reject missing or corrupt
+        // payload tokens rather than silently emitting a truncated or 0-byte frame.
         byte[] dataBytes = ArrayPool<byte>.Shared.Rent(dataLen);
         try
         {
-            int parsedCount = _ParseByteDataTokens(ref tokenizer, dataLen, isHex, dataBytes);
-            ReadOnlySpan<byte> payloadSpan = parsedCount > 0
-                ? dataBytes.AsSpan(0, parsedCount)
+            if (!_TryParseByteDataTokens(ref tokenizer, dataLen, isHex, dataBytes))
+            {
+                return false;
+            }
+
+            ReadOnlySpan<byte> payloadSpan = dataLen > 0
+                ? dataBytes.AsSpan(0, dataLen)
                 : ReadOnlySpan<byte>.Empty;
             frame = FlexRayLinkTypeFrame.BuildFrame(
                 FlexRayLinkTypeFrame.AscChannelToBusChannel(channel),
@@ -297,34 +299,76 @@ internal static class AscFlexRayParser
     #region Private Helpers
 
     /// <summary>
-    /// Parses up to <paramref name="dataLen"/> data byte tokens into <paramref name="dataBytes"/> and returns how many
-    /// were
-    /// read; stops at the first missing or invalid token. The caller guarantees <paramref name="dataBytes"/> holds at
-    /// least
-    /// <paramref name="dataLen"/> bytes.
+    /// Parses exactly <paramref name="dataLen"/> payload bytes into <paramref name="dataBytes"/>: either
+    /// space-separated byte tokens in the file base, or a single contiguous hex string of length <c>2 * dataLen</c>
+    /// (used by legacy V9 FlexRay logs). Returns <see langword="false"/> if tokens are missing or invalid.
     /// </summary>
-    private static int _ParseByteDataTokens(
+    private static bool _TryParseByteDataTokens(
         ref AscTokenizerBytes tokenizer, int dataLen, bool isHex, byte[] dataBytes)
     {
-        int numericBase = isHex ? 16 : 10;
-        int parsedCount = 0;
-        for (int i = 0; i < dataLen; i++)
+        if (dataLen == 0)
         {
-            if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> dataToken))
-            {
-                break;
-            }
-
-            if (!AscCanParser.TryParseByte(dataToken, numericBase, out byte parsed))
-            {
-                break;
-            }
-
-            dataBytes[parsedCount++] = parsed;
+            return true;
         }
 
-        return parsedCount;
+        int numericBase = isHex ? 16 : 10;
+        if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> firstToken))
+        {
+            return false;
+        }
+
+        // Support legacy V9 contiguous hex payload (e.g., "4 DEADBEEF" or "4 01020304") when the single token has
+        // exactly 2 * dataLen hex digits and is not a single valid byte token.
+        if (dataLen > 1 && firstToken.Length == dataLen * 2)
+        {
+            if (_TryDecodeContiguousHex(firstToken, dataBytes.AsSpan(0, dataLen)))
+            {
+                return true;
+            }
+        }
+
+        if (!AscCanParser.TryParseByte(firstToken, numericBase, out dataBytes[0]))
+        {
+            return false;
+        }
+
+        for (int i = 1; i < dataLen; i++)
+        {
+            if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> dataToken)
+                || !AscCanParser.TryParseByte(dataToken, numericBase, out dataBytes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
+
+    private static bool _TryDecodeContiguousHex(ReadOnlySpan<byte> token, Span<byte> destination)
+    {
+        for (int i = 0; i < destination.Length; i++)
+        {
+            int hi = _HexNibble(token[i * 2]);
+            int lo = _HexNibble(token[(i * 2) + 1]);
+            if (hi < 0 || lo < 0)
+            {
+                return false;
+            }
+
+            destination[i] = (byte)((hi << 4) | lo);
+        }
+
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int _HexNibble(byte b) => b switch
+    {
+        >= (byte)'0' and <= (byte)'9' => b - '0',
+        >= (byte)'A' and <= (byte)'F' => b - 'A' + 10,
+        >= (byte)'a' and <= (byte)'f' => b - 'a' + 10,
+        _ => -1,
+    };
 
     /// <summary>
     /// Reads the next token as a number in the file base (hexadecimal or decimal); the whole token must be consumed.

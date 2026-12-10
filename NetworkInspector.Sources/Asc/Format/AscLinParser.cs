@@ -96,7 +96,9 @@ internal static class AscLinParser
         byte frameId;
         if (isHex)
         {
-            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out uint parsedId, out _, 'X') || parsedId > 0x3F)
+            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out uint parsedId, out int idConsumed, 'X')
+                || idConsumed != idToken.Length
+                || parsedId > 0x3F)
             {
                 return false;
             }
@@ -107,8 +109,10 @@ internal static class AscLinParser
         {
             // A negative decimal id is not a LIN id either: the (byte) cast below would wrap it into a valid-looking
             // 6-bit id.
-            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out int signedId, out _) || signedId < 0 || signedId
-                > 0x3F)
+            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out int signedId, out int idConsumedDec)
+                || idConsumedDec != idToken.Length
+                || signedId < 0
+                || signedId > 0x3F)
             {
                 return false;
             }
@@ -186,7 +190,7 @@ internal static class AscLinParser
         // searched anywhere in the rest of the line, case-insensitively; an absent or unparseable value leaves 0.
         byte checksum = 0;
         ReadOnlySpan<byte> remaining = tokenizer.Remaining;
-        int csIdx = _IndexOfAsciiIgnoreCase(remaining, "checksum"u8);
+        int csIdx = _IndexOfKeywordToken(remaining, "checksum"u8);
         if (csIdx >= 0)
         {
             ReadOnlySpan<byte> afterCs = AscTokenizerBytes.TrimStartAscii(remaining[(csIdx + 8)..]);
@@ -208,16 +212,20 @@ internal static class AscLinParser
             ReadOnlySpan<byte> csValue = endIdx >= 0 ? afterCs[..endIdx] : afterCs;
             if (isHex)
             {
-                if (System.Buffers.Text.Utf8Parser.TryParse(csValue, out uint checksumValue, out _, 'X') && checksumValue
-                    <= 255)
+                if (System.Buffers.Text.Utf8Parser.TryParse(csValue, out uint checksumValue, out int csConsumed, 'X')
+                    && csConsumed == csValue.Length
+                    && checksumValue <= 255)
                 {
                     checksum = (byte)checksumValue;
                 }
             }
             else
             {
-                // Ignore parse errors: checksum defaults to 0 when not parseable
-                _ = System.Buffers.Text.Utf8Parser.TryParse(csValue, out checksum, out _);
+                if (System.Buffers.Text.Utf8Parser.TryParse(csValue, out byte decChecksum, out int csConsumedDec)
+                    && csConsumedDec == csValue.Length)
+                {
+                    checksum = decChecksum;
+                }
             }
         }
 
@@ -269,7 +277,7 @@ internal static class AscLinParser
     /// </summary>
     private static byte _ParseChecksumModel(ReadOnlySpan<byte> remaining)
     {
-        int csmIdx = _IndexOfAsciiIgnoreCase(remaining, "CSM"u8);
+        int csmIdx = _IndexOfKeywordToken(remaining, "CSM"u8);
         if (csmIdx < 0)
         {
             return 0;
@@ -335,10 +343,10 @@ internal static class AscLinParser
         (value >= (byte)'A' && value <= (byte)'Z') || (value >= (byte)'a' && value <= (byte)'z');
 
     /// <summary>
-    /// Index of the first case-insensitive ASCII occurrence of <paramref name="needle"/>, or -1. A plain scan: the text
-    /// searched is the short tail of one line (after the data bytes) and the needles are at most 8 bytes.
+    /// Index of the first case-insensitive ASCII occurrence of <paramref name="needle"/> on token boundaries
+    /// (preceded by start-of-span or whitespace; followed by end-of-span, whitespace, <c>=</c>, or <c>:</c>), or -1.
     /// </summary>
-    private static int _IndexOfAsciiIgnoreCase(ReadOnlySpan<byte> haystack, ReadOnlySpan<byte> needle)
+    private static int _IndexOfKeywordToken(ReadOnlySpan<byte> haystack, ReadOnlySpan<byte> needle)
     {
         if (needle.IsEmpty || haystack.Length < needle.Length)
         {
@@ -348,7 +356,22 @@ internal static class AscLinParser
         int last = haystack.Length - needle.Length;
         for (int i = 0; i <= last; i++)
         {
-            if (AscLineClassifier.StartsWithAsciiIgnoreCase(haystack[i..], needle))
+            if (i > 0 && haystack[i - 1] != (byte)' ' && haystack[i - 1] != (byte)'\t')
+            {
+                continue;
+            }
+
+            if (!AscLineClassifier.StartsWithAsciiIgnoreCase(haystack[i..], needle))
+            {
+                continue;
+            }
+
+            int after = i + needle.Length;
+            if (after == haystack.Length
+                || haystack[after] == (byte)' '
+                || haystack[after] == (byte)'\t'
+                || haystack[after] == (byte)'='
+                || haystack[after] == (byte)':')
             {
                 return i;
             }

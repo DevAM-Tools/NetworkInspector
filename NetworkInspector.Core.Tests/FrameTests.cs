@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -33,6 +33,7 @@ internal sealed class FrameTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-FRAME-CREATE")]
     public async Task Create_WithValidArguments_ProducesValidFrame()
     {
         FrameInterfaceRegistry registry = new();
@@ -52,6 +53,7 @@ internal sealed class FrameTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-FRAME-BAD-IFACE")]
     public async Task Create_WithUnregisteredInterfaceId_ReturnsError()
     {
         FrameInterfaceRegistry registry = new();

@@ -230,7 +230,7 @@ public sealed partial class Packet
                     ref FieldBody body = ref GetFieldRef(i);
                     if (body.IsLazyPending && FieldWatch.CanLazyProduce(Stack, body.FieldId, fieldId))
                     {
-                        MaterializeLazyField((ushort)i, descendants: true);
+                        MaterializeLazyField((ushort)i);
                         if (_TryFindField(fieldId, ref cookie, _FieldCount, out field))
                         {
                             return true;
@@ -362,6 +362,11 @@ public sealed partial class Packet
         {
             ThrowHelpers.ThrowFieldAppend(ParseError.Custom("packet", "Lazy populator must not be null."));
         }
+        if (_PopulatorDepth > 0)
+        {
+            ThrowHelpers.ThrowFieldAppend(
+                ParseError.Custom("packet", "Nested lazy containers are not allowed inside a lazy populator."));
+        }
         if (kind == InsertKind.AfterLazy)
         {
             _ThrowIfInsertAfterRoot(anchor);
@@ -369,23 +374,18 @@ public sealed partial class Packet
 
         if (!_HasFieldTree)
         {
+            if (_ActiveIndex is not null && _PopulatorDepth == 0)
+            {
+                _RecordActiveIndexGroup(id);
+            }
             if (_HasParseHooks)
             {
                 _EmitWithoutStorage(id, in value, in text, _RegularFieldLimit);
             }
             MutField skipContainer = new(this, FieldBody.SkipStorageIndex, id);
-            if (_ExpandNested || WantsSkipContents(id))
+            if (WantsSkipContents(id))
             {
-                bool previous = _ExpandNested;
-                _ExpandNested = true;
-                try
-                {
-                    _RunPopulator(in skipContainer, in input, shared, callback);
-                }
-                finally
-                {
-                    _ExpandNested = previous;
-                }
+                _RunPopulator(in skipContainer, in input, shared, callback);
             }
             return skipContainer;
         }
@@ -414,9 +414,9 @@ public sealed partial class Packet
             ref FieldBody body = ref _Fields.Slot(index);
             _Emit(id, in body.Value, in body.CustomText, index);
         }
-        if (_ExpandNested || (_HasParseHooks && _WatchExpands(id)))
+        if (_HasParseHooks && _WatchExpands(id))
         {
-            MaterializeLazyField(index, descendants: true);
+            MaterializeLazyField(index);
         }
         return container;
     }
@@ -539,6 +539,10 @@ public sealed partial class Packet
                     .Append);
             }
             return _InsertTreeField(kind, anchorIndex, fieldId, in value, customText, limit);
+        }
+        if (_ActiveIndex is not null && _PopulatorDepth == 0)
+        {
+            _RecordActiveIndexGroup(fieldId);
         }
         if (_HasParseHooks)
         {
@@ -664,6 +668,11 @@ public sealed partial class Packet
             parent.IncrementChildCount();
         }
 
+        if (_ActiveIndex is not null && _PopulatorDepth == 0)
+        {
+            _RecordActiveIndexGroup(fieldId);
+        }
+
         if (notify && _HasParseHooks)
         {
             _Emit(fieldId, in created.Value, in created.CustomText, (ushort)index);
@@ -672,11 +681,22 @@ public sealed partial class Packet
         return (ushort)index;
     }
 
+    /// <summary>Records <paramref name="fieldId"/>'s index group on the active first-parse index.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void _RecordActiveIndexGroup(FieldId fieldId)
+    {
+        IndexGroupId groupId = Stack.GetFieldIndexGroup(fieldId);
+        if (groupId.IsValid)
+        {
+            _ActiveIndex!.RecordGroupPresence(groupId);
+        }
+    }
+
     /// <summary>After sealing only the claim holder may append to its container or the descendants it just
     /// created.</summary>
     private void _CheckClaimedAppend(InsertKind kind, ushort parent)
     {
-        if (kind is not (InsertKind.Append or InsertKind.AppendLazy))
+        if (kind != InsertKind.Append)
         {
             ThrowHelpers.ThrowFieldAppend(ParseError.Custom("packet", "After Seal only Append is allowed, inside a populator."));
         }
@@ -798,6 +818,10 @@ public sealed partial class Packet
             _Fields.Slot(next).PrevIndex = (ushort)index;
         }
         parent.IncrementChildCount();
+        if (_ActiveIndex is not null && _PopulatorDepth == 0)
+        {
+            _RecordActiveIndexGroup(fieldId);
+        }
         if (notify && _HasParseHooks)
         {
             _Emit(fieldId, in created.Value, in created.CustomText, (ushort)index);
@@ -857,6 +881,15 @@ public sealed partial class Packet
         if (!errorFieldId.IsValid)
         {
             return;
+        }
+
+        if (_ActiveIndex is { } activeIndex)
+        {
+            IndexGroupId errorGroup = Stack.GetFieldIndexGroup(errorFieldId);
+            if (errorGroup.IsValid)
+            {
+                activeIndex.RecordGroupPresence(errorGroup);
+            }
         }
 
         if (_ActiveValueCache is { IsAbandoned: true })

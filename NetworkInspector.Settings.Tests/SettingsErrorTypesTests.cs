@@ -6,7 +6,7 @@ namespace NetworkInspector.Settings.Tests;
 /// <summary>Exit-point coverage for the error types and throw helpers of the settings.</summary>
 internal sealed class SettingsErrorTypesTests
 {
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-FAILURE-MODEL")]
     public async Task InvalidUiNameSettingsExceptionForContainsTheUiName()
     {
         InvalidUiNameSettingsException ex = InvalidUiNameSettingsException.For("bad name");

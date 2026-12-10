@@ -150,7 +150,7 @@ public sealed partial class SomeIpProtocol
         ReadOnlyMemory<byte> afterHeader,
         in SomeIpHeader header,
         in ParseContext context,
-        int messageKey,
+        ulong messageKey,
         bool truncated,
         bool isReplay,
         ref AcceptanceRecord pending,
@@ -196,7 +196,7 @@ public sealed partial class SomeIpProtocol
         PacketId packetId = container.Packet.Id;
         FragmentOutcome outcome;
         SomeIpFlow flow = SomeIpFlow.From(container.Packet);
-        if (messageKey < 0 || !flow.HasEndpoints)
+        if (messageKey == _NoLayerKey || !flow.HasEndpoints)
         {
             outcome = FragmentOutcome.NotRecorded;
         }
@@ -249,7 +249,7 @@ public sealed partial class SomeIpProtocol
         // no value), and the populator reads the contributor array from the published effect (lock-free, any thread).
         context.RecordGroupPresence(_SomeipTpSegmentsGroupId);
         context.RecordGroupPresence(_SomeipTpStatsGroupId);
-        FieldValue segmentsKey = FieldValue.NewU64((ulong)messageKey);
+        FieldValue segmentsKey = FieldValue.NewU64(messageKey);
         tpField.AppendLazyWithCustomText(
             _TpSegmentsFieldId, FieldValue.None, new LazyString("Segments"), _TpSegmentsPopulator, in segmentsKey, null);
         tpField.Append(_TpSegmentCountFieldId, FieldValue.NewU64((ulong)outcome.FragmentCount));
@@ -519,7 +519,7 @@ public sealed partial class SomeIpProtocol
     {
         MutField segments = context.Container;
         if (!context.Input.Data.TryGetAsU64(out ulong key)
-            || !_TryGetEffect(segments.Packet.Id, (int)key, out SomeIpMessageEffect effect)
+            || !_TryGetEffect(segments.Packet.Id, key, out SomeIpMessageEffect effect)
             || effect.Tp.Contributors is not { } contributors)
         {
             // Cannot happen for a delivering segment; an empty list is the safe answer when it does.

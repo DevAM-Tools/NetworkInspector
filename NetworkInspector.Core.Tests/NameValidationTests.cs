@@ -9,6 +9,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class NameValidationTests
 {
     [Test]
+    [Property("Card", "TEST-STACK-NAME-REFUSED")]
     public async Task IsValidName_RejectsEmptyAndTrailingDot()
     {
         await Assert.That(NameValidation.IsValidName(ReadOnlySpan<char>.Empty)).IsFalse();
@@ -17,6 +18,7 @@ internal sealed class NameValidationTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-NAME-VALID")]
     public async Task IsValidName_AcceptsDottedIdentifiers()
     {
         await Assert.That(NameValidation.IsValidName("eth.type".AsSpan())).IsTrue();

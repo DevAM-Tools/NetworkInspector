@@ -18,9 +18,10 @@ namespace NetworkInspector.Limits;
 /// definition must not share a holder. Enforcing code keeps the object and reads <see cref="Ceiling"/> once per
 /// decision:
 /// <c>if (size &gt; limit.Ceiling) { refuse }</c>.
-/// <para>Perf: one aligned 8-byte word, published with <c>Volatile.Write</c> and read with <c>Volatile.Read</c>. No
-/// lock,
-/// no allocation, no lookup per read. Concurrent writers: the last write wins;
+/// <para>Perf: one aligned 8-byte word, published with <c>Volatile.Write</c> and read with <c>Volatile.Read</c> on
+/// 64-bit processes, and accessed with <c>Interlocked.Exchange</c>/<c>Interlocked.Read</c> on 32-bit processes so
+/// 64-bit reads and writes never tear. The branch on <see cref="Environment.Is64BitProcess"/> is a JIT constant. No
+/// lock, no allocation, no lookup per read. Concurrent writers: the last write wins;
 /// every published value is valid, so a reader never sees an invalid or torn one. Rejected: a lookup in the settings
 /// store per
 /// read (a dictionary access per item) and a lock (a kernel wait on the hot path).</para>
@@ -56,11 +57,33 @@ public sealed class Limit
     public LimitDefinition Definition { get; }
 
     /// <summary>The encoded current value, for the comparison of the writer.</summary>
-    internal long Bits => Volatile.Read(ref _Bits);
+    internal long Bits => _ReadBits();
 
     /// <summary>Publishes a validated value; only <see cref="LimitWriter"/> calls it.</summary>
     /// <param name="bits">An encoding of a valid value (<see cref="LimitValue.Bits"/>).</param>
-    internal void Publish(long bits) => Volatile.Write(ref _Bits, bits);
+    internal void Publish(long bits) => _WriteBits(bits);
+
+    /// <summary>Reads <see cref="_Bits"/> atomically on both 64-bit and 32-bit processes.</summary>
+    /// <returns>The encoded current value.</returns>
+    private long _ReadBits() => Environment.Is64BitProcess
+        ? Volatile.Read(ref _Bits)
+        : Interlocked.Read(ref _Bits);
+
+    /// <summary>Publishes <paramref name="bits"/> atomically on both 64-bit and 32-bit processes.</summary>
+    /// <param name="bits">An encoding of a valid value (<see cref="LimitValue.Bits"/>).</param>
+    private void _WriteBits(long bits)
+    {
+        // Environment.Is64BitProcess is a JIT constant: 64-bit processes pay one volatile store, while 32-bit
+        // processes use Interlocked.Exchange so a 64-bit value never tears across two 32-bit halves.
+        if (Environment.Is64BitProcess)
+        {
+            Volatile.Write(ref _Bits, bits);
+        }
+        else
+        {
+            Interlocked.Exchange(ref _Bits, bits);
+        }
+    }
 
     #endregion
 
@@ -69,13 +92,13 @@ public sealed class Limit
     /// <summary>
     /// The value to compare against: <see cref="long.MaxValue"/> when the limit is off, so <c>input &gt; Ceiling</c> is
     /// never
-    /// true, otherwise the number in the base unit. One volatile read; read it once per decision into a local.
+    /// true, otherwise the number in the base unit. One atomic read; read it once per decision into a local.
     /// </summary>
     public long Ceiling
     {
         get
         {
-            long bits = Volatile.Read(ref _Bits);
+            long bits = _ReadBits();
             return bits < 0
                 ? long.MaxValue
                 : bits;
@@ -83,10 +106,10 @@ public sealed class Limit
     }
 
     /// <summary>Whether the limit is switched off.</summary>
-    public bool IsOff => Volatile.Read(ref _Bits) < 0;
+    public bool IsOff => _ReadBits() < 0;
 
     /// <summary>The current value, for display and the hit text; for a comparison read <see cref="Ceiling"/>.</summary>
-    public LimitValue Value => LimitValue.FromBits(Volatile.Read(ref _Bits));
+    public LimitValue Value => LimitValue.FromBits(_ReadBits());
 
     #endregion
 }

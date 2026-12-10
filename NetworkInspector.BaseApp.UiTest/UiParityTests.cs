@@ -196,12 +196,20 @@ public sealed class UiParityTests : JourneyTest
             }
 
             int count = await Page.Locator(_Controls).CountAsync();
-            for (int index = 0; index < count; index++)
+            int pinNumber = 0;
+            int maxSteps = Math.Max(count * 2, 32);
+            for (int index = 0; index < count && pinNumber < maxSteps; index++)
             {
                 ILocator control = Page.Locator(_Controls).Nth(index);
                 if (await control.CountAsync() == 0)
                 {
                     break;
+                }
+
+                // Skip controls pinned earlier on this page (for example Expand all re-enabled by Collapse all).
+                if (await control.GetAttributeAsync("data-parity") is not null)
+                {
+                    continue;
                 }
 
                 // The page may re-render after the last operation: a control that is gone is skipped.
@@ -221,7 +229,7 @@ public sealed class UiParityTests : JourneyTest
                 // leaving, a widget
                 // returning from its window) shifts the index, and the click would then reach another control than the
                 // one named.
-                string pin = Invariant($"{pageId}-{index}");
+                string pin = Invariant($"{pageId}-{pinNumber++}");
                 (bool pinned, _) = await _TryReadAsync(indexed, Invariant($"{pageId} '{name}': pin"), async timeout =>
                 {
                     await indexed.EvaluateAsync("(e, pin) => e.setAttribute('data-parity', pin)", pin, new() { Timeout = timeout });
@@ -334,10 +342,11 @@ public sealed class UiParityTests : JourneyTest
                     entries = await _UiEntriesAsync(sample, mark);
                 }
 
-                // A chip or the clear tool of a narrow bar narrows this window's list only, so it adds no entry and
-                // needs no name in
-                // the view-only list (its chips are named by the list's values).
-                bool viewOnly = entries.Count == 0 && (narrowing || _ViewOnly.ContainsKey(name));
+                // A chip, the clear tool of a narrow bar, or the dynamic toolbar overflow button ("More tools") changes
+                // only this window's view and appears dynamically, so it is treated as view-only without being required
+                // on every run.
+                bool dynamicViewOnly = narrowing || name == "More tools";
+                bool viewOnly = entries.Count == 0 && (dynamicViewOnly || _ViewOnly.ContainsKey(name));
                 if (entries.Count != 0 && _ViewOnly.ContainsKey(name))
                 {
                     // A listed view-only control with an entry in its window: the output names the entry, so a stale
@@ -347,7 +356,7 @@ public sealed class UiParityTests : JourneyTest
                         $"PARITY {pageId} '{name}' is listed view-only and saw {string.Join(", ", entries.Select(static e => e.Name))}"));
                 }
 
-                if (viewOnly && !narrowing)
+                if (viewOnly && !dynamicViewOnly)
                 {
                     _ = seenViewOnly.Add(name);
                 }
@@ -388,6 +397,15 @@ public sealed class UiParityTests : JourneyTest
                 if (await Shells.Host(Page).GetAttributeAsync("data-page") != pageId)
                 {
                     await _ShowAsync(sample, pageId);
+                }
+                else if (await Page.EvaluateAsync<bool>(
+                    "pin => { const el = document.querySelector(`[data-parity='${pin}']`); return el !== null && (el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled')); }",
+                    pin))
+                {
+                    // Operating this control disabled it in place (such as Expand all enabling Collapse all in its
+                    // slot); re-read the same slot so the newly enabled sibling is not skipped.
+                    count = Math.Max(count, await Page.Locator(_Controls).CountAsync());
+                    index--;
                 }
             }
         }

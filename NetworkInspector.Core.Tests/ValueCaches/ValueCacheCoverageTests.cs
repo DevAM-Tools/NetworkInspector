@@ -95,6 +95,7 @@ internal sealed class ValueCacheCoverageTests
     #region Recording and readers
 
     [Test]
+    [Property("Card", "TEST-VCACHE-ENGINE-RECORD")]
     public async Task RecordPacket_AllUnmanagedTypes_AndReadOnlyView()
     {
         (Stack? stack, ValueCacheExerciseProtocol proto, ProtocolId _, Packet packet) = _Parse();

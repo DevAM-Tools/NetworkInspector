@@ -324,6 +324,24 @@ internal static class JsonDepthProbe
     /// <summary>The size of the pooled read buffer in bytes. Internal tuning, not a limit.</summary>
     private const int _BufferBytes = 4096;
 
+    /// <summary>Scans UTF-8 JSON bytes in memory for the deepest nesting of objects and arrays, outside
+    /// strings.</summary>
+    /// <param name="utf8Json">The JSON payload bytes.</param>
+    /// <param name="maxDepth">The depth limit; <see cref="LimitValue.Off"/> never reports a hit.</param>
+    /// <returns><see langword="true"/> when the nesting is deeper than <paramref name="maxDepth"/>.</returns>
+    internal static bool Exceeds(ReadOnlySpan<byte> utf8Json, LimitValue maxDepth)
+    {
+        if (maxDepth.IsOff)
+        {
+            return false;
+        }
+
+        long depth = 0;
+        bool inString = false;
+        bool escaped = false;
+        return _ScanChunk(utf8Json, maxDepth.Value, ref depth, ref inString, ref escaped);
+    }
+
     /// <summary>Scans a file for the deepest nesting of objects and arrays, outside strings.</summary>
     /// <param name="path">The file to read; it was readable a moment ago.</param>
     /// <param name="maxBytes">The most bytes to read (the ceiling of <see cref="SettingsLimits.MaxFileSize"/>).</param>
@@ -351,39 +369,9 @@ internal static class JsonDepthProbe
             int read;
             while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
-                foreach (byte current in buffer.AsSpan(0, read))
+                if (_ScanChunk(buffer.AsSpan(0, read), maxDepth.Value, ref depth, ref inString, ref escaped))
                 {
-                    if (inString)
-                    {
-                        if (escaped)
-                        {
-                            escaped = false;
-                        }
-                        else if (current == (byte)'\\')
-                        {
-                            escaped = true;
-                        }
-                        else if (current == (byte)'"')
-                        {
-                            inString = false;
-                        }
-                    }
-                    else if (current == (byte)'"')
-                    {
-                        inString = true;
-                    }
-                    else if (current is (byte)'{' or (byte)'[')
-                    {
-                        depth++;
-                        if (depth > maxDepth.Value)
-                        {
-                            return true;
-                        }
-                    }
-                    else if (current is (byte)'}' or (byte)']')
-                    {
-                        depth--;
-                    }
+                    return true;
                 }
             }
 
@@ -393,6 +381,62 @@ internal static class JsonDepthProbe
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>Advances the JSON nesting scan over one UTF-8 chunk.</summary>
+    /// <param name="chunk">The bytes to inspect.</param>
+    /// <param name="maxDepth">Maximum allowed nesting depth.</param>
+    /// <param name="depth">Running nesting depth, clamped at zero on unmatched closing brackets.</param>
+    /// <param name="inString">Whether the scanner is currently inside a JSON string literal.</param>
+    /// <param name="escaped">Whether the previous byte inside a string was a backslash.</param>
+    /// <returns><see langword="true"/> as soon as <paramref name="depth"/> exceeds <paramref name="maxDepth"/>.
+    /// </returns>
+    private static bool _ScanChunk(
+        ReadOnlySpan<byte> chunk,
+        long maxDepth,
+        ref long depth,
+        ref bool inString,
+        ref bool escaped)
+    {
+        foreach (byte current in chunk)
+        {
+            if (inString)
+            {
+                if (escaped)
+                {
+                    escaped = false;
+                }
+                else if (current == (byte)'\\')
+                {
+                    escaped = true;
+                }
+                else if (current == (byte)'"')
+                {
+                    inString = false;
+                }
+            }
+            else if (current == (byte)'"')
+            {
+                inString = true;
+            }
+            else if (current is (byte)'{' or (byte)'[')
+            {
+                depth++;
+                if (depth > maxDepth)
+                {
+                    return true;
+                }
+            }
+            else if (current is (byte)'}' or (byte)']')
+            {
+                if (depth > 0)
+                {
+                    depth--;
+                }
+            }
+        }
+
+        return false;
     }
 
     #endregion

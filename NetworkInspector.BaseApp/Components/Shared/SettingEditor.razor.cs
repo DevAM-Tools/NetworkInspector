@@ -105,6 +105,13 @@ public partial class SettingEditor
     /// <summary>Network-path notes for stored values while <c>access.networkPaths</c> is off.</summary>
     private List<string> _NetworkNotes = [];
 
+    /// <summary>Transient note shown after a multi-pick skipped duplicate paths; cleared on next edit or
+    /// browse.</summary>
+    private string? _PickNote;
+
+    /// <summary>Last backing setting value observed in <see cref="OnParametersSet"/>.</summary>
+    private string? _ObservedBackingValue;
+
     /// <summary>The scale note template the script filled last, or null before the first fill
     /// (<see cref="ShouldFillScaleNote"/>).</summary>
     private string? _FilledTemplate;
@@ -173,10 +180,19 @@ public partial class SettingEditor
     protected override void OnParametersSet()
     {
         ArgumentNullException.ThrowIfNull(Row);
+        string backingValue = Row.PendingText ?? Row.ValueText;
+        if (_ObservedBackingValue is not null
+            && !string.Equals(_ObservedBackingValue, backingValue, StringComparison.Ordinal))
+        {
+            _PickNote = null;
+        }
+
+        _ObservedBackingValue = backingValue;
+
         // A refused text stays in this editor (the owner keeps the old value); any other render shows the row's value.
         _Text = Problem is not null && _Committed is not null
             ? _Committed
-            : Row.PendingText ?? Row.ValueText;
+            : backingValue;
         _Kind = _KindOf(Row);
         if (_Kind == EditorKind.List)
         {
@@ -335,10 +351,19 @@ public partial class SettingEditor
         ? _AddTypedAsync()
         : Task.CompletedTask;
 
+    /// <summary>Whether the list editor's Add button has a non-whitespace value to add.</summary>
+    private bool _CanAdd => !string.IsNullOrWhiteSpace(_NewItem);
+
     /// <summary>Adds the typed entry.</summary>
     /// <returns>A task.</returns>
     private Task _AddTypedAsync()
     {
+        if (!_CanAdd)
+        {
+            return Task.CompletedTask;
+        }
+
+        _PickNote = null;
         string entry = _NewItem.Trim();
         _NewItem = string.Empty;
         return _AddAsync(entry);
@@ -354,7 +379,19 @@ public partial class SettingEditor
             return Task.CompletedTask;
         }
 
-        if (_Items.Contains(entry, StringComparer.Ordinal))
+        if (_IsPathList)
+        {
+            string key = NormalizePathKey(entry);
+            StringComparison comparison = OperatingSystem.IsLinux()
+                ? StringComparison.Ordinal
+                : StringComparison.OrdinalIgnoreCase;
+            if (_Items.Any(existing => string.Equals(NormalizePathKey(existing), key, comparison)))
+            {
+                _LocalProblem = _T.DuplicateEntry(entry);
+                return Task.CompletedTask;
+            }
+        }
+        else if (_Items.Contains(entry, StringComparer.Ordinal))
         {
             _LocalProblem = _T.DuplicateEntry(entry);
             return Task.CompletedTask;
@@ -536,8 +573,112 @@ public partial class SettingEditor
         string? suggestedName = mode == FileBrowserMode.Save
             ? _SuggestedNameOf(current)
             : null;
+        bool multiSelect = string.Equals(row.Type, "PathArray", StringComparison.Ordinal)
+            && mode != FileBrowserMode.Save;
         return new FileBrowserParameters(mode, StartFolder: startFolder, Filters: filters,
-            SuggestedName: suggestedName, ForSetting: row.Key);
+            MultiSelect: multiSelect, SuggestedName: suggestedName, ForSetting: row.Key);
+    }
+
+    /// <summary>Normalizes a path lexically for duplicate comparison by trimming trailing separators outside a
+    /// root.</summary>
+    /// <param name="path">The path text.</param>
+    /// <returns>The normalized key.</returns>
+    internal static string NormalizePathKey(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string trimmed = path.Trim();
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (Path.DirectorySeparatorChar != Path.AltDirectorySeparatorChar)
+        {
+            trimmed = trimmed.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        }
+
+        string root = Path.GetPathRoot(trimmed) ?? string.Empty;
+        if (trimmed.Length > root.Length)
+        {
+            return trimmed.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>Merges picked paths into a path list: validates every picked path first, adds new entries, skips
+    /// lexical duplicates with a skipped count, and refuses when every picked path is already present.</summary>
+    /// <param name="existing">Existing entries in the list.</param>
+    /// <param name="picked">Picked paths from the file browser.</param>
+    /// <param name="checkNetwork">Returns <see langword="null"/> when a path is allowed, or a refusal sentence.</param>
+    /// <param name="texts">The active base texts.</param>
+    /// <returns>The merged items, skipped count, or refusal sentence.</returns>
+    internal static (IReadOnlyList<string>? Merged, int Skipped, string? Refusal) MergePickedPaths(
+        IReadOnlyList<string> existing, IReadOnlyList<string> picked, Func<string, string?> checkNetwork,
+        BaseTexts texts)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(picked);
+        ArgumentNullException.ThrowIfNull(checkNetwork);
+        ArgumentNullException.ThrowIfNull(texts);
+
+        // Validate every picked path before modifying the list so a single violation leaves the list untouched.
+        foreach (string raw in picked)
+        {
+            string entry = raw.Trim();
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+
+            if (!Path.IsPathFullyQualified(entry))
+            {
+                return (null, 0, texts.RelativePath(entry));
+            }
+
+            if (checkNetwork(entry) is { } networkRefusal)
+            {
+                return (null, 0, networkRefusal);
+            }
+        }
+
+        StringComparer comparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
+        HashSet<string> seen = new(comparer);
+        foreach (string item in existing)
+        {
+            _ = seen.Add(NormalizePathKey(item));
+        }
+
+        List<string> added = [];
+        int skipped = 0;
+        string? firstSkipped = null;
+        foreach (string raw in picked)
+        {
+            string entry = raw.Trim();
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+
+            if (seen.Add(NormalizePathKey(entry)))
+            {
+                added.Add(entry);
+            }
+            else
+            {
+                skipped++;
+                firstSkipped ??= entry;
+            }
+        }
+
+        if (added.Count == 0)
+        {
+            return (null, skipped, firstSkipped is not null ? texts.DuplicateEntry(firstSkipped) : null);
+        }
+
+        return ([.. existing, .. added], skipped, null);
     }
 
     /// <summary>The button label for a picker mode (<c>Folder…</c> or <c>File…</c>).</summary>
@@ -575,24 +716,46 @@ public partial class SettingEditor
     /// <returns>A task.</returns>
     private async Task _BrowseAsync(FileBrowserMode mode)
     {
+        _PickNote = null;
         bool isList = _Kind == EditorKind.List;
         string? current = PickerValue(_Text, _Items, isList);
         PopupOutcome<FileBrowserResult> outcome = await _Launcher.OpenAsync(
             BasePopups.FileBrowser, BrowseParameters(Row, mode, current), CancellationToken.None)
             .ConfigureAwait(true);
-        if (outcome is { Answered: true, Value.Paths: [string path, ..] })
+        if (outcome is { Answered: true, Value.Paths: { Count: > 0 } paths })
         {
             if (isList)
             {
-                await _AddAsync(path).ConfigureAwait(true);
+                (IReadOnlyList<string>? merged, int skipped, string? refusal) = MergePickedPaths(
+                    _Items,
+                    paths,
+                    path => _Composition.Files.TryCheckNetwork(path, NetworkPermission.FollowSwitch, out string? err)
+                        ? null
+                        : err,
+                    _T);
+                if (refusal is not null)
+                {
+                    _LocalProblem = refusal;
+                    return;
+                }
+
+                if (merged is not null)
+                {
+                    await _CommitListAsync(merged).ConfigureAwait(true);
+                    _ObservedBackingValue = _Text;
+                    if (skipped > 0)
+                    {
+                        _PickNote = _T.SkippedDuplicatePaths(skipped);
+                    }
+                }
             }
-            else if (!_Composition.Files.TryCheckNetwork(path, NetworkPermission.FollowSwitch, out string? refusal))
+            else if (!_Composition.Files.TryCheckNetwork(paths[0], NetworkPermission.FollowSwitch, out string? refusal))
             {
                 _LocalProblem = refusal;
             }
             else
             {
-                await _CommitAsync(path).ConfigureAwait(true);
+                await _CommitAsync(paths[0]).ConfigureAwait(true);
             }
         }
     }
@@ -621,6 +784,7 @@ public partial class SettingEditor
     private Task _CommitAsync(string text)
     {
         _LocalProblem = null;
+        _PickNote = null;
         _Text = text;
         _Committed = text;
         return Commit.InvokeAsync(text);

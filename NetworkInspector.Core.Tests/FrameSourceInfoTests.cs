@@ -9,6 +9,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class FrameSourceInfoTests
 {
     [Test]
+    [Property("Card", "TEST-STACK-SOURCE-STOP-RACE")]
     public async Task StopKeepsANewRegistrationOfTheSameCallback()
     {
         FrameSourceInfo source = new(new FrameSourceId(0), null);
@@ -99,6 +100,7 @@ internal sealed class FrameSourceInfoTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-SOURCE-STOP-FLOW")]
     public async Task StopWhenCallbackReturnsFalseStaysStoppable()
     {
         using DescribedSource source = new("src", null);

@@ -330,9 +330,11 @@ public static partial class RunGuard
 
     #region Sampling
 
-    /// <summary>Samples until the process ends.</summary>
+    /// <summary>Samples until the process ends, starting once this process holds its module slot so waiting test
+    /// processes do not poll the OS process table and window tree.</summary>
     private static void _SampleLoop()
     {
+        TestRunBudget.WaitForSlot();
         int root = Environment.ProcessId;
         while (true)
         {

@@ -21,17 +21,18 @@ internal sealed class ShellCommands(CoreComposition composition, ToastService to
     /// <param name="toastOnRefusal">Whether a refusal shows its sentence as an Error toast.</param>
     /// <param name="dryRun">Whether the command only answers what it would do (a preview before the person
     /// confirms).</param>
+    /// <param name="cancellationToken">Cancels the command while it is running.</param>
     /// <returns>The answer.</returns>
     internal async Task<JsonCommandAnswer> RunAsync(string name, string? parametersJson = null, string? target = null,
         bool confirm = false,
-        bool toastOnRefusal = true, bool dryRun = false)
+        bool toastOnRefusal = true, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         byte[] utf8 = Encoding.UTF8.GetBytes(parametersJson ?? "{}");
         JsonCommandAnswer answer = await composition.Commands.RunJsonAsync(name, utf8, CommandOrigin.Ui,
             new CommandCallOptions(target, dryRun, confirm),
-            CancellationToken.None).ConfigureAwait(true);
-        if (!answer.Ok && toastOnRefusal && answer.Error is { } error)
+            cancellationToken).ConfigureAwait(true);
+        if (!answer.Ok && toastOnRefusal && answer.Error is { } error && error.Code != CommandErrorCode.Cancelled)
         {
             toasts.Show(error.Message, ToastKind.Error);
         }

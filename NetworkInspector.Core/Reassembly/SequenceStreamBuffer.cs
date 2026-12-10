@@ -152,8 +152,9 @@ public sealed class SequenceStreamBuffer
     /// <summary>
     /// All bytes the buffer holds: the contiguous prefix plus the segments held behind a hole. This is the sum that
     /// <see cref="StreamReassemblyConfig.MaxBufferSize"/> bounds, and what is lost when the owner drops the buffer.
+    /// Computed in 64-bit <see cref="long"/> so unbounded (<c>off</c>) streams cannot overflow 32-bit arithmetic.
     /// </summary>
-    public int BufferedLength => _ContiguousLength + _HeldBytes;
+    public long BufferedLength => (long)_ContiguousLength + _HeldBytes;
 
     /// <summary>
     /// How many times an earlier segment moved the left edge backward and rebuilt the prefix (see

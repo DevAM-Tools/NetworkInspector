@@ -266,7 +266,7 @@ public sealed partial class TcpProtocol
     /// </summary>
     private void _RecordEffect(
         PacketId id,
-        int layerKey,
+        ulong layerKey,
         in TcpAnalysisResult analysis,
         in DispatchOutcome outcome,
         bool forward,
@@ -311,7 +311,7 @@ public sealed partial class TcpProtocol
     /// Finds the effect recorded for the given layer, or <see langword="null"/> when the layer was
     /// never recorded.
     /// </summary>
-    private TcpLayerEffect? _FindRecordedEffect(PacketId id, int layerKey)
+    private TcpLayerEffect? _FindRecordedEffect(PacketId id, ulong layerKey)
     {
         if (_Effects.TryGet(id.Value, layerKey, out TcpLayerEffect effect))
         {

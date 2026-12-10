@@ -15,6 +15,7 @@ namespace NetworkInspector.Sources.Collections;
 /// limit);
 /// <see cref="Reserve"/> throws <see cref="ArgumentOutOfRangeException"/> from the outer array beyond it. Only
 /// adversarial 64-bit values over about 2^31 entries reach that limit.
+/// Sync: link-compiled into <c>NetworkInspector.Sessions/NetworkInspector.Sessions.csproj</c>.
 /// </remarks>
 internal sealed class PackedWordStore
 {

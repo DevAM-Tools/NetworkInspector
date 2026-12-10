@@ -271,6 +271,7 @@ internal sealed class FieldIteratorTests
     // =========================================================================
 
     [Test]
+    [Property("Card", "TEST-FIELD-ITER-MODES")]
     public async Task IterFieldsDfs_DefaultMaterialize_VisitsAllFields()
     {
         (Stack? stack, _, ProtocolId protoId) = _BuildStack();
@@ -559,6 +560,7 @@ internal sealed class FieldIteratorTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-READ-NAV")]
     public async Task Field_LastChild_AndPrevNavigation()
     {
         (Stack? stack, _, ProtocolId protoId) = _BuildStack();

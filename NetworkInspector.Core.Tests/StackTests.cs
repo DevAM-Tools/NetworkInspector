@@ -91,6 +91,7 @@ internal sealed class StackTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-SHUTDOWN-RACE")]
     public async Task Dispose_WaitsForAShutdownThatAnotherThreadStarted()
     {
         BlockingShutdownProto proto = new();
@@ -206,6 +207,7 @@ internal sealed class StackTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-RUNTIME-EXEC")]
     public async Task Stack_ProtocolTables_AllKeyTypesResolve()
     {
         (Stack stack, ProtocolId childId, ProtocolTableId u64, ProtocolTableId str, ProtocolTableId bytes,

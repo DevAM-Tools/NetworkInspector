@@ -502,6 +502,7 @@ internal sealed class FieldStorageTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-STORAGE-RECYCLE")]
     public async Task RecycleAfterALargeFrameFollowsTheRetentionPolicy()
     {
         (int Allocated, int PoolCount, int Descriptors, bool SameTree) result = await _OnFreshThread(static () =>
@@ -698,17 +699,11 @@ internal sealed class FieldStorageTests
 
                 if (captured % 10 == 0)
                 {
-                    _ = container.AppendLazy(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)), (
-                        in LazyContext nestedContext) =>
+                    MutField nested = container.Append(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)));
+                    for (int j = 0; j < 3; j++)
                     {
-                        MutField nested = nestedContext.Container;
-                        for (int j = 0; j < 3; j++)
-                        {
-                            _ = nested.Append(fields.Child, FieldValue.NewU64((ulong)(30_000 + (3 * captured) + j)));
-                        }
-
-                        return 0;
-                    });
+                        _ = nested.Append(fields.Child, FieldValue.NewU64((ulong)(30_000 + (3 * captured) + j)));
+                    }
                 }
 
                 return 0;
@@ -912,6 +907,7 @@ internal sealed class FieldStorageTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-LAZY-CONCURRENT")]
     public async Task PostSealLazyGrowthIntoChunksUnderEightThreads()
     {
         Fields fields = _BuildStack();

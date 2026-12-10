@@ -335,6 +335,75 @@ internal sealed class FilterLexerTests
         await Assert.That(error.Kind).IsEqualTo(FilterErrorKind.InvalidValue);
     }
 
+    [Test]
+    [Arguments("0b:11:22:33:44:55", TokenKind.MacAddress)]
+    [Arguments("0B:11:22:33:44:55", TokenKind.MacAddress)]
+    [Arguments("0b:cd", TokenKind.HexBytes)]
+    [Arguments("0B:CD:EF", TokenKind.HexBytes)]
+    [Arguments("0b::1", TokenKind.Ipv6Address)]
+    [Arguments("0B::1", TokenKind.Ipv6Address)]
+    [Arguments("0b10::1", TokenKind.Ipv6Address)]
+    [Arguments("0b01:0203:0405:0607:0809:0a0b:0c0d:0e0f", TokenKind.Ipv6Address)]
+    public async Task TokenizeZeroBPrefixAddressOrBytesProducesExpectedKind(string source, TokenKind expected)
+    {
+        List<Token> tokens = _Tokenize(source);
+
+        await Assert.That(tokens.Count).IsEqualTo(2);
+        await Assert.That(tokens[0].Kind).IsEqualTo(expected);
+        await Assert.That(tokens[0].Text).IsEqualTo(source);
+        await Assert.That(tokens[1].Kind).IsEqualTo(TokenKind.Eof);
+    }
+
+    [Test]
+    [Arguments("0b0")]
+    [Arguments("0b1010")]
+    [Arguments("0B1_0")]
+    [Arguments("0b")]
+    public async Task TokenizeBinaryPrefixWithoutColonStaysInteger(string source)
+    {
+        List<Token> tokens = _Tokenize(source);
+
+        await Assert.That(tokens.Count).IsEqualTo(2);
+        await Assert.That(tokens[0].Kind).IsEqualTo(TokenKind.Integer);
+        await Assert.That(tokens[0].Text).IsEqualTo(source);
+        await Assert.That(tokens[1].Kind).IsEqualTo(TokenKind.Eof);
+    }
+
+    [Test]
+    public async Task TokenizeZeroBInsideBracketsStaysInteger()
+    {
+        List<Token> slice = _Tokenize("udp.payload[0b10:0b100]");
+        List<Token> barePrefix = _Tokenize("x[0b:10]");
+
+        await Assert.That(slice[2].Kind).IsEqualTo(TokenKind.Integer);
+        await Assert.That(slice[2].Text).IsEqualTo("0b10");
+        await Assert.That(slice[3].Kind).IsEqualTo(TokenKind.Colon);
+        await Assert.That(slice[4].Kind).IsEqualTo(TokenKind.Integer);
+        await Assert.That(slice[4].Text).IsEqualTo("0b100");
+
+        await Assert.That(barePrefix[2].Kind).IsEqualTo(TokenKind.Integer);
+        await Assert.That(barePrefix[2].Text).IsEqualTo("0b");
+        await Assert.That(barePrefix[3].Kind).IsEqualTo(TokenKind.Colon);
+        await Assert.That(barePrefix[4].Kind).IsEqualTo(TokenKind.Integer);
+        await Assert.That(barePrefix[4].Text).IsEqualTo("10");
+    }
+
+    [Test]
+    [Arguments("eth.src[0:6] == 0b:11:22:33:44:55", TokenKind.MacAddress, "0b:11:22:33:44:55")]
+    [Arguments("udp.payload[0:2] == 0b:cd", TokenKind.HexBytes, "0b:cd")]
+    [Arguments("$udp[1] { ipv6.src == 0b::1 }", TokenKind.Ipv6Address, "0b::1")]
+    public async Task TokenizeZeroBLiteralAfterClosingBracketKeepsKind(
+        string source,
+        TokenKind expectedKind,
+        string expectedText)
+    {
+        List<Token> tokens = _Tokenize(source);
+        Token literal = tokens.Find(token => token.Kind == expectedKind);
+
+        await Assert.That(literal.Kind).IsEqualTo(expectedKind);
+        await Assert.That(literal.Text).IsEqualTo(expectedText);
+    }
+
     #endregion
 
     #region Token and span values

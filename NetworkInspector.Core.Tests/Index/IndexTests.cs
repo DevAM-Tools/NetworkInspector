@@ -115,6 +115,7 @@ internal sealed class IndexTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-ROARING-CONCURRENT")]
     public async Task RoaringBitmap_ConcurrentReadersDuringAdds_NeverObserveTornState()
     {
         // One writer adds 0, 7, 14, … in order: the chunks grow, the key/container arrays reallocate, and array

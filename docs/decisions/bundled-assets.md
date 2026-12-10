@@ -21,15 +21,18 @@ and the test constants (`StandardTextsTests`, `Sync:`).
 
 Source: SPDX license list data, tag `v3.29.0`, `https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/{id}.txt`.
 Shipped in [`NetworkInspector.Licensing.Build/texts/`](../../NetworkInspector.Licensing.Build/texts/), packed to `tools/texts/`.
-The holder line of MIT and BSD-3-Clause is replaced by `{holder}`; nothing else changes.
+The holder line of `MIT`, `BSD-3-Clause`, `BSD-2-Clause`, and `ISC` is replaced by `{holder}`; `Apache-2.0` carries `{holder}` below the header and omits the non-normative `APPENDIX: How to apply` boilerplate (avoiding unpopulated `[yyyy] [name of copyright owner]` placeholders); `Zlib` carries `{holder}` below the title.
 
 | File | License | SHA-256 of the fetched file | SHA-256 of the shipped file (LF) |
 |------|---------|-----------------------------|----------------------------------|
 | `MIT.txt` | MIT | `b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5` | `e8b54ebf5cd9d0ced306ca53044a6921051423c367c2774a9e9701ecd23f2a2e` |
-| `Apache-2.0.txt` | Apache-2.0 | `074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff` | `074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff` |
+| `Apache-2.0.txt` | Apache-2.0 | `074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff` | `f839dcfee55364667842a490c13ddf891b287775be726771d418dc7ab31d1101` |
 | `BSD-3-Clause.txt` | BSD-3-Clause | `5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d` | `e97c73292cf9b08efb64b6513f8fc73c9890fe7abcea17fddfa23e2e1e023cf9` |
+| `BSD-2-Clause.txt` | BSD-2-Clause | `f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df` | `c4110b1eacc548d5be63e795aef15f0279f22b5e5688878f63f5776b4cb36089` |
+| `ISC.txt` | ISC | `521c6f0ed8e64736684f89843d16a4df6b4b7449acbcfc6ca6630a3037ca8c53` | `e2388d05cfe1df4b3bddbf4be25838a7e3061f9ea20488463500195126ff8cc3` |
+| `Zlib.txt` | Zlib | `bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d` | `546870fe787b1db2107e4b33244a53a0fbead4f9b3b245dbaec93ff6107c9414` |
 
-**Enforced in:** `StandardTextsTests.TheThreeShippedTextsMatchTheirRecordedSha256` in
+**Enforced in:** `StandardTextsTests.TheSixShippedTextsMatchTheirRecordedSha256` in
 [StandardTextsTests.cs](../../NetworkInspector.Licensing.Tests/StandardTextsTests.cs).
 
 ## Fonts and icons
@@ -37,10 +40,10 @@ The holder line of MIT and BSD-3-Clause is replaced by `{holder}`; nothing else 
 **Context:** The window must work offline (loopback only) and look the same on every machine: one monospace face and one icon
 set, available without a network font or an icon service.
 
-**Decision (owner, C20):** JetBrains Mono v2.304 (regular and bold woff2, OFL-1.1) and the icons of Lucide 1.73.0 (ISC) are
+**Decision:** JetBrains Mono v2.304 (regular and bold woff2, OFL-1.1) and the icons of Lucide 1.73.0 (ISC) are
 vendored once. Both are license assets of `NetworkInspector.BaseApp` (`NiLicenseAsset`), so every application lists them.
 
-**Decision (owner, 2026-11-24): the complete icon set.** Every icon of the archive (`package/icons/*.svg`, 2,359 files) is bundled
+**Decision (complete icon set):** Every icon of the archive (`package/icons/*.svg`, 2,359 files) is bundled
 by its Lucide name, so applications and plugins name any of them without adding an icon. A one-off file-based C# app (not kept in
 the repository) checked the archive's SHA-256, took the inner SVG elements of each file verbatim (each element line trimmed, the
 elements joined without a separator, no `svg` wrapper), and wrote them into one JSON object sorted by name:

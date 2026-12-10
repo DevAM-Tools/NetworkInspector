@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Generators;
@@ -354,6 +354,14 @@ public sealed partial class ProtocolGenerator
                         settings.Add(si.Value);
                     }
                 }
+                else if (fqn == _FqnPathArraySettingAttribute)
+                {
+                    SettingInfo? si = _ExtractPathArraySettingInfo(fieldSymbol, attr, className, diagnostics);
+                    if (si is not null)
+                    {
+                        settings.Add(si.Value);
+                    }
+                }
                 else if (fqn == _FqnF64SettingAttribute)
                 {
                     SettingInfo? si = _ExtractF64SettingInfo(fieldSymbol, attr, className, diagnostics);
@@ -621,6 +629,7 @@ public sealed partial class ProtocolGenerator
 
         string defaultValue = "";
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default" && named.Value.Value is string s)
@@ -631,9 +640,15 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "String", defaultValue, desc);
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "String", defaultValue, desc,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[PathSetting]</c> descriptor.</summary>
@@ -656,7 +671,7 @@ public sealed partial class ProtocolGenerator
         string? pathKind = _PathKindName(kindRaw);
         if (pathKind is null)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "PathSettingAttribute",
+            diagnostics.Add(new DiagnosticInfo(_DiagInvalidPathSettingKind, "PathSettingAttribute",
                 fieldSymbol.Name, className));
             return null;
         }
@@ -665,6 +680,7 @@ public sealed partial class ProtocolGenerator
         string? filtersExpr = null;
         bool allowRelative = false;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default" && named.Value.Value is string s)
@@ -673,7 +689,8 @@ public sealed partial class ProtocolGenerator
             }
             else if (named.Key == "Filters" && !named.Value.IsNull)
             {
-                string? formatted = _TryFormatStringArrayLiteral(named.Value, fieldSymbol.Name, className, diagnostics);
+                string? formatted = _TryFormatAndValidatePathFilters(
+                    named.Value, pathKind, "PathSettingAttribute", fieldSymbol.Name, className, diagnostics);
                 if (formatted is null)
                 {
                     return null;
@@ -689,10 +706,83 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Path", defaultValue, desc,
-            PathKind: pathKind, PathFilters: filtersExpr, AllowRelative: allowRelative);
+            PathKind: pathKind, PathFilters: filtersExpr, AllowRelative: allowRelative, Placeholder: placeholder);
+    }
+
+    /// <summary>Extracts a <c>[PathArraySetting]</c> descriptor.</summary>
+    private static SettingInfo? _ExtractPathArraySettingInfo(IFieldSymbol fieldSymbol, AttributeData attr,
+        string className, List<DiagnosticInfo> diagnostics)
+    {
+        if (!_TryExtractSettingHeader(fieldSymbol, attr, "PathArraySettingAttribute", className, diagnostics,
+            out string name, out string uiName, out string groupName))
+        {
+            return null;
+        }
+
+        if (attr.ConstructorArguments.Length < 4 || attr.ConstructorArguments[3].Value is not { } kindRaw)
+        {
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "PathArraySettingAttribute",
+                fieldSymbol.Name, className));
+            return null;
+        }
+
+        string? pathKind = _PathKindName(kindRaw);
+        if (pathKind is null)
+        {
+            diagnostics.Add(new DiagnosticInfo(_DiagInvalidPathSettingKind, "PathArraySettingAttribute",
+                fieldSymbol.Name, className));
+            return null;
+        }
+
+        string defaultExpr = "global::System.Array.Empty<string>()";
+        string? filtersExpr = null;
+        string? desc = null;
+        string? placeholder = null;
+        foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
+        {
+            if (named.Key == "Default" && !named.Value.IsNull)
+            {
+                string? formatted = _TryFormatStringArrayLiteral(
+                    named.Value, "PathArraySettingAttribute", fieldSymbol.Name, className, diagnostics);
+                if (formatted is null)
+                {
+                    return null;
+                }
+
+                defaultExpr = formatted;
+            }
+            else if (named.Key == "Filters" && !named.Value.IsNull)
+            {
+                string? formatted = _TryFormatAndValidatePathFilters(
+                    named.Value, pathKind, "PathArraySettingAttribute", fieldSymbol.Name, className, diagnostics);
+                if (formatted is null)
+                {
+                    return null;
+                }
+
+                filtersExpr = formatted;
+            }
+            else if (named.Key == "Description")
+            {
+                desc = named.Value.Value as string;
+            }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
+        }
+
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "PathArray", defaultExpr, desc,
+            PathKind: pathKind, PathFilters: filtersExpr, AllowRelative: false, Placeholder: placeholder);
     }
 
     /// <summary>Maps a <c>SettingPathKind</c> numeric value to its enum member name.</summary>
@@ -719,6 +809,7 @@ public sealed partial class ProtocolGenerator
         double min = double.NaN;
         double max = double.NaN;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default" && named.Value.Value is double d)
@@ -737,13 +828,19 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string defaultStr = defaultValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         string? minStr = double.IsNaN(min) ? null : min.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         string? maxStr = double.IsNaN(max) ? null : max.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "F64", defaultStr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "F64", defaultStr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[U64Setting]</c> descriptor.</summary>
@@ -762,6 +859,7 @@ public sealed partial class ProtocolGenerator
         bool hasMax = false;
         ulong max = 0;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
@@ -788,13 +886,19 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string defaultStr = defaultValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string? minStr = hasMin ? min.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         string? maxStr = hasMax ? max.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "U64", defaultStr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "U64", defaultStr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts an <c>[I64Setting]</c> descriptor.</summary>
@@ -813,6 +917,7 @@ public sealed partial class ProtocolGenerator
         bool hasMax = false;
         long max = 0;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
@@ -839,13 +944,19 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string defaultStr = defaultValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string? minStr = hasMin ? min.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         string? maxStr = hasMax ? max.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "I64", defaultStr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "I64", defaultStr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[BytesSetting]</c> descriptor and validates <c>DefaultHex</c>.</summary>
@@ -860,6 +971,7 @@ public sealed partial class ProtocolGenerator
 
         string defaultHex = "";
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "DefaultHex" && named.Value.Value is string hex)
@@ -869,6 +981,10 @@ public sealed partial class ProtocolGenerator
             else if (named.Key == "Description")
             {
                 desc = named.Value.Value as string;
+            }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
             }
         }
 
@@ -881,7 +997,9 @@ public sealed partial class ProtocolGenerator
             }
         }
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Bytes", defaultHex, desc);
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Bytes", defaultHex, desc,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts an <c>[EnumSetting]</c> descriptor; pre-formats the allowed-values tuple list.</summary>
@@ -961,11 +1079,13 @@ public sealed partial class ProtocolGenerator
 
         string defaultExpr = "global::System.Array.Empty<string>()";
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
             {
-                string? formatted = _TryFormatStringArrayLiteral(named.Value, fieldSymbol.Name, className, diagnostics);
+                string? formatted = _TryFormatStringArrayLiteral(
+                    named.Value, "StringArraySettingAttribute", fieldSymbol.Name, className, diagnostics);
                 if (formatted is null)
                 {
                     return null;
@@ -977,9 +1097,15 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "StringArray", defaultExpr, desc);
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "StringArray", defaultExpr, desc,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[F64ArraySetting]</c> descriptor with optional NaN-unset min/max.</summary>
@@ -996,6 +1122,7 @@ public sealed partial class ProtocolGenerator
         double min = double.NaN;
         double max = double.NaN;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
@@ -1014,11 +1141,17 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string? minStr = double.IsNaN(min) ? null : min.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         string? maxStr = double.IsNaN(max) ? null : max.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "F64Array", defaultExpr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "F64Array", defaultExpr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[U64ArraySetting]</c> descriptor with HasMin/HasMax like scalar U64.</summary>
@@ -1037,6 +1170,7 @@ public sealed partial class ProtocolGenerator
         bool hasMax = false;
         ulong max = 0;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
@@ -1063,11 +1197,17 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string? minStr = hasMin ? min.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         string? maxStr = hasMax ? max.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "U64Array", defaultExpr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "U64Array", defaultExpr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     /// <summary>Extracts a <c>[I64ArraySetting]</c> descriptor with HasMin/HasMax like scalar I64.</summary>
@@ -1086,6 +1226,7 @@ public sealed partial class ProtocolGenerator
         bool hasMax = false;
         long max = 0;
         string? desc = null;
+        string? placeholder = null;
         foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
         {
             if (named.Key == "Default")
@@ -1112,11 +1253,17 @@ public sealed partial class ProtocolGenerator
             {
                 desc = named.Value.Value as string;
             }
+            else if (named.Key == "Placeholder")
+            {
+                placeholder = named.Value.Value as string;
+            }
         }
 
+        placeholder = _ValidatePlaceholder(placeholder, name, className, diagnostics);
         string? minStr = hasMin ? min.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         string? maxStr = hasMax ? max.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "I64Array", defaultExpr, desc, minStr, maxStr);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "I64Array", defaultExpr, desc, minStr, maxStr,
+            Placeholder: placeholder);
     }
 
     private static string _FormatBoolArrayLiteral(TypedConstant arrayArg)
@@ -1144,7 +1291,8 @@ public sealed partial class ProtocolGenerator
     }
 
     private static string? _TryFormatStringArrayLiteral(
-        TypedConstant arrayArg, string fieldName, string className, List<DiagnosticInfo> diagnostics)
+        TypedConstant arrayArg, string attributeName, string fieldName, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (arrayArg.Kind != TypedConstantKind.Array || arrayArg.Values.Length == 0)
         {
@@ -1158,7 +1306,7 @@ public sealed partial class ProtocolGenerator
             if (arrayArg.Values[i].Value is not string s)
             {
                 diagnostics.Add(new DiagnosticInfo(
-                    _DiagNullArraySettingDefaultElement, "StringArraySettingAttribute", fieldName, className));
+                    _DiagNullArraySettingDefaultElement, attributeName, fieldName, className));
                 return null;
             }
 
@@ -1174,6 +1322,93 @@ public sealed partial class ProtocolGenerator
 
         sb.Append(" }");
         return sb.ToString();
+    }
+
+    /// <summary>Validates and formats <c>Filters</c> on <c>[PathSetting]</c> / <c>[PathArraySetting]</c>.</summary>
+    private static string? _TryFormatAndValidatePathFilters(
+        TypedConstant arrayArg, string pathKind, string attributeName, string fieldName, string className,
+        List<DiagnosticInfo> diagnostics)
+    {
+        string? formatted = _TryFormatStringArrayLiteral(arrayArg, attributeName, fieldName, className, diagnostics);
+        if (formatted is null)
+        {
+            return null;
+        }
+
+        if (arrayArg.Kind == TypedConstantKind.Array && arrayArg.Values.Length > 0)
+        {
+            if (pathKind == "Folder")
+            {
+                diagnostics.Add(new DiagnosticInfo(
+                    _DiagInvalidPathSettingFilters, attributeName, fieldName, className,
+                    "Filters are not allowed when Kind is Folder."));
+                return null;
+            }
+
+            for (int i = 0; i < arrayArg.Values.Length; i++)
+            {
+                string filter = (string)arrayArg.Values[i].Value!;
+                if (!_IsValidPathFilter(filter))
+                {
+                    diagnostics.Add(new DiagnosticInfo(
+                        _DiagInvalidPathSettingFilters, attributeName, fieldName, className,
+                        Invariant($"Filter '{filter}' must have the form '*.ext' with valid extension characters.")));
+                    return null;
+                }
+            }
+        }
+
+        return formatted;
+    }
+
+    /// <summary>Checks whether a path filter matches <c>*.ext</c> without path separators, wildcards, whitespace, or
+    /// control characters.</summary>
+    private static bool _IsValidPathFilter(string filter)
+    {
+        if (filter.Length < 3 || filter[0] != '*' || filter[1] != '.')
+        {
+            return false;
+        }
+
+        for (int i = 2; i < filter.Length; i++)
+        {
+            char c = filter[i];
+            if (char.IsControl(c) || char.IsWhiteSpace(c) || c == '*' || c == '?' || c == '/' || c == '\\'
+                || c == ':' || c == ';')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Validates an optional setting placeholder, emitting NIGEN018 when blank or containing control
+    /// characters or line/paragraph separators.</summary>
+    private static string? _ValidatePlaceholder(
+        string? placeholder, string settingName, string className, List<DiagnosticInfo> diagnostics)
+    {
+        if (placeholder is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(placeholder))
+        {
+            diagnostics.Add(new DiagnosticInfo(_DiagInvalidSettingPlaceholder, settingName, className));
+            return null;
+        }
+
+        foreach (char c in placeholder)
+        {
+            if (char.IsControl(c) || c == '\u2028' || c == '\u2029')
+            {
+                diagnostics.Add(new DiagnosticInfo(_DiagInvalidSettingPlaceholder, settingName, className));
+                return null;
+            }
+        }
+
+        return placeholder;
     }
 
     private static string _FormatF64ArrayLiteral(TypedConstant arrayArg)

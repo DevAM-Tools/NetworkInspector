@@ -3,8 +3,8 @@
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The assembly boundary of the licensing library: what it references and to whom it shows its
-/// internals.</summary>
+/// <summary>The assembly boundary of the licensing assemblies: what they reference and that no internals are
+/// exposed.</summary>
 internal sealed class AssemblyReferencesTests
 {
     #region Referenced assemblies
@@ -26,12 +26,17 @@ internal sealed class AssemblyReferencesTests
     #region Internals
 
     [Test]
-    public async Task TheLicensingAssemblyShowsItsInternalsToItsOwnTestProjectOnly()
+    public async Task TheLicensingAssembliesExposeNoInternalsVisibleTo()
     {
-        string[] friends = [.. typeof(LicenseInventory).Assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
-            .Select(attribute => attribute.AssemblyName)];
+        string[] runtimeFriends = [.. typeof(LicenseInventory).Assembly
+            .GetCustomAttributes<InternalsVisibleToAttribute>()
+            .Select(static attribute => attribute.AssemblyName)];
+        string[] buildFriends = [.. typeof(LicenseBuildCli).Assembly
+            .GetCustomAttributes<InternalsVisibleToAttribute>()
+            .Select(static attribute => attribute.AssemblyName)];
 
-        await Assert.That(friends).IsEquivalentTo(["NetworkInspector.Licensing.Tests"]);
+        await Assert.That(runtimeFriends).IsEmpty();
+        await Assert.That(buildFriends).IsEmpty();
     }
 
     #endregion

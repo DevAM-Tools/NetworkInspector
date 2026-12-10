@@ -559,12 +559,14 @@ internal sealed class IncrementalScanner
     internal bool NextFrame(out ScannedFrame frame, CancellationToken cancellationToken = default)
     {
         // The problem of the first section header is delivered once, before anything else (also when the file holds
-        // nothing
-        // more), now that the owner has set OnSkip.
+        // nothing more), now that the owner has set OnSkip. Return false so a strict lazy reader can stop before any
+        // packet is scanned.
         if (_InitialProblem is { } initial)
         {
             _InitialProblem = null;
             _Report(initial, endsScan: false);
+            frame = default;
+            return false;
         }
 
         if (_Exhausted)
@@ -698,16 +700,11 @@ internal sealed class IncrementalScanner
             LimitValue blockLimit = _Limits.MaxBlockSize;
             if (blockLength > Math.Min(blockLimit.Ceiling, PcapConstants.MaxBlockSizeCeiling))
             {
-                // A refused packet block is a skip like any other: return so a lazy scan can stop after it. A broken
-                // trailer, the interface limit, or the section bound ended the scan instead.
+                // Return after every reported oversize block (packet or non-packet) so a strict lazy scan stops
+                // immediately after the report instead of scanning further blocks in the same call.
                 _StepOverOversizeBlock(format, blockType, blockLength, trailingSwap, shbSwap, blockLimit);
-                if (_Exhausted || PcapConstants.IsPacketBlock(blockType))
-                {
-                    frame = default;
-                    return false;
-                }
-
-                continue;
+                frame = default;
+                return false;
             }
 
             // The cast is safe: blockLength <= the block ceiling < int.MaxValue. The span is a zero-copy view of the

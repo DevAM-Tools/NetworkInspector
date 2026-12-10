@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Generators;
 
 /// <summary>
-/// Diagnostic descriptors emitted by <see cref="ProtocolGenerator"/>. NIGEN001..NIGEN014.
+/// Diagnostic descriptors emitted by <see cref="ProtocolGenerator"/>. NIGEN001..NIGEN014 and NIGEN017..NIGEN019.
 /// </summary>
 public sealed partial class ProtocolGenerator
 {
@@ -112,6 +112,30 @@ public sealed partial class ProtocolGenerator
         id: "NIGEN014",
         title: "Null element in array setting Default",
         messageFormat: "The Default array of '{0}' on field '{1}' in protocol '{2}' contains a null element. Array setting defaults cannot contain null.",
+        category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    /// <summary>NIGEN017: PathSetting or PathArraySetting Kind is not a valid SettingPathKind value.</summary>
+    private static readonly DiagnosticDescriptor _DiagInvalidPathSettingKind = new(
+        id: "NIGEN017",
+        title: "Invalid SettingPathKind in path setting",
+        messageFormat: "The Kind value on '{0}' for field '{1}' in protocol '{2}' "
+            + "is not a valid SettingPathKind member",
+        category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    /// <summary>NIGEN018: Setting Placeholder is blank or contains control characters or line/paragraph
+    /// separators.</summary>
+    private static readonly DiagnosticDescriptor _DiagInvalidSettingPlaceholder = new(
+        id: "NIGEN018",
+        title: "Invalid Placeholder in setting attribute",
+        messageFormat: "The Placeholder value on setting '{0}' in protocol '{1}' "
+            + "must be non-blank and free of control characters",
+        category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    /// <summary>NIGEN019: PathSetting or PathArraySetting Filters are invalid or supplied for Folder kind.</summary>
+    private static readonly DiagnosticDescriptor _DiagInvalidPathSettingFilters = new(
+        id: "NIGEN019",
+        title: "Invalid Filters in path setting",
+        messageFormat: "The Filters value on '{0}' for field '{1}' in protocol '{2}' is invalid: {3}",
         category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     #endregion

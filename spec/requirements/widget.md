@@ -150,6 +150,131 @@ own window.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/LayoutDocument.cs`](../../NetworkInspector.BaseApp.Core/Ui/LayoutDocument.cs) `LayoutDocument.TryRead`; [`NetworkInspector.BaseApp.Core/Ui/DashboardState.cs`](../../NetworkInspector.BaseApp.Core/Ui/DashboardState.cs) `DashboardState.TryImport`, `DashboardState.TryUndoImport`; [`NetworkInspector.BaseApp.Core/BaseAppLimits.cs`](../../NetworkInspector.BaseApp.Core/BaseAppLimits.cs) `BaseAppLimits.UiLayoutImportSize`
+- **REQ-WIDGET-PERSIST-OPT** — The system shall let an application disable dashboard layout persistence on its core or
+    web builder before build; layout persistence shall remain enabled by default, calling `DisableLayoutPersistence` more
+    than once before build shall be idempotent, the effective persistence state shall be readable on the composed core,
+    and changing the switch after `Build` or `BuildAsync` shall throw `InvalidOperationException` (narrows
+    REQ-WIDGET-PERSIST, REQ-WIDGET-LAYOUT-EXPORT, REQ-WIDGET-LAYOUT-IMPORT, and REQ-APP-UI-STATE-SAVED).
+  - **Done when:** An application built without calling `DisableLayoutPersistence` keeps saving its dashboard and
+    showing the dashboard menu as before; an application calling `DisableLayoutPersistence` once or twice starts with
+    layout persistence off and exposes that state on the composed core; calling `DisableLayoutPersistence` after `Build`
+    or `BuildAsync` throws `InvalidOperationException`.
+  - **State:** active · **Met:** ⬜
+  - **Proof:** test
+- **REQ-WIDGET-NO-PERSIST** — While dashboard layout persistence is disabled, the system shall start the dashboard with
+    the application's default layout (or empty when none is configured) without reading or restoring any `"dashboard"`
+    entry from `ui-state.json` and without invoking `dashboard.restoreKept` (including when plugins are enabled), shall
+    never write dashboard columns or widget state (including states of persistent widget types) to `ui-state.json` on
+    change or at exit, shall not schedule a UI state save on dashboard or widget changes, shall keep other UI state
+    parts (open page, details panel shares, application parts) restoring and saving normally, and shall omit the
+    dashboard layout from the close question and `app.exit` saved list (narrows REQ-WIDGET-PERSIST,
+    REQ-WIDGET-STATE-KINDS, REQ-WIDGET-COLOR, REQ-APP-UI-STATE-SAVED, and REQ-APP-CLOSE-QUESTION).
+  - **Done when:** A test application with layout persistence disabled (including with plugins enabled) starts on a
+    settings folder holding a `ui-state.json` with a saved open page, a details share, and saved dashboard widgets
+    (including an invalid entry and a missing plugin type): it opens the saved page, restores the details share, and
+    shows its default dashboard with zero dashboard restore warnings; the user adds a persistent counter widget, changes
+    its value and color, moves it, advances the clock past the save delay, opens the close question and runs `app.exit`
+    dry run, and exits; no save is scheduled by dashboard commands, both the close question and `app.exit` omit the
+    dashboard layout from the saved list, the written `ui-state.json` keeps the open page and details share with no
+    `"dashboard"` property, and the next start shows the default dashboard again.
+  - **State:** active · **Met:** ⬜
+  - **Proof:** test
+- **REQ-WIDGET-NO-MENU** — While dashboard layout persistence is disabled, the dashboard page shall omit the dashboard
+    menu control and its popover (export, copy, import, paste, undo import, reset layout) from the top row, the system
+    shall omit `dashboard.export`, `dashboard.import`, `dashboard.importUndo`, `dashboard.restoreKept`, and
+    `dashboard.reset` from the command catalog (and REST, OpenAPI, MCP, and CLI), and shall omit live settings
+    registration of `ui.layoutImportSize` (keeping it in `BaseAppLimits.All`, leaving any pre-existing value in
+    `application/ui.json` as a silent orphan, and refusing `--set ui.layoutImportSize=…` with exit code 2 and
+    `settings.set` as unknown), while keeping live widget use (Add widget, widget chooser, arranging, resizing,
+    detaching, coloring, closing, status lines, widget popups, `ui.widgets`, and the remaining `dashboard.*` and
+    `widget.*` commands) working normally (narrows REQ-WIDGET-PERSIST, REQ-WIDGET-LAYOUT-EXPORT, and
+    REQ-WIDGET-LAYOUT-IMPORT).
+  - **Done when:** Opening the dashboard of an application with layout persistence disabled shows Add widget and the
+    widget chooser with no dashboard menu button or layout actions at desktop and phone widths; the user adds, moves,
+    resizes, colors, detaches, and closes widgets normally; `commands.search`, `commands.describe`, `/api/openapi.json`,
+    MCP, and CLI `run` omit or refuse `dashboard.export`, `dashboard.import`, `dashboard.importUndo`,
+    `dashboard.restoreKept`, and `dashboard.reset` with `UnknownCommand`; Settings omits `ui.layoutImportSize`, an
+    existing entry in `application/ui.json` raises no warning, and `--set ui.layoutImportSize=1MiB` fails with exit
+    code 2.
+  - **State:** active · **Met:** ⬜
+  - **Proof:** test
+- **REQ-WIDGET-DEFAULT-LAYOUT** — The system shall let an application declare its default layout (including an empty
+    0-widget layout) through a typed builder (referencing registered widget types with optional typed state, width share,
+    and palette color, without manual widget IDs or raw JSON, validating non-null type, finite positive share, and valid
+    palette color or none eagerly on `Add`), from a layout document JSON of the application (validated strictly for
+    UTF-8, JSON depth 64, closed member sets, format, format version, and application name without depending on the
+    `ui.layoutImportSize` setting; plain widgets carry neither `"state"` nor `"stateVersion"` and start with their
+    default state, while a hand-authored `"state"` or `"stateVersion"` on a plain widget or a non-positive, non-integer,
+    or unsupported `stateVersion` is refused), or through the existing `DefaultLayout` property (where `null` `StateJson`
+    is refused and empty `StateJson` resolves to the type's default state); null arguments to configuration setters or
+    methods shall throw `ArgumentNullException` at call entry; sequential widget IDs starting at 1 shall be assigned
+    automatically for typed-builder and layout-document defaults (and existing `DefaultLayout` entries must carry unique
+    positive IDs); every default layout entry (including structurally invalid layouts with null column lists or null
+    entries) shall be validated strictly at build time before starting (registered type, docked placement, finite
+    positive width share, valid palette color or none, strict state validation including `PersistentWidgetType.Restore`
+    for persistent types, and widget count within the built-in default `ui.widgets` ceiling of 64), refusing an invalid
+    declaration with `InvalidOperationException` on `BaseApplicationBuilder.Build` or exit code 1 on
+    `CoreBuilder.BuildAsync` before touching disk with one sentence naming the problem, and freezing default layout
+    configuration once composed (while keeping `WidgetRegistry.TryAdd` open for plugins); whenever the default layout
+    remains active at startup because no saved `"dashboard"` array was restored (fresh folder,
+    `DisableLayoutPersistence()`, missing `"dashboard"`, damaged/oversized/unreadable `ui-state.json` fallback, or
+    non-window start modes) and holds more widgets than a finite live `ui.widgets` setting, startup shall keep the full
+    default layout and emit one Warning (source `ui`) naming `ui.widgets`, the default widget count, and the live limit,
+    emitting no such warning when `ui.widgets` is `off` or when any saved `"dashboard"` array (including empty `[]`) is
+    restored (extends REQ-WIDGET-PERSIST).
+  - **Done when:** An application declares its default layout via the typed builder with shares, colors, and typed
+    states, a second declares its default layout from an exported layout document JSON (including with layout persistence
+    disabled), and a third declares an empty default layout; each starts on a fresh folder showing the exact configured
+    widgets with sequential IDs starting at 1; starting an application whose active default layout holds 4 widgets with
+    `--set ui.widgets=2` (on a fresh folder or after a damaged `ui-state.json` fallback) succeeds with all 4 widgets and
+    emits one Warning of source `ui` naming `ui.widgets`, 4, and 2 (whereas `--set ui.widgets=off` or restoring a saved
+    `"dashboard"` array emits no such warning); null configuration arguments throw `ArgumentNullException` immediately,
+    and declarations with a null column list, null entry, unregistered type, non-positive or non-finite share,
+    out-of-range color, detached placement, null `StateJson`, invalid or refused state, `"state"` or `"stateVersion"` on
+    a plain widget or invalid `stateVersion` in a document, mismatched layout document, duplicate or non-positive IDs on
+    `DefaultLayout`, or more than 64 widgets are each refused before touching disk with one sentence naming the problem;
+    mutating default layout configuration after build throws `InvalidOperationException`.
+  - **State:** active · **Met:** ⬜
+  - **Proof:** test
+- **REQ-WIDGET-RESET-LAYOUT** — While dashboard layout persistence is enabled, the system shall let an application
+    configure the reset layout restored by `dashboard.reset` and the dashboard menu's Reset layout either as a static
+    layout (typed builder, strict layout document JSON following the same rules as `REQ-WIDGET-DEFAULT-LAYOUT`
+    independent of `ui.layoutImportSize`, or `DashboardLayout`, validated strictly at build time including the built-in
+    default `ui.widgets` ceiling of 64 before touching disk; defaulting to the default layout when unset) or through a
+    runtime provider evaluated on the command queue when `dashboard.reset` runs (allowing empty layouts, runtime-chosen
+    defaults, and plugin-provided widget types loaded after startup; providers must not re-enter queue `app` commands);
+    null arguments to reset layout configuration methods shall throw `ArgumentNullException` at call entry, reset layout
+    configuration shall freeze once composed (throwing `InvalidOperationException` on post-build mutation while keeping
+    `WidgetRegistry.TryAdd` open for plugins), and configuring a separate reset layout while layout persistence is
+    disabled shall be refused before touching disk (`InvalidOperationException` on `BaseApplicationBuilder.Build`, exit
+    code 1 on `CoreBuilder.BuildAsync`) with one sentence naming both options; incoming widget IDs on static
+    `DashboardLayout` reset declarations and dynamic reset providers shall be ignored because a successful reset always
+    replaces the dashboard atomically with fresh never-reused widget IDs, cancels widget popups and drops status lines of
+    removed widgets, marks open detached widget windows as gone, and clears `dashboard.importUndo`; `dryRun=true` shall
+    evaluate and validate the reset layout and preview it without changing the dashboard, widget IDs, detached windows,
+    popups, or `dashboard.importUndo`; every produced reset layout shall be validated strictly (non-null layout, non-null
+    columns and entries, registered non-disabled type, docked placement, finite positive shares, valid palette colors,
+    non-null `StateJson` with empty resolving to the type's default state, valid states including
+    `PersistentWidgetType.Restore`, and widget count within live `ui.widgets`), answering `LimitExceeded` with the
+    `ui.widgets` hit sentence when over the widget limit or `Failed` with a safe sentence (no raw exception or stack
+    trace leaked) plus one Error in Messages for an invalid or throwing provider, while leaving the dashboard, widget IDs,
+    detached windows, popups, status lines, `dashboard.importUndo`, and UI view focus unchanged (extends
+    REQ-WIDGET-PERSIST).
+  - **Done when:** An application without a separate reset layout resets to its default layout; an application combining
+    `DisableLayoutPersistence` with a separate reset layout is refused before creating its settings folder; an
+    application with a separate static reset layout starts with its initial layout, previews the reset layout with
+    `dashboard.reset` `dryRun=true` without mutating state or `dashboard.importUndo`, refuses unconfirmed agent reset
+    with `InvalidState`, and resets via UI Reset layout and `dashboard.reset` to the reset layout (including an empty
+    reset layout) with fresh IDs while cancelling open widget popups, dropping status lines, marking detached windows
+    gone, and clearing `dashboard.importUndo`; a dynamic reset provider resets to runtime-chosen widgets including a
+    loaded plugin widget type; invalid static reset layouts (> 64 widgets, invalid document JSON, bad columns) fail
+    before touching disk and post-build reset layout mutation throws `InvalidOperationException`; a provider that returns
+    null, a null column/state, an unregistered or disabled-plugin type, an invalid share, color, placement, or state,
+    exceeds live `ui.widgets`, or throws causes `dashboard.reset` (and `dryRun=true`) to answer `LimitExceeded` or safe
+    `Failed` (emitting one Error to Messages for invalid/throwing providers) while leaving the dashboard, widget IDs,
+    detached windows, popups, status lines, `dashboard.importUndo`, and window focus unchanged.
+  - **State:** active · **Met:** ⬜
+  - **Proof:** test
 
 ## Retired
 

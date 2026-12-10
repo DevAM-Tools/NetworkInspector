@@ -291,14 +291,36 @@ public partial class JobsPage : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         (string? status, string? statusMark) = _CutOf(job.Progress.Status, limit, t);
         (string? reason, string? reasonMark) = _CutOf(job.FailureReason, limit, t);
-        return new JobTexts(status, statusMark, reason, reasonMark);
+        (string? description, string? descriptionMark) = _CutDescriptionOf(job.Request.Description, limit, t);
+        return new JobTexts(status, statusMark, reason, reasonMark, description, descriptionMark);
     }
 
-    /// <summary>One text cut to the limit with its mark.</summary>
-    /// <param name="text">The text, or null.</param>
-    /// <param name="limit">The most characters kept, at least 1.</param>
+    /// <summary>One description bounded and sanitized through <see cref="JobText.BoundDescription"/> with its
+    /// mark.</summary>
+    /// <param name="text">The description text.</param>
+    /// <param name="limit">The most Unicode scalar values kept, at least 1 (<see cref="long.MaxValue"/> for
+    /// off).</param>
     /// <param name="t">The texts of the marks.</param>
-    /// <returns>The text and null for a text within the limit or null; else its first characters and the
+    /// <returns>The bounded description and its mark when shortened.</returns>
+    private static (string? Text, string? Mark) _CutDescriptionOf(string? text, long limit, BaseTexts t)
+    {
+        if (text is null)
+        {
+            return (null, null);
+        }
+
+        BoundedJobText bounded = JobText.BoundDescription(text, _ToLimitValue(limit));
+        return bounded.Shortened
+            ? (bounded.Text, t.JobTextShortened(bounded.KeptCount, bounded.OriginalCount))
+            : (bounded.Text, null);
+    }
+
+    /// <summary>One text bounded and sanitized through <see cref="JobText.BoundText"/> with its mark.</summary>
+    /// <param name="text">The text, or null.</param>
+    /// <param name="limit">The most Unicode scalar values kept, at least 1 (<see cref="long.MaxValue"/> for
+    /// off).</param>
+    /// <param name="t">The texts of the marks.</param>
+    /// <returns>The bounded text and null for a text within the limit or null; else its kept prefix and the
     /// mark.</returns>
     private static (string? Text, string? Mark) _CutOf(string? text, long limit, BaseTexts t)
     {
@@ -307,45 +329,24 @@ public partial class JobsPage : IDisposable
             return (null, null);
         }
 
-        int kept = CutLength(text, limit);
-        if (kept == text.Length)
-        {
-            return (text, null);
-        }
-
-        return (text[..kept], t.JobTextShortened(kept, text.Length));
+        BoundedJobText bounded = JobText.BoundText(text, _ToLimitValue(limit));
+        return bounded.Shortened
+            ? (bounded.Text, t.JobTextShortened(bounded.KeptCount, bounded.OriginalCount))
+            : (bounded.Text, null);
     }
 
-    /// <summary>How many characters of a job text the page shows: all within the limit, else the limit, one less when
-    /// the cut would
-    /// split a surrogate pair.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="limit">The most characters kept, at least 1.</param>
-    /// <returns>The length of the shown part, from 0 to the text's length.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is below 1.</exception>
-    /// <remarks>
-    /// Sync: <c>JobText.Cut</c> of NetworkInspector.BaseApp.Core (the same rule for the agent answers), repeated here
-    /// because
-    /// that assembly grants this one no access to its internals; both must stay equal, or the page and the agent read
-    /// of the same job
-    /// show different texts.</remarks>
-    internal static int CutLength(string text, long limit)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        if (text.Length <= limit)
-        {
-            return text.Length;
-        }
+    /// <summary>Converts a ceiling (<see cref="long.MaxValue"/> when off, else at least 1) into a
+    /// <see cref="LimitValue"/>.</summary>
+    internal static LimitValue ToLimitValue(long limit) => _ToLimitValue(limit);
 
-        // Invariant: limit < text.Length here, so the narrowing cannot overflow. A cut right after a high surrogate
-        // would show half a
-        // character; one unit less keeps the pair out whole.
-        int kept = (int)limit;
-        return char.IsHighSurrogate(text[kept - 1])
-            ? kept - 1
-            : kept;
+    /// <summary>Converts a ceiling (<see cref="long.MaxValue"/> when off, else at least 1) into a
+    /// <see cref="LimitValue"/>.</summary>
+    private static LimitValue _ToLimitValue(long limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        return limit == long.MaxValue
+            ? LimitValue.Off
+            : LimitValue.Of(limit);
     }
 
     /// <summary>What an entry shows: its tone and state word, <c>kind · name</c>, the instance badge, the status text
@@ -912,7 +913,9 @@ public partial class JobsPage : IDisposable
         return
         [
             Field("name", t.Column("name"), DetailsField.Text(job.Request.UiName)),
-            Field("description", t.Column("description"), DetailsField.Text(job.Request.Description)),
+            Field("description", t.Column("description"),
+                _MarkedOf(shown.Description ?? job.Request.Description, shown.DescriptionMark),
+                isLong: shown.DescriptionMark is not null),
             Field("owner", t.Column("owner"), DetailsField.Text(job.Request.Owner)),
             Field("state", t.Column("state"), _StateWordOf(t, job.State)),
             Field("endReason", t.Column("endReason"), endReason),
@@ -1220,21 +1223,12 @@ internal sealed class JobNarrowing
 
     /// <summary>The shown part of a job text.</summary>
     /// <param name="text">The job text, or null for one the job lacks.</param>
-    /// <param name="limit">The most characters shown (<see cref="Limit.Ceiling"/> of <c>jobs.textLength</c>).</param>
-    /// <returns>Null for null; the text itself within the limit; else its first characters
-    /// (<see cref="JobsPage.CutLength"/>).</returns>
-    private static string? _Shown(string? text, long limit)
-    {
-        if (text is null)
-        {
-            return null;
-        }
-
-        int length = JobsPage.CutLength(text, limit);
-        return length == text.Length
-            ? text
-            : text[..length];
-    }
+    /// <param name="limit">The most Unicode scalar values shown (<see cref="Limit.Ceiling"/> of
+    /// <c>jobs.textLength</c>).</param>
+    /// <returns>Null for null; else the bounded text from <see cref="JobText.BoundText"/>.</returns>
+    private static string? _Shown(string? text, long limit) => text is null
+        ? null
+        : JobText.BoundText(text, JobsPage.ToLimitValue(limit)).Text;
 
     /// <summary>Whether the state part passes a state: no state pressed, or this one is.</summary>
     /// <param name="state">The job's state.</param>
@@ -1260,17 +1254,25 @@ internal sealed class JobNarrowing
 /// null for a whole one.</param>
 /// <param name="Reason">The shown failure reason, or null for none.</param>
 /// <param name="ReasonMark">The mark of a cut failure reason, or null for a whole one.</param>
+/// <param name="Description">The shown description text, or null for none.</param>
+/// <param name="DescriptionMark">The mark of a cut description, or null for a whole one.</param>
 /// <seealso cref="JobsPage.TextsOf"/>
-internal readonly record struct JobTexts(string? Status, string? StatusMark, string? Reason, string? ReasonMark)
+internal readonly record struct JobTexts(
+    string? Status,
+    string? StatusMark,
+    string? Reason,
+    string? ReasonMark,
+    string? Description = null,
+    string? DescriptionMark = null)
 {
     /// <summary>The texts of a job whole, without a cut.</summary>
     /// <param name="job">The job.</param>
-    /// <returns>Its status text and failure reason as they are, no marks.</returns>
+    /// <returns>Its status text, failure reason, and description as they are, no marks.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="job"/> is null.</exception>
     internal static JobTexts Whole(JobSnapshot job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return new JobTexts(job.Progress.Status, null, job.FailureReason, null);
+        return new JobTexts(job.Progress.Status, null, job.FailureReason, null, job.Request.Description, null);
     }
 }
 

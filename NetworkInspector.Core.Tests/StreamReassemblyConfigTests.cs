@@ -9,6 +9,8 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class StreamReassemblyConfigTests
 {
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-SBUF-DEFAULT")]
+    [Property("Card", "TEST-REASSEMBLY-SPDU-DEFAULT")]
     public async Task DefaultsAreSixtyFourKibiBytePduAndOneMebiByteBuffer()
     {
         StreamReassemblyConfig config = new();

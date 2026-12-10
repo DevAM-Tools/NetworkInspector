@@ -37,6 +37,7 @@ internal sealed class PacketIndexQueryTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-QUERY-SEMANTICS")]
     public async Task FieldsInOneGroupSharePositiveAndNegativeCandidates()
     {
         using SettingsManager manager = new();
@@ -151,6 +152,7 @@ internal sealed class PacketIndexQueryTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-READER-LOOKUPS")]
     public async Task GetFieldBitmap_ResolvesViaIndexGroup()
     {
         (Stack stack, _, _, IndexGroupId g1, _, FieldId f1, _) = _BuildIndexTestStack();
@@ -327,6 +329,7 @@ internal sealed class PacketIndexQueryTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-READER-RANGE")]
     public async Task TryGetFieldBitmap_InvalidField_ReturnsFalse()
     {
         (Stack stack, _, _, _, _, _, _) = _BuildIndexTestStack();
@@ -727,6 +730,7 @@ internal sealed class PacketIndexQueryTests
     // === PacketIndex off-lifecycle guard (regression for HIGH-3) ===
 
     [Test]
+    [Property("Card", "TEST-INDEX-PACKET-GUARDS")]
     public async Task RecordGroupPresence_BeforeFirstBeginPacket_ThrowsInvalidOperationException()
     {
         // Regression for HIGH-3 + initialization fix: _CurrentPacketId now starts at -1,
@@ -1485,6 +1489,7 @@ internal sealed class PacketIndexQueryTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-PACKET-LIFECYCLE")]
     public async Task TryBeginPacketMaxIdShortcutNewReplayRollbackAndNested()
     {
         (Stack stack, _, _, IndexGroupId g1, _, _, _) = _BuildIndexTestStack();

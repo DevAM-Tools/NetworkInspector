@@ -33,12 +33,13 @@ internal interface IValuePredicate
 
 #region Predicates
 
-/// <summary>A colon literal can denote bytes or an address. Prepare both readings once for aliases of mixed field
-/// types.</summary>
+/// <summary>A colon literal can denote bytes, an address, or an EUI-64. Prepare alternate readings once for aliases of
+/// mixed field types.</summary>
 internal readonly struct BoundLiteral
 {
     private readonly FieldValueData _Value;
     private readonly FieldValueData _Alternate;
+    private readonly FieldValueData _Alternate2;
 
     public BoundLiteral(FieldValueData value)
     {
@@ -49,7 +50,8 @@ internal readonly struct BoundLiteral
         }
         else if (value.TryGetAsBytes(out ReadOnlyMemory<byte> bytes) && bytes.Length == 8)
         {
-            // Eight two-digit groups are also eight IPv6 hextets, with an implicit leading zero byte in each.
+            // Eight two-digit groups are also an 8-byte big-endian EUI-64 and eight IPv6 hextets (each byte
+            // zero-extended to a 16-bit hextet).
             ReadOnlySpan<byte> groups = bytes.Span;
             ulong high = 0;
             ulong low = 0;
@@ -59,13 +61,25 @@ internal readonly struct BoundLiteral
                 low = (low << 16) | groups[i + 4];
             }
             _Alternate = FieldValueData.NewIPv6(new IPv6Address(high, low));
+            _Alternate2 = FieldValueData.NewEui64(new Eui64(BinaryPrimitives.ReadUInt64BigEndian(groups)));
         }
     }
 
     /// <summary>Selects the reading that matches the actual transformed operand.</summary>
-    public FieldValueData For(FieldType type) => _Alternate.Type != FieldType.None && _Alternate.Type == type
-        ? _Alternate
-        : _Value;
+    public FieldValueData For(FieldType type)
+    {
+        if (_Alternate.Type != FieldType.None && _Alternate.Type == type)
+        {
+            return _Alternate;
+        }
+
+        if (_Alternate2.Type != FieldType.None && _Alternate2.Type == type)
+        {
+            return _Alternate2;
+        }
+
+        return _Value;
+    }
 }
 
 /// <summary>Relational or equality comparison against a literal.</summary>

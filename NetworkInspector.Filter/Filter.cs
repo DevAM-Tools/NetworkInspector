@@ -57,8 +57,9 @@ public sealed class Filter : IFilter
     public FilterError? PoisonError { get; private set; }
     private int _HighestEvaluatedId = -1;
 
-    /// <summary>Whether the program contains a <c>matches</c> predicate (computed once in the constructor).</summary>
-    private readonly bool _UsesRegex;
+    /// <summary>Whether the program contains a backtracking <c>matches</c> predicate that can throw
+    /// <see cref="RegexMatchTimeoutException"/> (computed once in the constructor).</summary>
+    private readonly bool _UsesBacktrackingRegex;
 
     #endregion
 
@@ -92,8 +93,10 @@ public sealed class Filter : IFilter
         _Prune = compiled.IsStateful ? null : PrunePlan.Create(dependencies);
         _Context = new FilterEvalContext(fieldOwners);
         _EnableMatchCache = enableMatchCache;
-        _Cache = new();
-        _UsesRegex = _ContainsMatches(program.Root);
+        _Cache = enableMatchCache
+            ? new()
+            : null;
+        _UsesBacktrackingRegex = _ContainsBacktrackingMatches(program.Root);
     }
 
     #endregion
@@ -429,23 +432,31 @@ public sealed class Filter : IFilter
         }
 
         // Cached verdict before the ordering guard: re-querying an already evaluated packet is allowed on a stateful
-        // filter
-        // and must not feed the flank tracker a second time.
-        MatchCache cache = _Cache!;
-        if (_EnableMatchCache && cache.TryGet(packet.Id, out bool cached))
+        // filter and must not feed the flank tracker a second time.
+        MatchCache? cache = _Cache;
+        if (_EnableMatchCache && cache is not null && cache.TryGet(packet.Id, out bool cached))
         {
             matched = cached;
             failure = null;
             return true;
         }
 
-        // Stateful filters (flank) are only correct when packets arrive in ascending order, because the tracker carries
-        // state from one packet to the next. Going backwards poisons the filter until ResetState instead of returning a
-        // verdict computed from the wrong history.
+        // Stateful filters (flank) require valid ascending packet ids, because the tracker carries state from one
+        // packet to the next. Unassigned/invalid ids or backwards ids poison the filter until ResetState instead of
+        // producing verdicts from broken history.
         int packetId = packet.Id.Value;
-        if (IsStateful && packetId < _HighestEvaluatedId)
+        if (IsStateful)
         {
-            return _Poison(FilterError.OutOfOrder(packetId, _HighestEvaluatedId), out matched, out failure);
+            if (!packet.Id.IsValid)
+            {
+                return _Poison(
+                    FilterError.Runtime("Stateful filter requires a valid packet ID."), out matched, out failure);
+            }
+
+            if (packetId < _HighestEvaluatedId)
+            {
+                return _Poison(FilterError.OutOfOrder(packetId, _HighestEvaluatedId), out matched, out failure);
+            }
         }
 
         // Evaluate. The eval context is reused for every packet (no per-packet allocation); the outer finally always
@@ -484,7 +495,7 @@ public sealed class Filter : IFilter
             }
 
             // Success: remember the verdict and advance the highest evaluated id (used by the ascending-order guard).
-            if (_EnableMatchCache)
+            if (_EnableMatchCache && cache is not null)
             {
                 cache.Store(packet.Id, result);
             }
@@ -552,18 +563,20 @@ public sealed class Filter : IFilter
     /// </summary>
     internal bool TryGetCachedVerdict(PacketId packetId, out bool matched)
     {
-        if (IsAlwaysMatch || PoisonError is not null || !_EnableMatchCache)
+        MatchCache? cache = _Cache;
+        if (IsAlwaysMatch || PoisonError is not null || !_EnableMatchCache || cache is null)
         {
             matched = false;
             return false;
         }
 
-        return _Cache!.TryGet(packetId, out matched);
+        return cache.TryGet(packetId, out matched);
     }
 
     /// <summary>
     /// Records a verdict decided by an equivalent evaluator (the session's skip-parse pre-check), with the bookkeeping
     /// of a successful <see cref="TryIsMatch{TIndex}"/>: match cache and highest evaluated id.
+    /// Ignored when this filter is poisoned or <paramref name="packetId"/> is invalid.
     /// </summary>
     /// <exception cref="InvalidOperationException">On a stateful or always-match filter (caller bug).</exception>
     internal void RecordVerdict(PacketId packetId, bool matched)
@@ -573,9 +586,14 @@ public sealed class Filter : IFilter
             throw new InvalidOperationException("External verdicts are only valid for stateless compiled filters.");
         }
 
-        if (_EnableMatchCache)
+        if (PoisonError is not null || !packetId.IsValid)
         {
-            _Cache!.Store(packetId, matched);
+            return;
+        }
+
+        if (_EnableMatchCache && _Cache is MatchCache cache)
+        {
+            cache.Store(packetId, matched);
         }
 
         if (packetId.Value > _HighestEvaluatedId)
@@ -586,13 +604,14 @@ public sealed class Filter : IFilter
 
     /// <summary>
     /// A tree-free observer with this filter's verdicts, compiled from the retained program (no re-parse), or null when
-    /// equivalence does not hold by construction: always-match, stateful, scoped, <c>matches</c> (a regex can time out
-    /// on a term the field-tree filter short-circuits), or an observer compile refusal (for example a protocol without
-    /// a container field).
+    /// equivalence does not hold by construction: always-match, stateful, scoped, backtracking <c>matches</c> (which
+    /// can time out on a term the field-tree filter short-circuits; linear-time
+    /// <see cref="RegexOptions.NonBacktracking"/> patterns never time out and are allowed), or an observer compile
+    /// refusal (for example a protocol without a container field).
     /// </summary>
     internal FilterObserver? CreatePrecheckObserver()
     {
-        if (IsAlwaysMatch || IsStateful || _UsesRegex || (_Program!.Features & FilterFeature.Scope) != 0)
+        if (IsAlwaysMatch || IsStateful || _UsesBacktrackingRegex || (_Program!.Features & FilterFeature.Scope) != 0)
         {
             return null;
         }
@@ -618,7 +637,7 @@ public sealed class Filter : IFilter
 
         PoisonError = null;
         _HighestEvaluatedId = -1;
-        _Cache!.Clear();
+        _Cache?.Clear();
         _Compiled?.ResetState();
     }
 
@@ -637,11 +656,44 @@ public sealed class Filter : IFilter
     {
         ArgumentNullException.ThrowIfNull(stack);
 
+        if (FilterLimits.CheckExpressionLength(Expression, stack) is { } lengthError)
+        {
+            derived = null;
+            failure = lengthError;
+            return false;
+        }
+
         if (IsAlwaysMatch)
         {
             derived = AlwaysMatch;
             failure = null;
             return true;
+        }
+
+        LimitValue nestingLimit = FilterLimits.Read(FilterLimits.Nesting, stack);
+        if (_Program!.MaxDepth > nestingLimit.Ceiling)
+        {
+            derived = null;
+            failure = FilterError.Syntax(
+                FilterLimits.Nesting.HitMessage(
+                    Invariant($"Expression nests deeper than {nestingLimit.Value} levels (level {_Program.MaxDepth})"),
+                    nestingLimit),
+                0,
+                Expression.Length);
+            return false;
+        }
+
+        LimitValue termLimit = FilterLimits.Read(FilterLimits.Terms, stack);
+        if (_Program.TermCount > termLimit.Ceiling)
+        {
+            derived = null;
+            failure = FilterError.Syntax(
+                FilterLimits.Terms.HitMessage(
+                    Invariant($"Expression has more than {termLimit.Value} terms (term {_Program.TermCount}). Use a set for long value lists"),
+                    termLimit),
+                0,
+                Expression.Length);
+            return false;
         }
 
         // Keep the caller's cache policy across rebinds (forward-only convert stays forward-only). Only the cache
@@ -650,7 +702,7 @@ public sealed class Filter : IFilter
         // name
         // callback is irrelevant because the program is not parsed again.
         FilterCompileOptions deriveOptions = new() { EnableMatchCache = _EnableMatchCache };
-        FilterResult<Filter> result = _Bind(Expression, _Program!, stack, deriveOptions);
+        FilterResult<Filter> result = _Bind(Expression, _Program, stack, deriveOptions);
         if (result.TryGetValue(out Filter? filter))
         {
             derived = filter;
@@ -771,15 +823,20 @@ public sealed class Filter : IFilter
             enableMatchCache);
     }
 
-    /// <summary>Whether any node of the tree is a <c>matches</c> predicate, including a flank <c>when:</c> gate and
-    /// scope bodies.</summary>
-    private static bool _ContainsMatches(FilterNode node) => node switch
+    /// <summary>
+    /// Whether any node of the tree is a backtracking <c>matches</c> predicate (not compiled with
+    /// <see cref="RegexOptions.NonBacktracking"/>), including inside a flank <c>when:</c> gate or scope body.
+    /// Linear-time non-backtracking patterns never time out and are eligible for skip-parse pre-checking.
+    /// </summary>
+    private static bool _ContainsBacktrackingMatches(FilterNode node) => node switch
     {
-        StringPredicateNode text => text.Op == StringOp.Matches,
-        NotNode not => _ContainsMatches(not.Operand),
-        LogicalNode logical => _ContainsMatches(logical.Left) || _ContainsMatches(logical.Right),
-        FlankNode { When: FilterNode gate } => _ContainsMatches(gate),
-        ScopeNode scope => _ContainsMatches(scope.Body),
+        StringPredicateNode text => text.Op == StringOp.Matches
+            && (text.Regex is null || (text.Regex.Options & RegexOptions.NonBacktracking) == 0),
+        NotNode not => _ContainsBacktrackingMatches(not.Operand),
+        LogicalNode logical => _ContainsBacktrackingMatches(logical.Left)
+            || _ContainsBacktrackingMatches(logical.Right),
+        FlankNode { When: FilterNode gate } => _ContainsBacktrackingMatches(gate),
+        ScopeNode scope => _ContainsBacktrackingMatches(scope.Body),
         _ => false,
     };
 

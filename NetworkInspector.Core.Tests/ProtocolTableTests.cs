@@ -198,6 +198,7 @@ internal sealed class ProtocolTableTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-TABLES-GUARDS")]
     public void Bytes_WrongKeyType_ThrowsOnRegister()
     {
         ProtocolTable table = _CreateTable(ProtocolTableKeyType.Bool);
@@ -207,6 +208,7 @@ internal sealed class ProtocolTableTests
     // === Bool table ===
 
     [Test]
+    [Property("Card", "TEST-STACK-TABLES-DISPATCH")]
     public async Task Bool_RegisterLookupGetAllAndIter()
     {
         ProtocolTable table = _CreateTable(ProtocolTableKeyType.Bool);

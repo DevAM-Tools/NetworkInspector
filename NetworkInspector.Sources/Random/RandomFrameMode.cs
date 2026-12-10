@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Random;
@@ -51,7 +51,7 @@ public enum RandomFrameMode
     /// <summary>
     /// Generate Ethernet/IPv6/UDP frames with random addresses, ports, and payload.
     /// Fully well-formed: correct EtherType, IPv6 version/payload length/next-header,
-    /// and UDP length.  UDP checksum is set to zero.
+    /// UDP length, and RFC 8200 pseudo-header checksum (0 mapped to 0xFFFF).
     /// </summary>
     UdpIPv6 = 5,
 

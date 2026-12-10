@@ -156,6 +156,7 @@ internal sealed class ValueCacheTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-ENGINE-GUARDS")]
     public async Task Ctor_EmptyConfigWithoutRecordAllFields_Throws()
     {
         (Stack? stack, ValueCacheExerciseProtocol _, ProtocolId _) = _BuildExerciseStack();

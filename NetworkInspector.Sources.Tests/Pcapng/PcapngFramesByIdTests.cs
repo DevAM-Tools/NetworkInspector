@@ -14,6 +14,7 @@ internal sealed class PcapngFramesByIdTests
     #region Identical
 
     [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-FILE")]
     [MethodDataSource(typeof(PcapngRandomAccessEquivalenceTests), nameof(PcapngRandomAccessEquivalenceTests.Corpus))]
     public async Task BatchEqualsPerIdReadsForEveryBackendScanModeAndOrder(string name, byte[] data)
     {

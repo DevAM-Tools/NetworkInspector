@@ -30,7 +30,7 @@ internal sealed class SettingsSaveSparseTests
 
     #region Sparse files
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-SAVE-SPARSE")]
     public async Task OnlyNonDefaultValuesAreWrittenAndGroupsWithoutContentHaveNoFile()
     {
         using SettingsTempFolder folder = new();

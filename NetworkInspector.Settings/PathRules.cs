@@ -220,10 +220,17 @@ internal static class PathRules
                     return false;
                 }
 
-                if (rest.StartsWith("UNC", StringComparison.OrdinalIgnoreCase)
-                    && rest.Length > 3 && _IsWinSep(rest[3]))
+                if (rest.StartsWith("UNC", StringComparison.OrdinalIgnoreCase))
                 {
-                    return _HasServerAndShare(rest[4..]);
+                    if (rest.Length == 3)
+                    {
+                        return false;
+                    }
+
+                    if (_IsWinSep(rest[3]))
+                    {
+                        return _HasServerAndShare(rest[4..]);
+                    }
                 }
 
                 // Drive form \\?\C:\... or other non-empty device namespace (e.g. \\?\Volume{...}\...).

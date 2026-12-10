@@ -19,10 +19,13 @@ public enum JobFailureCode : byte
     /// <summary>The manager stops or was disposed and starts no new jobs.</summary>
     NotAccepting,
 
-    /// <summary>The request breaks a rule of <see cref="JobRequest"/> (a name empty or too long, or an instance not of
-    /// the form
-    /// <c>kind:instance</c>).</summary>
+    /// <summary>The request breaks a rule of <see cref="JobRequest"/> (a name empty, too long, or containing forbidden
+    /// controls, or an instance not of the form <c>kind:instance</c>).</summary>
     InvalidRequest,
+
+    /// <summary>Starting the job would exceed <see cref="JobsLimits.MaxQueued"/> while
+    /// <see cref="JobsLimits.MaxActive"/> is full.</summary>
+    LimitExceeded,
 }
 
 /// <summary>A refused request: the code for programs and one English sentence for people.</summary>

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -13,6 +13,7 @@ internal sealed class LengthPrefixDetectorTests
     #region Constructor validation
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-PDU-GUARDS")]
     public async Task Ctor_RejectsLengthSizeOtherThan_1_2_4()
     {
         await Assert.That(() => new LengthPrefixDetector(0, 3))
@@ -65,6 +66,7 @@ internal sealed class LengthPrefixDetectorTests
     #region Length-field-only header (headerSize=0 default)
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-PDU-DETECTORS")]
     public async Task Detect_DefaultHeader_BigEndian_2Byte()
     {
         // 2-byte BE length at offset 0, payload follows

@@ -76,17 +76,26 @@ button, input, select, textarea {
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  transition: none;
 }
 
 /* Only a control that can act lights up under the pointer; a disabled one keeps its muted look, and its tooltip gives the reason.
-   :where keeps the specificity of a plain :hover, so the pressed and armed rules below still win over the hover fill. */
+   :where keeps the specificity of a plain :hover/:active, so the pressed and armed rules below still win over the hover fill. */
 .ni-icon-button:hover:where(:not([aria-disabled="true"])) {
   background: var(--hover);
+}
+
+.ni-icon-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-icon-button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--on-fill);
+}
+
+.ni-icon-button[aria-pressed="true"]:active:where(:not([aria-disabled="true"])) {
+  background: var(--accent-active);
 }
 
 .ni-icon-button[aria-disabled="true"] {
@@ -112,8 +121,14 @@ button, input, select, textarea {
   color: var(--on-fill);
 }
 
-/* Text buttons. */
+.ni-icon-button.ni-destructive[aria-pressed="true"]:active:where(:not([aria-disabled="true"])) {
+  border-color: var(--danger-active);
+  background: var(--danger-active);
+}
+
+/* Text buttons: never narrower than the target floor either (a one-letter label). */
 .ni-button {
+  min-width: var(--target);
   min-height: max(var(--control), var(--target));
   padding: var(--space-4) var(--space-12);
   border: var(--border) solid var(--line);
@@ -121,16 +136,56 @@ button, input, select, textarea {
   background: var(--panel3);
   color: var(--text);
   cursor: pointer;
+  transition: none;
 }
 
-/* Like an icon button: a disabled text button keeps its look under the pointer, at the specificity of a plain :hover. */
+/* Like an icon button: a disabled text button keeps its look under the pointer, at the specificity of a plain :hover/:active. */
 .ni-button:hover:where(:not([aria-disabled="true"])) {
   background: var(--hover);
 }
 
-/* A text button is never narrower than the target floor either (a one-letter label). */
-.ni-button {
-  min-width: var(--target);
+.ni-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
+}
+
+/* Primary and destructive fill buttons: distinct hover and active fills, muted when aria-disabled. */
+.ni-button.ni-button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.ni-button.ni-button-primary:hover:where(:not([aria-disabled="true"])) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.ni-button.ni-button-primary:active:where(:not([aria-disabled="true"])) {
+  border-color: var(--accent-active);
+  background: var(--accent-active);
+}
+
+.ni-button.ni-destructive-fill {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-fill);
+}
+
+.ni-button.ni-destructive-fill:hover:where(:not([aria-disabled="true"])) {
+  border-color: var(--danger-hover);
+  background: var(--danger-hover);
+}
+
+.ni-button.ni-destructive-fill:active:where(:not([aria-disabled="true"])) {
+  border-color: var(--danger-active);
+  background: var(--danger-active);
+}
+
+.ni-button[aria-disabled="true"] {
+  border-color: var(--line);
+  background: var(--panel3);
+  color: var(--muted);
+  cursor: default;
 }
 
 /* The one tooltip of the document. Line breaks of the text show (pre-line), a long word breaks anywhere, and the box never takes

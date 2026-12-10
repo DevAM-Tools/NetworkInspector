@@ -55,7 +55,7 @@ internal sealed class SettingGroupTests
         await Assert.That(group.CopySettings().Select(static setting => setting.Name)).IsEquivalentTo(["a.one", "a.two"]);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-GROUPS")]
     public async Task SettingsAreListedInRegistrationOrder()
     {
         SettingGroup group = new("test", "Test");

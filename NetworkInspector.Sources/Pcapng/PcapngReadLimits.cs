@@ -209,16 +209,6 @@ internal sealed class PcapngReadLimits
         Invariant($"Section {sectionIndex} declares more than the {SectionInfo.MaxInterfaceCount} interfaces a section can ")
         + "address; the interface block was ignored and packets that name it are skipped.";
 
-    /// <summary>The one report of an interface whose clock 64-bit timestamps cannot hold.</summary>
-    /// <param name="sectionIndex">The section of the interface.</param>
-    /// <param name="interfaceIndex">The interface index in its section.</param>
-    /// <param name="rawResolution">The raw <c>if_tsresol</c> byte.</param>
-    /// <returns>The sentence; the packets of the interface are then counted without a report each.</returns>
-    internal static string UnsupportedTimestampResolutionMessage(int sectionIndex, int interfaceIndex,
-        byte rawResolution) =>
-        Invariant($"Interface {interfaceIndex} of section {sectionIndex} declares if_tsresol 0x{rawResolution:X2}, a resolution ")
-        + "that 64-bit timestamps cannot hold; its packets are skipped and only counted.";
-
     /// <summary>A byte count in the unit form of the byte limits (<c>200 MiB</c>, <c>1234 B</c>).</summary>
     /// <param name="bytes">A non-negative byte count.</param>
     /// <returns>The text.</returns>

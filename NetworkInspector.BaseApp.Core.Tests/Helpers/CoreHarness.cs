@@ -45,7 +45,12 @@ internal sealed class CoreHarness : IAsyncDisposable
         Targets = new TargetRegistry(new Dictionary<string, LocalText>(), new Dictionary<string, string>(), Messages);
         Containment = new PluginContainment(LimitOf(PluginLimits.AbandonedCalls), LimitOf(PluginLimits.CallTimeout),
             PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), Messages, static name => name);
-        Jobs = new JobManager(Time, LimitOf(JobsLimits.EndedKept));
+        Jobs = new JobManager(
+            Time,
+            LimitOf(JobsLimits.EndedKept),
+            LimitOf(JobsLimits.MaxActive),
+            LimitOf(JobsLimits.MaxQueued),
+            BaseAppLimits.ChangeHint);
         Status.AttachMessages(Messages);
         Services = new BaseServices(Identity, mode, Messages, Jobs, Texts, Status, Commands,
             new ReadPaging(LimitOf(BaseAppLimits.AgentPageRows), LimitOf(BaseAppLimits.AgentPageDataSize), BaseJson

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Settings.Tests;
@@ -16,7 +16,7 @@ internal sealed class EnumSettingMetadataTests
             () => EnumSettingMetadata.FromPairs(null!));
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-ENUM-METADATA")]
     public async Task FromPairsCreatesMetadata()
     {
         EnumSettingMetadata meta = EnumSettingMetadata.FromPairs(

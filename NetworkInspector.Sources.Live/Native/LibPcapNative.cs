@@ -46,9 +46,17 @@ internal sealed unsafe class LibPcapNative : IPcapNative
     /// <summary>macOS/Darwin <c>AF_LINK</c> link-layer address family. Format fact.</summary>
     private const ushort _AfLinkMacOs = 18;
 
+    /// <summary>Process-wide lock serializing non-reentrant <c>pcap_compile</c> and subsequent <c>pcap_geterr</c>
+    /// calls on older <c>libpcap</c> builds.</summary>
+    private static readonly Lock _CompileLock = new();
+
     /// <summary>Process-wide lazy singleton; loads the host library only when live capture is actually
     /// requested.</summary>
     private static readonly Lazy<LibPcapNative> _Instance = new(static () => new LibPcapNative());
+
+    /// <summary>Byte size of <see cref="NativePcapStatStruct"/> (24 bytes, covering Windows Npcap's 6-field
+    /// <c>struct pcap_stat</c>).</summary>
+    internal static int NativePcapStatStructSize => sizeof(NativePcapStatStruct);
 
     /// <summary>Returns the lazy singleton native adapter.</summary>
     internal static LibPcapNative Instance => _Instance.Value;
@@ -84,13 +92,17 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         public nint Instructions;
     }
 
-    /// <summary>Native <c>struct pcap_stat</c> layout (<c>ps_recv</c>, <c>ps_drop</c>, <c>ps_ifdrop</c>).</summary>
+    /// <summary>Native <c>struct pcap_stat</c> layout covering both POSIX 3-field (12 B) and Windows Npcap 6-field
+    /// (24 B) structs so <c>pcap_stats</c> never overflows the stack on Windows.</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePcapStatStruct
     {
         public uint Received;
         public uint Dropped;
         public uint InterfaceDropped;
+        public uint Captured;
+        public uint Sent;
+        public uint NetDropped;
     }
 
     #endregion
@@ -106,6 +118,7 @@ internal sealed unsafe class LibPcapNative : IPcapNative
     private readonly delegate* unmanaged[Cdecl]<nint, int, int> _SetBufferSize;
     private readonly delegate* unmanaged[Cdecl]<nint, int, int> _SetImmediateMode;
     private readonly delegate* unmanaged[Cdecl]<nint, int, int> _SetTstampPrecision;
+    private readonly delegate* unmanaged[Cdecl]<nint, int> _GetTstampPrecision;
     private readonly delegate* unmanaged[Cdecl]<nint, int, byte*, int> _SetNonBlock;
     private readonly delegate* unmanaged[Cdecl]<nint, int> _Activate;
     private readonly delegate* unmanaged[Cdecl]<nint, int> _DataLink;
@@ -176,6 +189,11 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         if (NativeLibrary.TryGetExport(libHandle, "pcap_set_tstamp_precision", out nint pNano))
         {
             _SetTstampPrecision = (delegate* unmanaged[Cdecl]<nint, int, int>)pNano;
+        }
+
+        if (NativeLibrary.TryGetExport(libHandle, "pcap_get_tstamp_precision", out nint pGetNano))
+        {
+            _GetTstampPrecision = (delegate* unmanaged[Cdecl]<nint, int>)pGetNano;
         }
 
         if (NativeLibrary.TryGetExport(libHandle, "pcap_dlt_to_linktype", out nint pDltToLink))
@@ -317,6 +335,12 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         _SetTstampPrecision is not null && _SetTstampPrecision(handle, _PcapTstampPrecisionNano) == 0;
 
     /// <inheritdoc/>
+    public bool IsNanoPrecisionActive(nint handle, bool requestedNano) =>
+        _GetTstampPrecision is not null
+            ? _GetTstampPrecision(handle) == _PcapTstampPrecisionNano
+            : requestedNano;
+
+    /// <inheritdoc/>
     public bool TrySetNonBlock(nint handle, bool nonBlocking, out string? errorMessage)
     {
         if (_SetNonBlock is null)
@@ -362,9 +386,23 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         {
             fixed (byte* filterPtr = filterUtf8NullTerminated)
             {
-                if (_Compile(handle, &program, filterPtr, 1, _PcapNetmaskUnknown) != 0)
+                // Thread safety: libpcap's yacc/lex BPF compiler is not guaranteed reentrant across concurrent
+                // threads on older libpcap builds; serialize _Compile and its error read under _CompileLock.
+                int compileRc;
+                string? compileError = null;
+                lock (_CompileLock)
                 {
-                    errorMessage = GetError(handle);
+                    compileRc = _Compile(handle, &program, filterPtr, 1, _PcapNetmaskUnknown);
+                    if (compileRc != 0)
+                    {
+                        compileError = GetError(handle);
+                    }
+                }
+
+                if (compileRc != 0)
+                {
+                    errorMessage = compileError
+                        ?? "Unknown native libpcap error.";
                     return false;
                 }
 

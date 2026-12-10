@@ -54,45 +54,77 @@ internal sealed record NuspecFacts(string? LicenseExpression, string? LicenseFil
         {
             using XmlReader reader = XmlReader.Create(nuspecPath, settings);
 
-            // ReadElementContentAsString moves to the node after the element, so after a read value the loop must not
-            // call
-            // Read again (that would skip a directly following element); every other node advances with Read.
+            // Only read direct children of <package>/<metadata> (depth 2) so nested elements with colliding local
+            // names (such as inside <dependencies>) cannot overwrite package metadata.
+            bool inPackage = false;
+            bool inMetadata = false;
             _ = reader.Read();
             while (!reader.EOF)
             {
-                if (reader.NodeType != XmlNodeType.Element || !_IsFact(reader.LocalName))
+                if (reader.NodeType == XmlNodeType.Element)
                 {
-                    _ = reader.Read();
-                    continue;
+                    if (reader.Depth == 0)
+                    {
+                        inPackage = reader.LocalName == "package" && !reader.IsEmptyElement;
+                        inMetadata = false;
+                        _ = reader.Read();
+                        continue;
+                    }
+
+                    if (reader.Depth == 1 && inPackage)
+                    {
+                        inMetadata = reader.LocalName == "metadata" && !reader.IsEmptyElement;
+                        _ = reader.Read();
+                        continue;
+                    }
+
+                    if (reader.Depth == 2 && inPackage && inMetadata && _IsFact(reader.LocalName))
+                    {
+                        // ReadElementContentAsString advances past the element's end tag, so do not call Read again.
+                        string name = reader.LocalName;
+                        string? type = reader.GetAttribute("type");
+                        string value = reader.ReadElementContentAsString().Trim();
+                        switch (name)
+                        {
+                            case "license" when type == "expression":
+                                expression = value;
+                                break;
+                            case "license" when type == "file":
+                                file = value;
+                                break;
+                            case "copyright":
+                                copyright = value;
+                                break;
+                            case "authors":
+                                authors = value;
+                                break;
+                            case "projectUrl":
+                                projectUrl = value;
+                                break;
+                            case "licenseUrl":
+                                licenseUrl = value;
+                                break;
+                            default:
+                                break;
+                        }
+
+                        continue;
+                    }
+                }
+                else if (reader.NodeType == XmlNodeType.EndElement)
+                {
+                    if (reader.Depth == 1 && reader.LocalName == "metadata")
+                    {
+                        inMetadata = false;
+                    }
+                    else if (reader.Depth == 0 && reader.LocalName == "package")
+                    {
+                        inPackage = false;
+                        inMetadata = false;
+                    }
                 }
 
-                // The license element tells by its type attribute whether it holds an expression or a file path.
-                string name = reader.LocalName;
-                string? type = reader.GetAttribute("type");
-                string value = reader.ReadElementContentAsString().Trim();
-                switch (name)
-                {
-                    case "license" when type == "expression":
-                        expression = value;
-                        break;
-                    case "license" when type == "file":
-                        file = value;
-                        break;
-                    case "copyright":
-                        copyright = value;
-                        break;
-                    case "authors":
-                        authors = value;
-                        break;
-                    case "projectUrl":
-                        projectUrl = value;
-                        break;
-                    case "licenseUrl":
-                        licenseUrl = value;
-                        break;
-                    default:
-                        break;
-                }
+                _ = reader.Read();
             }
         }
         catch (XmlException exception)

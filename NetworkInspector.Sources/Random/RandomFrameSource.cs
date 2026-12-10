@@ -136,9 +136,14 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// <see cref="FrameById"/> never reads or moves it.
     /// </summary>
     private volatile int _FrameIndex;
+
+    /// <summary>Per-stream O(1) sequential cursors for TCP stream modes; cleared on completion or disposal.</summary>
     private volatile Dictionary<int, TcpStreamFrameBuilder.Cursor>? _TcpCursors;
 
-    /// <summary>Whether <see cref="Start"/> has been called.</summary>
+    /// <summary>Atomic start latch (0 = not started, 1 = starting/started).</summary>
+    private int _StartLatch;
+
+    /// <summary>Whether <see cref="Start"/> has completed and published startup state.</summary>
     private volatile bool _Started;
 
     /// <summary>Atomic dispose latch (0 = live, 1 = disposed).</summary>
@@ -156,8 +161,12 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// <summary>Ethernet interface registered in Start.</summary>
     private FrameInterfaceId _InterfaceId;
 
-    /// <summary>Precomputed frame layout for TCP stream modes (null for other modes).</summary>
-    private TcpStreamLayout? _TcpStreamLayout;
+    /// <summary>Immutable precomputed frame layout for TCP stream modes (<see langword="null"/> for other modes),
+    /// initialized eagerly at construction so <see cref="EstimatedFrameCount"/> is stable and tear-free.</summary>
+    private readonly TcpStreamLayout? _TcpStreamLayout =
+        options is { Mode: RandomFrameMode.TcpStreamIPv4 or RandomFrameMode.TcpStreamIPv6 }
+            ? new TcpStreamLayout(options.TcpStreamOptions)
+            : null;
 
     #endregion
 
@@ -209,50 +218,53 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
         ObjectDisposedException.ThrowIf(_Disposed != 0, this);
-        if (_Started)
+        ArgumentNullException.ThrowIfNull(registry);
+        if (Interlocked.CompareExchange(ref _StartLatch, 1, 0) != 0)
         {
             throw new InvalidOperationException("The source has already been started.");
         }
-        ArgumentNullException.ThrowIfNull(registry);
 
-        // Options were validated at construction time; re-validate is unnecessary.
-
-        _SourceId = sourceId;
-        _Registry = registry;
-        _FrameIndex = 0;
-
-        // Resolve seed: use configured value or derive one from the clock and process id (not cryptographic)
-        _MasterSeed = _Options.Seed ?? _DeriveEntropySeed();
-
-        // Resolve base timestamp: use configured value or current wall clock
-        _BaseTimestamp = _Options.BaseTimestamp ?? _CurrentTimestamp();
-
-        // Register an interface matching the frame mode's link type
-        LinkType linkType = _LinkTypeForMode(_Options.Mode);
-        string ifName = _IsCanMode(_Options.Mode) ? "can0" : "eth0";
-        string ifDescr = _IsCanMode(_Options.Mode)
-            ? "Synthetic SocketCAN interface"
-            : "Synthetic Ethernet interface";
-        _InterfaceId = registry.Register(sourceId, ifName, ifDescr, linkType);
-
-        // Precompute layout for TCP stream modes (stateless — no mutable generator)
-        if (_Options.Mode is RandomFrameMode.TcpStreamIPv4 or RandomFrameMode.TcpStreamIPv6)
+        try
         {
-            _TcpStreamLayout = new TcpStreamLayout(_Options.TcpStreamOptions);
-            _TcpCursors = [];
+            // Resolve seed: use configured value or derive one from the clock and process id (not cryptographic)
+            ulong masterSeed = _Options.Seed
+                ?? _DeriveEntropySeed();
+
+            // Resolve base timestamp: use configured value or current wall clock
+            Timestamp baseTimestamp = _Options.BaseTimestamp
+                ?? _CurrentTimestamp();
+
+            // Register an interface matching the frame mode's link type before publishing startup state.
+            LinkType linkType = _LinkTypeForMode(_Options.Mode);
+            string ifName = _IsCanMode(_Options.Mode)
+                ? "can0"
+                : "eth0";
+            string ifDescr = _IsCanMode(_Options.Mode)
+                ? "Synthetic SocketCAN interface"
+                : "Synthetic Ethernet interface";
+            FrameInterfaceId interfaceId = registry.Register(sourceId, ifName, ifDescr, linkType);
+
+            _SourceId = sourceId;
+            _MasterSeed = masterSeed;
+            _BaseTimestamp = baseTimestamp;
+            _InterfaceId = interfaceId;
+            _FrameIndex = 0;
+            if (_TcpStreamLayout is not null)
+            {
+                _TcpCursors = [];
+            }
+
+            _Registry = registry;
+            // Last on purpose: the volatile write publishes the seed, timestamp, interface id and registry above to any
+            // thread that sees _Started set (FrameById reads them without a lock).
+            _Started = true;
         }
-
-        // Last on purpose: the volatile write publishes the seed, timestamp, interface id and layout above to any
-        // thread
-        // that sees _Started set (FrameById reads them without a lock).
-        _Started = true;
+        catch
+        {
+            Volatile.Write(ref _StartLatch, 0);
+            throw;
+        }
     }
-
-    /// <summary>
-    /// Test seam: sets the next frame index after <see cref="Start"/>.
-    /// Visible to <c>NetworkInspector.Sources.Tests</c> via InternalsVisibleTo.
-    /// </summary>
-    internal void SetFrameIndexForTests(int index) => _FrameIndex = index;
 
     /// <inheritdoc/>
     /// <exception cref="ObjectDisposedException">The source was disposed.</exception>
@@ -306,6 +318,7 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
             Dictionary<int, TcpStreamFrameBuilder.Cursor>? cursors = _TcpCursors;
             if (cursors is null)
             {
+                ObjectDisposedException.ThrowIf(_Disposed != 0, this);
                 return null;
             }
             if (!cursors.TryGetValue(location.StreamIndex, out TcpStreamFrameBuilder.Cursor cursor))
@@ -414,7 +427,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
 
             if (!streamResult.IsSuccess)
             {
-                return null;
+                throw new InvalidOperationException(
+                    Invariant($"RandomFrameSource failed to create TCP stream frame at index {index}: {streamResult.Error}"));
             }
 
             return streamResult.Value;

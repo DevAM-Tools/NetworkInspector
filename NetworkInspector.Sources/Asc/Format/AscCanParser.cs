@@ -137,10 +137,15 @@ internal static class AscCanParser
             busDlc = dlc;
         }
 
-        // Compose the SocketCAN id word: the identifier is masked to 29 bits (CAN_EFF_MASK) so that a malformed or
-        // negative
-        // id column cannot set the EFF/RTR/ERR flag bits; the flags come only from the line's x suffix and frame type.
-        uint socketCanId = canId & 0x1FFFFFFF;
+        // Reject out-of-range CAN identifiers (11-bit standard <= 0x7FF, 29-bit extended <= 0x1FFF_FFFF) instead of
+        // silently masking high bits into a different identifier.
+        uint maxId = isExtended ? 0x1FFFFFFFu : 0x7FFu;
+        if (canId > maxId)
+        {
+            return false;
+        }
+
+        uint socketCanId = canId;
         if (isExtended)
         {
             socketCanId |= _SocketCanEff;

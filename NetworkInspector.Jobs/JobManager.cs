@@ -43,39 +43,83 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>The live value of <see cref="JobsLimits.EndedKept"/>; read once per end.</summary>
     private readonly Limit _EndedKept;
 
+    /// <summary>The live value of <see cref="JobsLimits.MaxActive"/>; <see langword="null"/> uses its
+    /// default.</summary>
+    private readonly Limit? _MaxActive;
+
+    /// <summary>The live value of <see cref="JobsLimits.MaxQueued"/>; <see langword="null"/> uses its
+    /// default.</summary>
+    private readonly Limit? _MaxQueued;
+
+    /// <summary>Optional application-supplied change hint formatter for limit hit sentences.</summary>
+    private readonly Func<LimitDefinition, string>? _ChangeHint;
+
     /// <summary>The job list; Volatile.Read and Interlocked.CompareExchange only.</summary>
     private JobListState _State = JobListState.Empty;
-
-    /// <summary>The last issued id; Interlocked.Increment only.</summary>
-    /// <remarks>Overflow: a long; at a billion starts a second it lasts 292 years, so the increment needs no
-    /// guard.</remarks>
-    private long _NextId;
 
     /// <summary>0/1: the first trim of this manager's life was reported; Interlocked.Exchange only.</summary>
     private int _LimitReported;
 
-    /// <summary>Creates a manager that reads the time from <paramref name="time"/> and keeps ended jobs up to
-    /// <paramref name="endedKept"/>.</summary>
+    /// <summary>
+    /// Creates a manager that reads the time from <paramref name="time"/> and enforces <paramref name="endedKept"/>,
+    /// <paramref name="maxActive"/>, and <paramref name="maxQueued"/>.
+    /// </summary>
     /// <param name="time">The clock of the created, start, and end times and of the rate.</param>
     /// <param name="endedKept">The live value of <see cref="JobsLimits.EndedKept"/>; read at every end, so a change
     /// applies at the next end.</param>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="endedKept"/> follows another definition than
-    /// <see cref="JobsLimits.EndedKept"/>.</exception>
-    public JobManager(TimeProvider time, Limit endedKept)
+    /// <param name="maxActive">Optional live value of <see cref="JobsLimits.MaxActive"/>; <see langword="null"/> uses
+    /// the default of <see cref="JobsLimits.MaxActive"/>.</param>
+    /// <param name="maxQueued">Optional live value of <see cref="JobsLimits.MaxQueued"/>; <see langword="null"/> uses
+    /// the default of <see cref="JobsLimits.MaxQueued"/>.</param>
+    /// <param name="changeHint">Optional formatter returning a change-hint sentence (ending with a period) for limit
+    /// hit messages; <see langword="null"/> uses <see cref="JobsLimits.ChangeHint"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="time"/> or <paramref name="endedKept"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A provided <see cref="Limit"/> follows another definition than its expected
+    /// <see cref="JobsLimits"/> entry.</exception>
+    public JobManager(
+        TimeProvider time,
+        Limit endedKept,
+        Limit? maxActive = null,
+        Limit? maxQueued = null,
+        Func<LimitDefinition, string>? changeHint = null)
     {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(endedKept);
-        if (!ReferenceEquals(endedKept.Definition, JobsLimits.EndedKept))
+        _RequireLimit(endedKept, JobsLimits.EndedKept, nameof(endedKept));
+        if (maxActive is not null)
         {
-            string reason = endedKept.Definition.Key == JobsLimits.EndedKept.Key
-                ? "The limit must use the JobsLimits.EndedKept definition, including its range and unit."
-                : string.Create(CultureInfo.InvariantCulture, $"The limit must be {JobsLimits.EndedKept.Key}, not {endedKept.Definition.Key}.");
-            throw new ArgumentException(reason, nameof(endedKept));
+            _RequireLimit(maxActive, JobsLimits.MaxActive, nameof(maxActive));
+        }
+
+        if (maxQueued is not null)
+        {
+            _RequireLimit(maxQueued, JobsLimits.MaxQueued, nameof(maxQueued));
         }
 
         _Time = time;
         _EndedKept = endedKept;
+        _MaxActive = maxActive;
+        _MaxQueued = maxQueued;
+        _ChangeHint = changeHint;
+    }
+
+    /// <summary>Verifies that <paramref name="limit"/> uses the exact <paramref name="expected"/> definition.</summary>
+    private static void _RequireLimit(Limit limit, LimitDefinition expected, string paramName)
+    {
+        if (ReferenceEquals(limit.Definition, expected))
+        {
+            return;
+        }
+
+        string reason = limit.Definition.Key == expected.Key
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"The limit must use the {expected.Key} definition from JobsLimits, including its range and unit.")
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"The limit must be {expected.Key}, not {limit.Definition.Key}.");
+        throw new ArgumentException(reason, paramName);
     }
 
     #endregion
@@ -86,9 +130,8 @@ public sealed class JobManager : IAsyncDisposable
     /// <param name="request">What the job is; validated here.</param>
     /// <param name="work">The work.</param>
     /// <param name="job">The handle when the method returns <see langword="true"/>.</param>
-    /// <param name="failure"><see cref="JobFailureCode.InvalidRequest"/> or <see cref="JobFailureCode.NotAccepting"/>
-    /// when it returns
-    /// <see langword="false"/>.</param>
+    /// <param name="failure"><see cref="JobFailureCode.InvalidRequest"/>, <see cref="JobFailureCode.NotAccepting"/>,
+    /// or <see cref="JobFailureCode.LimitExceeded"/> when it returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the job was accepted (it may already have ended: cancelled from a
     /// <see cref="Changed"/> handler).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> or <paramref name="work"/> is
@@ -106,9 +149,8 @@ public sealed class JobManager : IAsyncDisposable
     /// <param name="request">What the job is; validated here.</param>
     /// <param name="work">The work.</param>
     /// <param name="job">The handle when the method returns <see langword="true"/>.</param>
-    /// <param name="failure"><see cref="JobFailureCode.InvalidRequest"/> or <see cref="JobFailureCode.NotAccepting"/>
-    /// when it returns
-    /// <see langword="false"/>.</param>
+    /// <param name="failure"><see cref="JobFailureCode.InvalidRequest"/>, <see cref="JobFailureCode.NotAccepting"/>,
+    /// or <see cref="JobFailureCode.LimitExceeded"/> when it returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the job was accepted (it may already have ended).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> or <paramref name="work"/> is
     /// <see langword="null"/>.</exception>
@@ -121,8 +163,8 @@ public sealed class JobManager : IAsyncDisposable
         return _TryStart(request, null, work, out job, out failure);
     }
 
-    /// <summary>Validates, adds as Pending, raises Changed, publishes Running, raises Changed, hands the work to its
-    /// thread.</summary>
+    /// <summary>Validates, admits into an active slot or FIFO queue, raises Changed, and dispatches ready
+    /// work.</summary>
     /// <param name="request">What the job is.</param>
     /// <param name="work">The asynchronous work, or <see langword="null"/> for a blocking job.</param>
     /// <param name="blockingWork">The blocking work, or <see langword="null"/> for an asynchronous job.</param>
@@ -139,30 +181,33 @@ public sealed class JobManager : IAsyncDisposable
             return false;
         }
 
-        // Add as Pending. The accepting check and the add are one CompareExchange, so a stop that published Accepting =
-        // false
-        // either has this job in its snapshot (and cancels it) or this start is refused.
-        JobId id = new(Interlocked.Increment(ref _NextId));
-        JobEntry entry = new(this, id, request, _Time.GetUtcNow(), work, blockingWork, new JobProgress(_Time));
-        if (!_TryAdd(entry))
+        // Fast reject when already stopping before allocating a JobEntry or CancellationTokenSource.
+        if (!Volatile.Read(ref _State).Accepting)
         {
             failure = new JobFailure(JobFailureCode.NotAccepting, "The job manager is stopping and starts no new jobs.");
             job = null;
             return false;
         }
 
+        if (!_TryAdmit(request, work, blockingWork, out JobEntry? entry, out bool runImmediately,
+            out ImmutableArray<JobEntry> promoted, out failure))
+        {
+            job = null;
+            return false;
+        }
+
         _RaiseChanged();
 
-        // Invariant: Running is published before the thread or the pool item exists, so a very short job can never
-        // reach its
-        // end state first and then be overwritten. A cancel from a Changed handler above wins this race: the switch
-        // fails,
-        // the work is never called, and the job is already in the ended list.
-        if (entry.TryBeginRunning(_Time.GetUtcNow(), _Time.GetTimestamp()))
+        if (runImmediately)
         {
-            _BumpVersion();
-            _RaiseChanged();
-            _Dispatch(entry);
+            ImmutableArray<JobEntry> batch = promoted.IsEmpty
+                ? [entry]
+                : promoted.Add(entry);
+            _DispatchBatch(batch);
+        }
+        else if (!promoted.IsEmpty)
+        {
+            _DispatchBatch(promoted);
         }
 
         job = entry.Handle;
@@ -171,9 +216,9 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// The request rules: UiName, Kind, Owner 1 to 200 characters and not white space; Description not null; CountUnit
-    /// null or
-    /// 1 to 200 characters; Instance null or of the form <c>kind:instance</c> (<see cref="_IsInstanceForm"/>).
+    /// The request rules: UiName, Kind, Owner 1 to 200 Unicode scalar values, not whitespace-only, without control or
+    /// bidi characters; Description not null and without control characters other than line breaks; CountUnit null or
+    /// valid name; Instance null or of the form <c>kind:instance</c> (<see cref="_IsInstanceForm"/>).
     /// </summary>
     /// <param name="request">The request to check.</param>
     /// <param name="failure">An <see cref="JobFailureCode.InvalidRequest"/> naming the first broken rule when the
@@ -183,31 +228,29 @@ public sealed class JobManager : IAsyncDisposable
     private static bool _TryValidate(JobRequest request, [NotNullWhen(false)] out JobFailure? failure)
     {
         // Security: the names come from callers (plugins, agents through commands) and end up in thread names,
-        // messages, and
-        // UI rows. Bounding them keeps one request from filling those with megabytes; the sessions copy the same bound.
-        string? message = null;
-        if (!_IsName(request.UiName))
+        // messages, and UI rows. Bounding them and forbidding control/bidi characters prevents memory bloat and
+        // single-line spoofing.
+        string? message = _CheckName(request.UiName, "The job name")
+            ?? _CheckName(request.Kind, "The job kind")
+            ?? _CheckName(request.Owner, "The job owner");
+
+        if (message is null)
         {
-            message = "The job name must have 1 to 200 characters.";
+            if (request.Description is null)
+            {
+                message = "The job description must not be null.";
+            }
+            else if (!_IsValidDescription(request.Description))
+            {
+                message = "The job description must not contain control characters other than line breaks.";
+            }
+            else if (request.CountUnit is not null)
+            {
+                message = _CheckName(request.CountUnit, "The count unit");
+            }
         }
-        else if (!_IsName(request.Kind))
-        {
-            message = "The job kind must have 1 to 200 characters.";
-        }
-        else if (!_IsName(request.Owner))
-        {
-            message = "The job owner must have 1 to 200 characters.";
-        }
-        else if (request.Description is null)
-        {
-            message = "The job description must not be null.";
-        }
-        else if (request.CountUnit is not null && (request.CountUnit.Length == 0 || request.CountUnit.Length
-            > _MaxNameLength))
-        {
-            message = "The count unit must have 1 to 200 characters.";
-        }
-        else if (request.Instance is not null && !_IsInstanceForm(request.Instance))
+
+        if (message is null && request.Instance is not null && !_IsInstanceForm(request.Instance))
         {
             message = "The job instance must have the form kind:instance: a lower-case letter and up to 63 lower-case letters and digits, "
                 + "a colon, and 1 to 128 letters, digits, dots, dashes, or underscores.";
@@ -219,11 +262,92 @@ public sealed class JobManager : IAsyncDisposable
         return failure is null;
     }
 
-    /// <summary>Whether a name has 1 to 200 characters and is not only white space.</summary>
-    /// <param name="name">The name; <see langword="null"/> is refused (a caller may pass null despite the
-    /// annotation).</param>
-    /// <returns><see langword="true"/> for a valid name.</returns>
-    private static bool _IsName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= _MaxNameLength;
+    /// <summary>Checks a single-line name field (1 to 200 Unicode scalar values, non-whitespace, no control/bidi
+    /// characters).</summary>
+    /// <param name="value">The candidate value.</param>
+    /// <param name="fieldPhrase">The field phrase (for example <c>The job name</c>).</param>
+    /// <returns><see langword="null"/> when valid; otherwise the single-line rule message.</returns>
+    private static string? _CheckName(string? value, string fieldPhrase)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{fieldPhrase} must have 1 to 200 characters.");
+        }
+
+        ReadOnlySpan<char> span = value.AsSpan();
+        int index = 0;
+        int scalarCount = 0;
+        while (index < span.Length)
+        {
+            char c = span[index];
+            int step;
+            if (c < 0x80)
+            {
+                if (JobText.IsForbiddenAscii(c, allowNewlines: false))
+                {
+                    return string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{fieldPhrase} must not contain control or line-break characters.");
+                }
+
+                step = 1;
+            }
+            else
+            {
+                OperationStatus status = Rune.DecodeFromUtf16(span[index..], out Rune rune, out int consumed);
+                if (status != OperationStatus.Done || JobText.IsForbiddenNonAsciiRune(rune))
+                {
+                    return string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{fieldPhrase} must not contain control or line-break characters.");
+                }
+
+                step = consumed;
+            }
+
+            scalarCount++;
+            if (scalarCount > _MaxNameLength)
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"{fieldPhrase} must have 1 to 200 characters.");
+            }
+
+            index += step;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a description contains only allowed characters (CR/LF permitted; all other Cc controls,
+    /// U+2028/U+2029, bidi controls, and unpaired surrogates forbidden).</summary>
+    private static bool _IsValidDescription(string description)
+    {
+        ReadOnlySpan<char> span = description.AsSpan();
+        int index = 0;
+        while (index < span.Length)
+        {
+            char c = span[index];
+            if (c < 0x80)
+            {
+                if (JobText.IsForbiddenAscii(c, allowNewlines: true))
+                {
+                    return false;
+                }
+
+                index++;
+                continue;
+            }
+
+            OperationStatus status = Rune.DecodeFromUtf16(span[index..], out Rune rune, out int consumed);
+            if (status != OperationStatus.Done || JobText.IsForbiddenNonAsciiRune(rune))
+            {
+                return false;
+            }
+
+            index += consumed;
+        }
+
+        return true;
+    }
 
     /// <summary>Whether a text has the form <c>kind:instance</c>: a kind of a lower-case ASCII letter followed by up to
     /// 63 lower-case
@@ -278,25 +402,127 @@ public sealed class JobManager : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Adds a Pending entry when the manager accepts; Version + 1.</summary>
-    /// <param name="entry">The new entry.</param>
-    /// <returns><see langword="false"/> when the manager no longer accepts.</returns>
-    private bool _TryAdd(JobEntry entry)
+    /// <summary>
+    /// Atomically checks <c>Accepting</c>, <c>jobs.maxActive</c>, and <c>jobs.maxQueued</c>, issues the next
+    /// <see cref="JobId"/>, and either reserves an active slot or appends to the FIFO queue. Refusals never consume an
+    /// id or leak a <see cref="CancellationTokenSource"/>.
+    /// </summary>
+    private bool _TryAdmit(
+        JobRequest request,
+        JobWork? work,
+        BlockingJobWork? blockingWork,
+        [NotNullWhen(true)] out JobEntry? entry,
+        out bool runImmediately,
+        out ImmutableArray<JobEntry> promoted,
+        [NotNullWhen(false)] out JobFailure? failure)
     {
+        JobEntry? candidate = null;
         while (true)
         {
             JobListState current = Volatile.Read(ref _State);
             if (!current.Accepting)
             {
+                ((IDisposable?)candidate)?.Dispose();
+                entry = null;
+                runImmediately = false;
+                promoted = [];
+                failure = new JobFailure(JobFailureCode.NotAccepting, "The job manager is stopping and starts no new jobs.");
                 return false;
             }
 
-            JobListState next = current with { Active = current.Active.Add(entry), Version = current.Version + 1 };
+            LimitValue maxActiveValue = _MaxActive?.Value ?? JobsLimits.MaxActive.DefaultValue;
+            LimitValue maxQueuedValue = _MaxQueued?.Value ?? JobsLimits.MaxQueued.DefaultValue;
+            long maxActiveCeiling = maxActiveValue.Ceiling;
+            long maxQueuedCeiling = maxQueuedValue.Ceiling;
+
+            // If jobs.maxActive was raised live while jobs were waiting in FIFO order, promote queued jobs ahead of
+            // this newly submitted start so FIFO ordering is preserved.
+            (ImmutableArray<JobEntry> toPromote, ImmutableArray<JobEntry> remainingQueued, int slotsAfterPromotion) =
+                _PopPromotions(current.Queued, current.RunningSlots, maxActiveCeiling);
+
+            bool immediate = remainingQueued.IsEmpty && slotsAfterPromotion < maxActiveCeiling;
+            if (!immediate && remainingQueued.Length >= maxQueuedCeiling)
+            {
+                ((IDisposable?)candidate)?.Dispose();
+                entry = null;
+                runImmediately = false;
+                promoted = [];
+                string waitingWord = current.Queued.Length == 1
+                    ? "job"
+                    : "jobs";
+                string activePhrase = current.RunningSlots == 1
+                    ? "1 active job is running"
+                    : string.Create(CultureInfo.InvariantCulture, $"{current.RunningSlots} active jobs are running");
+                string eventText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The pending job queue already holds {JobsLimits.MaxQueued.Format(LimitValue.Of(current.Queued.Length))} {waitingWord} while {activePhrase}");
+                failure = new JobFailure(
+                    JobFailureCode.LimitExceeded,
+                    _FormatHitMessage(JobsLimits.MaxQueued, eventText, maxQueuedValue));
+                return false;
+            }
+
+            long nextId = current.NextId + 1;
+            if (candidate is null || candidate.Id.Value != nextId)
+            {
+                ((IDisposable?)candidate)?.Dispose();
+                candidate = new JobEntry(
+                    this,
+                    new JobId(nextId),
+                    request,
+                    _Time.GetUtcNow(),
+                    work,
+                    blockingWork,
+                    new JobProgress(_Time));
+            }
+
+            JobListState next = current with
+            {
+                Active = current.Active.Add(candidate),
+                Queued = immediate
+                    ? remainingQueued
+                    : remainingQueued.Add(candidate),
+                RunningSlots = immediate
+                    ? slotsAfterPromotion + 1
+                    : slotsAfterPromotion,
+                NextId = nextId,
+                Version = current.Version + 1,
+            };
+
             if (ReferenceEquals(Interlocked.CompareExchange(ref _State, next, current), current))
             {
+                entry = candidate;
+                runImmediately = immediate;
+                promoted = toPromote;
+                failure = null;
                 return true;
             }
         }
+    }
+
+    /// <summary>Splits up to the available active slots from the front of the FIFO queue.</summary>
+    private static (ImmutableArray<JobEntry> Promoted, ImmutableArray<JobEntry> Remaining, int SlotsAfter)
+        _PopPromotions(
+            ImmutableArray<JobEntry> queued,
+            int runningSlots,
+            long maxActiveCeiling)
+    {
+        if (queued.IsEmpty || runningSlots >= maxActiveCeiling)
+        {
+            return ([], queued, runningSlots);
+        }
+
+        long available = maxActiveCeiling - runningSlots;
+        int count = available >= queued.Length
+            ? queued.Length
+            : (int)available;
+        ImmutableArray<JobEntry> promoted = count == queued.Length
+            ? queued
+            : queued.Slice(0, count);
+        ImmutableArray<JobEntry> remaining = count == queued.Length
+            ? []
+            : queued.RemoveRange(0, count);
+        return (promoted, remaining, runningSlots + count);
     }
 
     /// <summary>Version + 1 for a state change that does not move an entry between the lists.</summary>
@@ -317,10 +543,59 @@ public sealed class JobManager : IAsyncDisposable
 
     #region Run
 
+    /// <summary>Transitions each ready entry to Running and dispatches it without recursion if thread creation
+    /// fails.</summary>
+    private void _DispatchBatch(ImmutableArray<JobEntry> initial)
+    {
+        Queue<JobEntry>? extra = null;
+        for (int index = 0; index < initial.Length; index++)
+        {
+            _DispatchOne(initial[index], ref extra);
+        }
+
+        while (extra is not null && extra.TryDequeue(out JobEntry? next))
+        {
+            _DispatchOne(next, ref extra);
+        }
+    }
+
+    /// <summary>Attempts to transition one entry from Pending to Running and hand it to its thread.</summary>
+    private void _DispatchOne(JobEntry entry, ref Queue<JobEntry>? extra)
+    {
+        // Invariant: Running is published before the thread or the pool item exists, so a very short job can never
+        // reach its end state first and then be overwritten. A cancel that took the claim first makes TryBeginRunning
+        // return false; the work is never called and the job is already retiring or ended.
+        if (!entry.TryBeginRunning(_Time.GetUtcNow(), _Time.GetTimestamp()))
+        {
+            return;
+        }
+
+        _BumpVersion();
+        _RaiseChanged();
+        if (!_TryDispatch(entry, out Exception? spawnFailure))
+        {
+            // Top-level boundary of the thread creation: the thread never runs, and the job must not stay Running (its
+            // Completion would never complete). Converted into the job's end state Failed with a one-line reason, and
+            // any newly promoted FIFO jobs are drained iteratively so the queue never stalls or recurses deeply.
+            entry.Finish(JobState.Failed, _OneLine(spawnFailure), _Time.GetUtcNow(), _Time.GetTimestamp());
+            ImmutableArray<JobEntry> more = _RetireSingle(entry);
+            if (!more.IsEmpty)
+            {
+                extra ??= new Queue<JobEntry>(more.Length);
+                foreach (JobEntry promoted in more)
+                {
+                    extra.Enqueue(promoted);
+                }
+            }
+        }
+    }
+
     /// <summary>Hands Running work to its thread: a new background thread for blocking work, the pool for asynchronous
     /// work.</summary>
     /// <param name="entry">A job that this call made Running.</param>
-    private void _Dispatch(JobEntry entry)
+    /// <param name="spawnFailure">The thread-creation failure when this method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the work was queued or started.</returns>
+    private bool _TryDispatch(JobEntry entry, [NotNullWhen(false)] out Exception? spawnFailure)
     {
         if (entry.BlockingWork is null)
         {
@@ -331,7 +606,8 @@ public sealed class JobManager : IAsyncDisposable
             // command handler must not leak into the job). preferLocal false: a job is no continuation of its starter.
             _ = ThreadPool.UnsafeQueueUserWorkItem(static entry => _ = entry.Owner._RunAsync(entry), entry,
                 preferLocal: false);
-            return;
+            spawnFailure = null;
+            return true;
         }
 
         Thread thread = new(_RunBlocking)
@@ -346,12 +622,13 @@ public sealed class JobManager : IAsyncDisposable
         {
             // Security: UnsafeStart does not flow the starter's ExecutionContext (same reason as above).
             thread.UnsafeStart(entry);
+            spawnFailure = null;
+            return true;
         }
         catch (Exception exception)
         {
-            // Top-level boundary of the thread creation: the thread never runs, and the job must not stay Running (its
-            // Completion would never complete). Converted into the job's end state Failed with a one-line reason.
-            _End(entry, exception, cancelled: false);
+            spawnFailure = exception;
+            return false;
         }
     }
 
@@ -444,18 +721,19 @@ public sealed class JobManager : IAsyncDisposable
         : JobState.Completed;
 
     /// <summary>
-    /// <c>{exception type name}: {message}</c> with every CR and LF replaced by a space and the ends trimmed, for
-    /// example
+    /// <c>{exception type name}: {message}</c> with every <c>Cc</c> control, <c>U+2028</c>/<c>U+2029</c>, bidi
+    /// control, and unpaired surrogate replaced by a single space and the ends trimmed, for example
     /// <c>IOException: disk full</c>.
     /// </summary>
     /// <param name="exception">The exception of the failed job.</param>
-    /// <returns>One line without a line break; the message part is <c>(the message could not be read)</c> when its
-    /// getter throws.</returns>
+    /// <returns>One line without control or line-break characters; the message part is
+    /// <c>(the message could not be read)</c> when its getter throws.</returns>
     private static string _OneLine(Exception exception)
     {
-        // A failure reason is shown in one list row and one message line, so a multi-line message must not break it.
+        // A failure reason is shown in one list row and one message line, so control, line-break, and bidi characters
+        // must not break or spoof it.
         string text = string.Concat(exception.GetType().Name, ": ", _MessageOf(exception));
-        return text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return JobText.BoundText(text, LimitValue.Off).Text.Trim();
     }
 
     /// <summary>The message of a job's exception, read guarded.</summary>
@@ -477,30 +755,46 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Moves an ended entry from Active to Ended and trims the oldest ended entries above <c>jobs.endedKept</c>, in one
-    /// CompareExchange; then releases its token, completes its Completion, raises Changed, and reports the first trim
-    /// of this
-    /// manager's life through LimitHit.
+    /// Retires an ended entry to the ended list, dispatches any FIFO queued jobs promoted by the freed slot, and
+    /// reports the first retention trim through <see cref="LimitHit"/>.
     /// </summary>
     /// <param name="entry">A job whose end state is published.</param>
     private void _Retire(JobEntry entry)
     {
+        ImmutableArray<JobEntry> promoted = _RetireSingle(entry);
+        if (!promoted.IsEmpty)
+        {
+            _DispatchBatch(promoted);
+        }
+    }
+
+    /// <summary>
+    /// Moves an ended entry from Active to Ended, trims oldest ended entries above <c>jobs.endedKept</c>, and pops any
+    /// FIFO queued entries eligible to run in one CompareExchange; then releases its token, completes its Completion,
+    /// raises Changed, and reports the first trim of this manager's life through LimitHit.
+    /// </summary>
+    /// <param name="entry">A job whose end state is published.</param>
+    /// <returns>Queued entries promoted to run by this retirement.</returns>
+    private ImmutableArray<JobEntry> _RetireSingle(JobEntry entry)
+    {
         int held;
         int trimmed;
         LimitValue effective = default;
+        ImmutableArray<JobEntry> promoted = [];
         while (true)
         {
             JobListState current = Volatile.Read(ref _State);
             int index = current.Active.IndexOf(entry);
             if (index < 0)
             {
-                // TryRemove took the ended entry before it reached the ended list; nothing to move or trim.
+                // TryRemove took the ended entry before it reached the ended list; nothing to move, trim, or promote.
                 held = 0;
                 trimmed = 0;
+                promoted = [];
                 break;
             }
 
-            // The limit is read once per decision (live value). Ceiling is long.MaxValue when the limit is off.
+            // The limits are read once per decision (live values). Ceiling is long.MaxValue when a limit is off.
             ImmutableArray<JobEntry> ended = current.Ended.Add(entry);
             effective = _EndedKept.Value;
             long ceiling = effective.Ceiling;
@@ -513,8 +807,32 @@ public sealed class JobManager : IAsyncDisposable
                 ended = ended.RemoveRange(0, trimmed);
             }
 
-            JobListState next = current with { Active = current.Active.RemoveAt(index), Ended = ended, Version = current
-                .Version + 1 };
+            int queuedIndex = current.Queued.IndexOf(entry);
+            ImmutableArray<JobEntry> queued = queuedIndex >= 0
+                ? current.Queued.RemoveAt(queuedIndex)
+                : current.Queued;
+            int runningSlots = queuedIndex >= 0
+                ? current.RunningSlots
+                : current.RunningSlots - 1;
+
+            if (current.Accepting)
+            {
+                long maxActiveCeiling = (_MaxActive?.Value ?? JobsLimits.MaxActive.DefaultValue).Ceiling;
+                (promoted, queued, runningSlots) = _PopPromotions(queued, runningSlots, maxActiveCeiling);
+            }
+            else
+            {
+                promoted = [];
+            }
+
+            JobListState next = current with
+            {
+                Active = current.Active.RemoveAt(index),
+                Queued = queued,
+                Ended = ended,
+                RunningSlots = runningSlots,
+                Version = current.Version + 1,
+            };
             if (ReferenceEquals(Interlocked.CompareExchange(ref _State, next, current), current))
             {
                 break;
@@ -526,8 +844,7 @@ public sealed class JobManager : IAsyncDisposable
         _RaiseChanged();
 
         // Never trim silently: the first trim of this manager's life is reported once with the hit sentence (a
-        // degrading limit;
-        // later trims stay silent: one report per manager life is enough to name the limit).
+        // degrading limit; later trims stay silent: one report per manager life is enough to name the limit).
         if (trimmed > 0 && Interlocked.Exchange(ref _LimitReported, 1) == 0)
         {
             string removed = trimmed == 1
@@ -536,9 +853,33 @@ public sealed class JobManager : IAsyncDisposable
             string eventText = string.Create(
                 CultureInfo.InvariantCulture,
                 $"The job list held {JobsLimits.EndedKept.Format(LimitValue.Of(held))} ended jobs, so {removed}");
-            _RaiseLimitHit(JobsLimits.EndedKept.HitMessage(eventText, effective, JobsLimits.ChangeHint(JobsLimits
-                .EndedKept)));
+            _RaiseLimitHit(_FormatHitMessage(JobsLimits.EndedKept, eventText, effective));
         }
+
+        return promoted;
+    }
+
+    /// <summary>Formats a limit hit sentence using the optional custom change hint, falling back safely to the library
+    /// default hint and notifying <see cref="HandlerFailed"/> if the custom formatter throws or returns an invalid
+    /// hint.</summary>
+    private string _FormatHitMessage(LimitDefinition definition, string eventText, LimitValue effective)
+    {
+        if (_ChangeHint is not null)
+        {
+            try
+            {
+                string customHint = _ChangeHint(definition);
+                return definition.HitMessage(eventText, effective, customHint);
+            }
+            catch (Exception exception)
+            {
+                // Boundary to foreign code: a throwing or malformed change-hint delegate must not break limit
+                // reporting.
+                HandlerFailed?.Invoke(this, exception);
+            }
+        }
+
+        return definition.HitMessage(eventText, effective, JobsLimits.ChangeHint(definition));
     }
 
     #endregion
@@ -601,7 +942,12 @@ public sealed class JobManager : IAsyncDisposable
             return false;
         }
 
-        entry.RequestCancel(reason);
+        if (entry.RequestCancel(reason))
+        {
+            _BumpVersion();
+            _RaiseChanged();
+        }
+
         failure = null;
         return true;
     }
@@ -662,8 +1008,9 @@ public sealed class JobManager : IAsyncDisposable
     public bool TryRemove(JobId id, [NotNullWhen(false)] out JobFailure? failure)
     {
         // One CompareExchange loop: find the entry in Ended (remove it) or in Active. In Active, an entry whose state
-        // is already
-        // an end state is removed too (it is between its end and _Retire); a pending or running one is refused.
+        // is already an end state is removed too (it is between its end and _Retire); a pending or running one is
+        // refused.
+        ImmutableArray<JobEntry> promoted = [];
         while (true)
         {
             JobListState current = Volatile.Read(ref _State);
@@ -671,6 +1018,7 @@ public sealed class JobManager : IAsyncDisposable
             int endedIndex = _IndexOf(current.Ended, id);
             if (endedIndex >= 0)
             {
+                promoted = [];
                 next = current with { Ended = current.Ended.RemoveAt(endedIndex), Version = current.Version + 1 };
             }
             else
@@ -693,12 +1041,40 @@ public sealed class JobManager : IAsyncDisposable
                     return false;
                 }
 
-                next = current with { Active = current.Active.RemoveAt(activeIndex), Version = current.Version + 1 };
+                int queuedIndex = current.Queued.IndexOf(entry);
+                ImmutableArray<JobEntry> queued = queuedIndex >= 0
+                    ? current.Queued.RemoveAt(queuedIndex)
+                    : current.Queued;
+                int runningSlots = queuedIndex >= 0
+                    ? current.RunningSlots
+                    : current.RunningSlots - 1;
+                if (current.Accepting)
+                {
+                    long maxActiveCeiling = (_MaxActive?.Value ?? JobsLimits.MaxActive.DefaultValue).Ceiling;
+                    (promoted, queued, runningSlots) = _PopPromotions(queued, runningSlots, maxActiveCeiling);
+                }
+                else
+                {
+                    promoted = [];
+                }
+
+                next = current with
+                {
+                    Active = current.Active.RemoveAt(activeIndex),
+                    Queued = queued,
+                    RunningSlots = runningSlots,
+                    Version = current.Version + 1,
+                };
             }
 
             if (ReferenceEquals(Interlocked.CompareExchange(ref _State, next, current), current))
             {
                 _RaiseChanged();
+                if (!promoted.IsEmpty)
+                {
+                    _DispatchBatch(promoted);
+                }
+
                 failure = null;
                 return true;
             }
@@ -784,8 +1160,8 @@ public sealed class JobManager : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Plus one per add, state change, and remove; a reader that saw the same version saw the same
-    /// list.</summary>
+    /// <summary>Plus one per add, state change, first cancel request of a running job, and remove; a reader that saw
+    /// the same version saw the same list.</summary>
     public long Version => Volatile.Read(ref _State).Version;
 
     #endregion
@@ -901,9 +1277,9 @@ public sealed class JobManager : IAsyncDisposable
     #region Notifications
 
     /// <summary>
-    /// Raised after every add, state change, and remove, on the thread that made the change, outside any critical
-    /// section. Each
-    /// handler runs in its own try; a handler's exception goes to <see cref="HandlerFailed"/>.
+    /// Raised after every add, state change, first cancel request of a running job, and remove, on the thread that made
+    /// the change, outside any critical section. Each handler runs in its own try; a handler's exception goes to
+    /// <see cref="HandlerFailed"/>.
     /// </summary>
     public event EventHandler? Changed;
 
@@ -912,9 +1288,9 @@ public sealed class JobManager : IAsyncDisposable
     public event EventHandler<string>? LimitHit;
 
     /// <summary>
-    /// The exception of a cancellation callback or a <see cref="Changed"/> or <see cref="LimitHit"/> handler, so a
-    /// failing handler is never silent. A handler
-    /// of this event must not throw: its exception is not caught and, on a job thread, ends the process.
+    /// The exception of a cancellation callback, a custom <c>changeHint</c> delegate, or a <see cref="Changed"/> or
+    /// <see cref="LimitHit"/> handler, so a failing callback is never silent. A handler of this event must not throw:
+    /// its exception is not caught and, on a job thread, ends the process.
     /// </summary>
     public event EventHandler<Exception>? HandlerFailed;
 

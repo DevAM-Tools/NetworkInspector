@@ -145,6 +145,10 @@ internal static class BlfTimestamp
         // cannot overflow a long.
         long utcTicks = civil.Ticks - dateTimeZone.GetUtcOffset(civil).Ticks;
         long millisecondsSinceEpoch = (utcTicks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond;
+        if (millisecondsSinceEpoch < 0)
+        {
+            return 0;
+        }
 
         // A date whose nanosecond count does not fit a long (from the year 2262 on) saturates at long.MaxValue, the
         // same

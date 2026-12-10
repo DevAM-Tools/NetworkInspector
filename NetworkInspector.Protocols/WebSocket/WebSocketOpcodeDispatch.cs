@@ -110,7 +110,7 @@ public sealed partial class WebSocketProtocol
             }
 
             FrameMessage message = default;
-            int key = 0;
+            ulong key = 0;
             ReadOnlyMemory<byte> frameWire = wsData.Slice(start, offset + size - start);
             bool keyed = tracked && container.TryGetEffectLayerKey(frameWire, out key);
             MessageReplay? record = null;
@@ -348,7 +348,7 @@ public sealed partial class WebSocketProtocol
                     : new FrameMessage(message.Opcode, body, message.Inflate, true);
             }
         }
-        else if (header.Opcode == 0 && frame.TryGetEffectLayerKey(input, out int key)
+        else if (header.Opcode == 0 && frame.TryGetEffectLayerKey(input, out ulong key)
             && _Messages.TryGet(frame.Packet.Id.Value, key, out MessageReplay saved) && saved.Fragmented)
         {
             message = new FrameMessage(saved.Opcode, saved.Joined, null, true);

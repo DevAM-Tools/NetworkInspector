@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Generators.Models;
@@ -19,4 +19,5 @@ internal readonly record struct SettingInfo(
     string? EnumValues = null,
     string? PathKind = null,
     string? PathFilters = null,
-    bool AllowRelative = false);
+    bool AllowRelative = false,
+    string? Placeholder = null);

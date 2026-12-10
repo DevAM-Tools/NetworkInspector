@@ -119,6 +119,9 @@ internal sealed class JobEntry : IDisposable
     /// <summary>0 free, 1 taken: the one exit from Pending.</summary>
     private int _Claim;
 
+    /// <summary>0 not requested, 1 requested: whether cancellation has been requested for this job.</summary>
+    private int _CancelRequested;
+
     /// <summary>The one-line failure reason; Volatile access only.</summary>
     private string? _FailureReason;
 
@@ -178,6 +181,7 @@ internal sealed class JobEntry : IDisposable
         }
 
         Volatile.Write(ref _EndedFromPending, 1);
+        Volatile.Write(ref _CancelRequested, 1);
         _ = Interlocked.CompareExchange(ref _EndReason, (int)reason, (int)JobEndReason.None);
         _EndedValue = ended;
         Context.Progress.MarkEnded(timestamp);
@@ -185,12 +189,15 @@ internal sealed class JobEntry : IDisposable
         return true;
     }
 
-    /// <summary>Records the reason (first wins) and fires the token of a Running job. Safe after the token was
-    /// released.</summary>
+    /// <summary>
+    /// Records the reason (first wins) and fires the token of a Running job. Safe after the token was released.
+    /// </summary>
     /// <param name="reason">The requested reason.</param>
+    /// <returns><see langword="true"/> on the first cancel request for this job while active; <see langword="false"/>
+    /// on repeated requests or once the token was already released.</returns>
     /// <remarks>Callbacks run asynchronously. The short lock protects the source until CancelAsync takes
     /// ownership.</remarks>
-    internal void RequestCancel(JobEndReason reason)
+    internal bool RequestCancel(JobEndReason reason)
     {
         _ = Interlocked.CompareExchange(ref _EndReason, (int)reason, (int)JobEndReason.None);
         Task callbacks;
@@ -198,14 +205,16 @@ internal sealed class JobEntry : IDisposable
         {
             if (_TokenReleased || _Callbacks is not null)
             {
-                return;
+                return false;
             }
 
+            Volatile.Write(ref _CancelRequested, 1);
             callbacks = _Cancellation.CancelAsync();
             _Callbacks = callbacks;
         }
 
         _ = _ObserveCallbacksAsync(callbacks);
+        return true;
     }
 
     /// <summary>Reports every registration failure and releases the source if the job retired during
@@ -319,20 +328,32 @@ internal sealed class JobEntry : IDisposable
         string? failure = ended
             ? Volatile.Read(ref _FailureReason)
             : null;
-        return new JobSnapshot(Id, Request, state, reason, Created, started, endedAt, failure, Context.Progress.Read());
+        bool cancelRequested = Volatile.Read(ref _CancelRequested) != 0;
+        JobProgressSnapshot progress = Context.Progress.Read(out TimeSpan elapsed);
+        return new JobSnapshot(
+            Id, Request, state, reason, Created, started, endedAt, failure, progress, cancelRequested, elapsed);
     }
 
     #endregion
 }
 
 /// <summary>The manager's job list as one immutable value; replaced as a whole by CompareExchange.</summary>
-/// <param name="Active">Pending and running jobs in start order.</param>
+/// <param name="Active">Pending and running jobs in ascending id order.</param>
+/// <param name="Queued">Pending jobs waiting FIFO for an active execution slot.</param>
 /// <param name="Ended">Ended jobs in end order, oldest first.</param>
-/// <param name="Version">Plus one per add, state change, and remove.</param>
+/// <param name="RunningSlots">Count of active jobs currently holding an execution slot.</param>
+/// <param name="NextId">Last issued job id; incremented atomically only on accepted starts.</param>
+/// <param name="Version">Plus one per add, state change, first cancel request of a running job, and remove.</param>
 /// <param name="Accepting">False after a stop of all jobs or a dispose.</param>
-internal sealed record JobListState(ImmutableArray<JobEntry> Active, ImmutableArray<JobEntry> Ended, long Version,
+internal sealed record JobListState(
+    ImmutableArray<JobEntry> Active,
+    ImmutableArray<JobEntry> Queued,
+    ImmutableArray<JobEntry> Ended,
+    int RunningSlots,
+    long NextId,
+    long Version,
     bool Accepting)
 {
     /// <summary>The state of a new manager.</summary>
-    internal static JobListState Empty { get; } = new([], [], 0, true);
+    internal static JobListState Empty { get; } = new([], [], [], 0, 0, 0, true);
 }

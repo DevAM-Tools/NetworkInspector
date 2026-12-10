@@ -5,7 +5,7 @@ namespace NetworkInspector.CLI;
 
 /// <summary>
 /// Entry point for the Network Inspector CLI tool.
-/// Routes to sub-commands: convert, export, interfaces, plugins, settings, profile.
+/// Routes to sub-commands: convert, export, interfaces, plugins, settings, profile, licenses.
 /// </summary>
 /// <remarks>
 /// Exit codes:
@@ -34,7 +34,7 @@ namespace NetworkInspector.CLI;
 /// progress, and plugin log lines go to <see cref="CliIo.Error"/>, so a redirected standard output carries nothing but
 /// results.
 /// Lives in <c>NetworkInspector.CLI.Core</c> so ExitPointGaps can gate coverage; the <c>ni</c>
-/// executable forwards to <see cref="RunAsync(string[])"/>.
+/// executable forwards to <see cref="RunAsync(string[], Assembly?)"/>.
 /// </remarks>
 internal static class CliEntry
 {
@@ -43,15 +43,26 @@ internal static class CliEntry
     /// <summary>Application entry point used by the <c>ni</c> host; the writers are the console.</summary>
     /// <param name="args">The command line arguments.</param>
     /// <returns>The exit code.</returns>
-    internal static Task<int> RunAsync(string[] args) => RunAsync(args, CliIo.FromConsole(), CancellationToken.None);
+    internal static Task<int> RunAsync(string[] args) =>
+        RunAsync(args, CliIo.FromConsole(), CancellationToken.None, inventoryAssembly: null);
+
+    /// <summary>Application entry point with an explicit license-inventory assembly; the writers are the
+    /// console.</summary>
+    /// <param name="args">The command line arguments.</param>
+    /// <param name="inventoryAssembly">Assembly carrying the embedded license inventory.</param>
+    /// <returns>The exit code.</returns>
+    internal static Task<int> RunAsync(string[] args, Assembly? inventoryAssembly) =>
+        RunAsync(args, CliIo.FromConsole(), CancellationToken.None, inventoryAssembly);
 
     /// <summary>Entry point used by tests: the writers are injected, so parallel tests do not share the
     /// console.</summary>
     /// <param name="args">The command line arguments.</param>
     /// <param name="io">Output and error writers.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="inventoryAssembly">Optional assembly carrying the embedded license inventory.</param>
     /// <returns>The exit code.</returns>
-    internal static async Task<int> RunAsync(string[] args, CliIo io, CancellationToken cancellationToken)
+    internal static async Task<int> RunAsync(string[] args, CliIo io, CancellationToken cancellationToken,
+        Assembly? inventoryAssembly = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(io);
@@ -92,6 +103,7 @@ internal static class CliEntry
                 "PLUGINS" => await PluginsCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "SETTINGS" => await SettingsCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "PROFILE" => ProfileCommand.Run(args[1..], io),
+                "LICENSES" => LicensesCommand.Run(args[1..], io, inventoryAssembly),
                 "--HELP" or "-H" => _PrintUsageAndReturn(io.Error, (int)ExitCode.Success),
                 _ => _PrintUnknownCommand(io.Error, args[0]),
             };
@@ -142,6 +154,7 @@ internal static class CliEntry
         error.WriteLine("  plugins     List the plugins of this run");
         error.WriteLine("  settings    List, read, change, and reset application and profile settings");
         error.WriteLine("  profile     List, create, rename, and delete settings profiles");
+        error.WriteLine("  licenses    Print embedded open-source licenses and third-party notices");
         error.WriteLine();
         error.WriteLine("Use 'ni <command> --help' for more information about a command.");
     }

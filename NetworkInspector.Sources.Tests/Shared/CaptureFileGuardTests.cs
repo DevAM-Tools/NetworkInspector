@@ -369,6 +369,18 @@ internal sealed class CaptureFileGuardTests
         await Assert.That(kinds).DoesNotContain(FrameReadErrorKind.SourceFileChanged);
     }
 
+    [Test]
+    [Property("Card", "TEST-SOURCES-FILE-GUARD")]
+    public async Task ReadAllAfterDisposeThrowsObjectDisposedException()
+    {
+        string path = Path.Combine(TestRunTemp.CreateFolder("guard-disposed").FullName, "sample.bin");
+        File.WriteAllBytes(path, [1, 2, 3, 4]);
+        CaptureFileGuard guard = CaptureFileGuard.Open(path);
+        guard.Dispose();
+
+        await Assert.That(() => guard.ReadAll()).Throws<ObjectDisposedException>();
+    }
+
     #endregion
 
     #region Helpers

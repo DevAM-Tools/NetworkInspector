@@ -45,4 +45,29 @@ internal sealed class NameGrammarSyncTests
             await Assert.That(Invariant($"{uiName}:{settings}")).IsEqualTo(Invariant($"{uiName}:{protocols}"));
         }
     }
+
+    [Test]
+    public async Task SettingDescriptionsAndProtocolDescriptionsAgreeOnTheCorpus()
+    {
+        string[] corpus =
+        [
+            string.Empty,
+            "Plain description with % & punctuation.",
+            "Line one\nLine two\r\nLine three",
+            "Größe 日本語",
+            "has\ttab",
+            "has\0nul",
+            "has\x1Besc",
+            "has\x7Fdel",
+            "has\u0085nel",
+        ];
+
+        foreach (string description in corpus)
+        {
+            bool settings = SettingNames.IsValidDescription(description.AsSpan());
+            bool protocols = NameValidation.IsValidDescription(description.AsSpan());
+
+            await Assert.That(Invariant($"{description}:{settings}")).IsEqualTo(Invariant($"{description}:{protocols}"));
+        }
+    }
 }

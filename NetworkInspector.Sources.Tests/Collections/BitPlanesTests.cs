@@ -153,5 +153,26 @@ internal sealed class BitPlanesTests
         await Assert.That(BitPlanes.EqualMask(ReadOnlySpan<ulong>.Empty, 0)).IsEqualTo(ulong.MaxValue);
     }
 
+    [Test]
+    [Property("Card", "TEST-SOURCES-PACKED-INDEX")]
+    public async Task PrefixSumWrapsTwoComplementWithoutOverflow()
+    {
+        ulong[] values = [unchecked((ulong)long.MaxValue), 2UL, unchecked((ulong)-1L)];
+        ulong[] planes = new ulong[64];
+        BitPlanes.Scatter(values, 64, planes);
+
+        ulong expectedSum = unchecked(values[0] + values[1] + values[2]);
+        ulong actualSum = BitPlanes.PrefixSum(planes, BitPlanes.InclusivePrefixMask(2));
+        ulong sumA = BitPlanes.PrefixSumPair(
+            planes,
+            BitPlanes.InclusivePrefixMask(0),
+            BitPlanes.InclusivePrefixMask(1),
+            out ulong sumB);
+
+        await Assert.That(actualSum).IsEqualTo(expectedSum);
+        await Assert.That(sumA).IsEqualTo(values[0]);
+        await Assert.That(sumB).IsEqualTo(unchecked(values[0] + values[1]));
+    }
+
     #endregion
 }

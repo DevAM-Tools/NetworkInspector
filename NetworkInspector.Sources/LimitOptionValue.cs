@@ -8,7 +8,10 @@ namespace NetworkInspector.Sources;
 /// settings
 /// already refuse an out-of-range text, so this is the guard of a library caller that sets the property directly.
 /// </summary>
-/// <remarks>Stateless; thread-safe.</remarks>
+/// <remarks>
+/// Stateless; thread-safe. Sync: link-compiled into
+/// <c>NetworkInspector.Sources.Live/NetworkInspector.Sources.Live.csproj</c>.
+/// </remarks>
 internal static class LimitOptionValue
 {
     #region Internal API

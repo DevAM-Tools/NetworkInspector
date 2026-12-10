@@ -39,7 +39,7 @@ the base uses it for its Jobs page, and Network Inspector's sessions use it for 
     `shortened · 2 000 of 1 000 000 characters kept`, and `jobs.list` answers the same text and mark.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp.Core/Jobs/JobText.cs`](../../NetworkInspector.BaseApp.Core/Jobs/JobText.cs) `JobText`, [`NetworkInspector.BaseApp.Core/BaseAppLimits.cs`](../../NetworkInspector.BaseApp.Core/BaseAppLimits.cs) `BaseAppLimits.JobsTextLength`
+  - **Built in:** [`NetworkInspector.Jobs/JobText.cs`](../../NetworkInspector.Jobs/JobText.cs) `JobText`, [`NetworkInspector.Jobs/JobsLimits.cs`](../../NetworkInspector.Jobs/JobsLimits.cs) `JobsLimits.TextLength`
 - **REQ-JOBS-CANCEL** — The system shall cancel a running or pending job cooperatively without blocking the caller; a
     cancel of an ended job shall be refused naming the job and its state.
   - **Done when:** The user cancels a running job; it ends `cancelled` within its next check; cancelling it again answers
@@ -94,6 +94,36 @@ the base uses it for its Jobs page, and Network Inspector's sessions use it for 
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Sessions/src/Jobs/Job.cs`](../../NetworkInspector.Sessions/src/Jobs/Job.cs) `Job.TryStart`
+- **REQ-JOBS-ERRORS** — Every fallible jobs API call shall report expected refusals via `JobFailure(JobFailureCode, Message)` covering `NotFound`, `AlreadyEnded`, `StillRunning`, `NotAccepting`, `LimitExceeded`, and `InvalidRequest` with single-line invariant English messages free of line breaks and secrets ([reference § Error model](../../docs/reference/jobs.md#error-model)).
+  - **Done when:** A test triggers every `JobFailureCode` refusal and verifies the exact single-line invariant English message without throwing.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Jobs/JobFailure.cs`](../../NetworkInspector.Jobs/JobFailure.cs) `JobFailure`, [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs)
+- **REQ-JOBS-REQUEST-VALIDATION** — Before issuing a `JobId` or mutating manager state, starting a job shall validate `JobRequest` ([reference § Request validation](../../docs/reference/jobs.md#request-validation)): `UiName`, `Kind`, `Owner`, and optional `CountUnit` shall have 1 to 200 Unicode scalar values, not be whitespace-only, and forbid `Cc` controls, `U+2028`, `U+2029`, bidi controls, and unpaired surrogates; `Description` shall be non-null and allow `\r`/`\n` while forbidding all other `Cc` controls, `U+2028`, `U+2029`, bidi controls, and unpaired surrogates; optional `Instance` shall match `kind:instance`.
+  - **Done when:** A test submits invalid requests (blank, over 200 scalar values, control/bidi/unpaired-surrogate characters, whitespace-only `CountUnit`, malformed `Instance`) receiving `JobFailureCode.InvalidRequest` without consuming `JobId` 1.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs) `JobManager._TryValidate`
+- **REQ-JOBS-QUEUE** — The job manager shall bound concurrently running jobs by live `jobs.maxActive` (128, 1 to 10,000, or `off`) and waiting `Pending` jobs by live `jobs.maxQueued` (1,000, 0 to 1,000,000, or `off`, where finite `0` disables queueing immediately): excess starts shall queue FIFO in `Pending`, dispatch automatically as slots open (promoting queued FIFO jobs ahead of newly submitted starts when `jobs.maxActive` rises live, and never cancelling existing jobs when lowered), cancel cleanly without running work on `TryCancel` or `StopAllAsync`, and fail with `JobFailureCode.LimitExceeded` naming `jobs.maxQueued` when the queue is full without consuming a `JobId`.
+  - **Done when:** Tests prove FIFO queueing and auto-dispatch, cancel-while-queued, live limit raise/lower semantics, `jobs.maxActive` bounds/off, and `jobs.maxQueued` bounds including finite `0` vs `off`.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs) `JobManager._TryAdmit`, `JobManager._RetireSingle`, [`NetworkInspector.Jobs/JobsLimits.cs`](../../NetworkInspector.Jobs/JobsLimits.cs)
+- **REQ-JOBS-READ-AND-NOTIFY** — `JobManager` shall expose non-blocking `Read()` (active ascending ID, ended newest first), `TryRead`, monotonic `Version` (advancing on lifecycle changes and on the first cancel request of a running job while never advancing on progress writes), `JobSnapshot.IsCancelRequested` and monotonic `JobSnapshot.Elapsed`, and `Changed`/`LimitHit`/`HandlerFailed` notifications invoked outside locks with per-handler exception isolation.
+  - **Done when:** A test verifies snapshot ordering, `IsCancelRequested` + single `Version`/`Changed` bump on first running cancel, monotonic `Elapsed`, and `HandlerFailed` isolation for throwing handlers.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs), [`NetworkInspector.Jobs/JobHandle.cs`](../../NetworkInspector.Jobs/JobHandle.cs) `JobSnapshot`
+- **REQ-JOBS-LIMIT-CATALOG** — `JobsLimits.All` shall declare all five job trust-boundary limits (`jobs.maxActive`, `jobs.maxQueued`, `jobs.endedKept`, `jobs.stopWait`, `jobs.textLength`) passing `LimitCatalog.Check`; `JobManager` shall verify exact `LimitDefinition` matches on construction and accept an optional custom change-hint formatter with safe fallback to `JobsLimits.ChangeHint` and `HandlerFailed` notification when throwing or invalid.
+  - **Done when:** A test checks `JobsLimits.All` with `LimitCatalog.Check`, verifies mismatched limit definitions throw `ArgumentException`, and verifies custom change-hint formatting and fallback.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.Jobs/JobsLimits.cs`](../../NetworkInspector.Jobs/JobsLimits.cs) `JobsLimits`, [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs)
+- **REQ-JOBS-AGENT-GUIDE** — The jobs library shall ship a concise agent guide (`docs/agents/jobs.md`, linked from `docs/agents.md`) documenting capabilities, error handling, and three worked .NET API calls verified by an automated test.
+  - **Done when:** A test executes all three worked .NET API calls documented in `docs/agents/jobs.md` and asserts their documented outcomes.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`docs/agents/jobs.md`](../../docs/agents/jobs.md)
 
 ## Retired
 
@@ -104,9 +134,8 @@ the base uses it for its Jobs page, and Network Inspector's sessions use it for 
     disabled, the reason; its head shall carry a hint line and Clear ended; the details shall show description, owner,
     created, started, ended, count, rate, and failure reason; an empty list shall say what appears there; the Jobs entry
     of the page rail shows the number of running jobs.
-  - **State:** retired · **Replaced by:** REQ-JOBS-PAGE-ITEMS · **Why:** owner feedback at Gate B (2026-11-25): actions move into the entry's menu (REQ-UI-ENTRY-ACTIONS-ONCE)
+  - **State:** retired · **Replaced by:** REQ-JOBS-PAGE-ITEMS · **Why:** actions moved into the entry menu (REQ-UI-ENTRY-ACTIONS-ONCE)
 - **REQ-JOBS-PAGE** — The system shall offer the base page Jobs: running jobs first, then ended ones newest first, each
     with name, owner, state, progress, rate, duration, and a Stop control; the Jobs entry of the page rail shows the
     number of running jobs.
-  - **State:** retired · **Replaced by:** REQ-JOBS-PAGE-ENTRIES · **Why:** the owner wants entries with kind, instance,
-    status text, and Cancel and Remove in each entry; owner and rate move into the details (2026-11-20).
+  - **State:** retired · **Replaced by:** REQ-JOBS-PAGE-ENTRIES · **Why:** entries show kind, instance, status text, and Cancel and Remove while owner and rate move into the details.

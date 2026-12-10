@@ -73,6 +73,10 @@ public sealed record JobItem(long Id, [property: UntrustedText] string UiName,
     /// the reason is
     /// whole.</summary>
     public string? FailureReasonShortened { get; init; }
+
+    /// <summary>The mark of a <see cref="Description"/> that <c>jobs.textLength</c> shortened, in English; null when
+    /// the description is whole.</summary>
+    public string? DescriptionShortened { get; init; }
 }
 
 /// <summary>The commands of background jobs.</summary>
@@ -131,7 +135,7 @@ internal sealed class JobCommandHandlers(BaseServices services)
         long version = services.Jobs.Version;
         IReadOnlyList<JobSnapshot> jobs = services.Jobs.Read();
         List<JobItem> items = new(jobs.Count);
-        long limit = services.JobTextLength.Ceiling;
+        LimitValue limit = services.JobTextLength.Value;
         foreach (JobSnapshot job in jobs)
         {
             if (_Passes(job, parameters, matcher, limit))
@@ -156,14 +160,13 @@ internal sealed class JobCommandHandlers(BaseServices services)
     /// <param name="matcher">The text filter (in the display name, kind, or the answered part of the status text or
     /// failure reason),
     /// or null without one.</param>
-    /// <param name="limit">The <see cref="Limit.Ceiling"/> of <c>jobs.textLength</c>: the text matches only the part of
-    /// a status text
+    /// <param name="limit">The active value of <c>jobs.textLength</c>: the text matches only the part of a status text
     /// or failure reason the answer carries, so a job never passes for text the agent cannot see.</param>
     /// <returns><see langword="true"/> when the job passes every filter that is set.</returns>
     /// <remarks>
     /// Sync: <c>JobNarrowing.TextPasses</c> of NetworkInspector.BaseApp (the Jobs page matches the same shown part).
     /// </remarks>
-    private static bool _Passes(JobSnapshot job, JobListParameters filter, TextMatcher? matcher, long limit)
+    private static bool _Passes(JobSnapshot job, JobListParameters filter, TextMatcher? matcher, LimitValue limit)
     {
         if (filter.Instance is not null && !string.Equals(job.Request.Instance, filter.Instance, StringComparison
             .Ordinal))
@@ -176,9 +179,19 @@ internal sealed class JobCommandHandlers(BaseServices services)
             return false;
         }
 
-        return matcher is null || matcher.Matches(job.Request.UiName) || matcher.Matches(job.Request.Kind)
-            || matcher.Matches(JobText.Cut(job.Progress.Status, limit, out _, out _))
-            || matcher.Matches(JobText.Cut(job.FailureReason, limit, out _, out _));
+        if (matcher is null)
+        {
+            return true;
+        }
+
+        string? status = job.Progress.Status is { } statusText
+            ? JobText.BoundText(statusText, limit).Text
+            : null;
+        string? failure = job.FailureReason is { } failureText
+            ? JobText.BoundText(failureText, limit).Text
+            : null;
+        return matcher.Matches(job.Request.UiName) || matcher.Matches(job.Request.Kind)
+            || matcher.Matches(status) || matcher.Matches(failure);
     }
 
     /// <summary>Reads one job.</summary>
@@ -253,20 +266,28 @@ internal sealed class JobCommandHandlers(BaseServices services)
     /// substring and the mark.</remarks>
     internal JobItem ToItem(JobSnapshot job)
     {
-        long limit = services.JobTextLength.Ceiling;
-        string? status = JobText.Cut(job.Progress.Status, limit, out int statusLength, out bool statusCut);
-        string? reason = JobText.Cut(job.FailureReason, limit, out int reasonLength, out bool reasonCut);
-        return new JobItem(job.Id.Value, job.Request.UiName, job.Request.Description, job.Request.Kind,
-            job.Request.Owner, job.State, job.EndReason, job.Created, job.Started, job.Ended, reason, status,
-            job.Progress.Fraction, job.Progress.Count, job.Progress.Total, job.Request.CountUnit, job.Progress
-                .RatePerSecond, job.Request.Instance,
+        LimitValue limit = services.JobTextLength.Value;
+        BoundedJobText? status = job.Progress.Status is { } statusText
+            ? JobText.BoundText(statusText, limit)
+            : null;
+        BoundedJobText? reason = job.FailureReason is { } reasonText
+            ? JobText.BoundText(reasonText, limit)
+            : null;
+        BoundedJobText description = JobText.BoundDescription(job.Request.Description, limit);
+        return new JobItem(job.Id.Value, job.Request.UiName, description.Text, job.Request.Kind,
+            job.Request.Owner, job.State, job.EndReason, job.Created, job.Started, job.Ended, reason?.Text,
+            status?.Text, job.Progress.Fraction, job.Progress.Count, job.Progress.Total, job.Request.CountUnit,
+            job.Progress.RatePerSecond, job.Request.Instance,
             BaseCommandSet.InstanceNameOf(services.Targets, job.Request.Instance))
         {
-            StatusShortened = statusCut
-                ? _Mark(status!.Length, statusLength) // Non-null: a cut text exists.
+            StatusShortened = status is { Shortened: true }
+                ? _Mark(status.Value.KeptCount, status.Value.OriginalCount)
                 : null,
-            FailureReasonShortened = reasonCut
-                ? _Mark(reason!.Length, reasonLength) // Non-null: a cut text exists.
+            FailureReasonShortened = reason is { Shortened: true }
+                ? _Mark(reason.Value.KeptCount, reason.Value.OriginalCount)
+                : null,
+            DescriptionShortened = description.Shortened
+                ? _Mark(description.KeptCount, description.OriginalCount)
                 : null,
         };
     }
@@ -295,6 +316,7 @@ internal sealed class JobCommandHandlers(BaseServices services)
         JobFailureCode.NotFound => _NotFound(id.Value),
         JobFailureCode.AlreadyEnded => new CommandError(CommandErrorCode.InvalidState, _AlreadyEnded(id, failure)),
         JobFailureCode.InvalidRequest => new CommandError(CommandErrorCode.InvalidParameters, failure.Message),
+        JobFailureCode.LimitExceeded => new CommandError(CommandErrorCode.LimitExceeded, failure.Message),
         _ => new CommandError(CommandErrorCode.InvalidState, failure.Message),
     };
 

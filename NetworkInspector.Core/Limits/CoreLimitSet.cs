@@ -53,9 +53,6 @@ public sealed class CoreLimitSet
     /// <summary>Live holder of the synchronous protocol-dispatch depth ceiling.</summary>
     public Limit MaxProtocolDepth { get; }
 
-    /// <summary>Live holder of <see cref="CoreLimits.MaxLazyDepth"/>.</summary>
-    public Limit MaxLazyDepth { get; }
-
     /// <summary>Live holder of <see cref="CoreLimits.MaxValueCacheRows"/>.</summary>
     public Limit MaxValueCacheRows { get; }
 
@@ -83,7 +80,6 @@ public sealed class CoreLimitSet
         MaxFragmentStorage = _Holder(settings, CoreLimits.MaxFragmentStorage);
         MaxFragmentsPerDatagram = _Holder(settings, CoreLimits.MaxFragmentsPerDatagram);
         MaxProtocolDepth = _Holder(settings, CoreLimits.MaxProtocolDepth);
-        MaxLazyDepth = _Holder(settings, CoreLimits.MaxLazyDepth);
         MaxValueCacheRows = _Holder(settings, CoreLimits.MaxValueCacheRows);
         MaxInterfaces = _Holder(settings, CoreLimits.MaxInterfaces);
         MaxCachedPayload = _Holder(settings, CoreLimits.MaxCachedPayload);

@@ -43,7 +43,7 @@ internal sealed class SettingsLookupTests
 
     #region FindSimilar
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-SUGGEST-TIERS")]
     public async Task APrefixMatchesFirst()
     {
         using SettingsManager manager = _Manager();

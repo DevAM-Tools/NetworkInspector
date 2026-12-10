@@ -388,8 +388,13 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     {
         // Read enough bytes for format detection (at least 12 bytes for SHB detection)
         Span<byte> detectionBuffer = stackalloc byte[PcapFormatDetection.MinDetectionBytes];
-        if (!_TryReadExact(detectionBuffer))
+        if (!_TryReadExact(detectionBuffer, out int consumed))
         {
+            if (consumed > 0)
+            {
+                _ = _End(FrameReadErrorKind.TruncatedStream, "Stream truncated while reading capture header.");
+            }
+
             return false;
         }
 
@@ -453,7 +458,7 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
         int remaining = PcapConstants.PcapGlobalHeaderSize - PcapFormatDetection.MinDetectionBytes;
         if (!_TryReadExact(headerBuffer.AsSpan(PcapFormatDetection.MinDetectionBytes, remaining)))
         {
-            return false;
+            return _End(FrameReadErrorKind.TruncatedStream, "Stream truncated while reading legacy PCAP global header.");
         }
 
         bool swap = detection.ByteSwapped;
@@ -537,7 +542,8 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
                 // Read the rest of the SHB block (already read 12 bytes: 8 header + 4 magic). Every way it can end the
                 // stream
                 // is reported by the routine with its own sentence; a strict read also ends after a reported limit hit.
-                if (!_ReadSectionHeader(swap, blockLength, headerBytes, magicBuf, first: false) || _Exhausted)
+                if (!_ReadSectionHeader(swap, blockLength, headerBytes, magicBuf, first: false, cancellationToken)
+                    || _Exhausted)
                 {
                     return null;
                 }
@@ -605,7 +611,7 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             LimitValue blockLimit = _Limits.MaxBlockSize;
             if (blockLength > Math.Min(blockLimit.Ceiling, PcapConstants.MaxBlockSizeCeiling))
             {
-                if (!_StepOverOversizeBlock(blockType, blockLength, swap, blockLimit) || _Exhausted)
+                if (!_StepOverOversizeBlock(blockType, blockLength, swap, blockLimit, cancellationToken) || _Exhausted)
                 {
                     return null;
                 }
@@ -618,7 +624,7 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             // that is
             // followed by a trickle holds memory for what it sent, not for what it declared.
             int bodySize = (int)blockLength - 8;
-            if (!_TryFillBlockBuffer(0, bodySize))
+            if (!_TryFillBlockBuffer(0, bodySize, cancellationToken))
             {
                 // Stream truncated mid-block (header read succeeded but body read failed)
                 return _EndNull(FrameReadErrorKind.TruncatedStream,
@@ -759,13 +765,19 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// there
     /// (the stream is not PCAPNG), while a later SHB only ends the stream with a report.
     /// </param>
+    /// <param name="cancellationToken">Checked between stream reads.</param>
     /// <returns>
     /// <see langword="true"/> when the section was opened; <see langword="false"/> when the stream ended (reported).
     /// </returns>
     /// <exception cref="PcapException"><paramref name="first"/> is set and the trailing length does not
     /// match.</exception>
     private bool _ReadSectionHeader(
-        bool swap, uint blockLength, ReadOnlySpan<byte> headerBytes, ReadOnlySpan<byte> magicBytes, bool first)
+        bool swap,
+        uint blockLength,
+        ReadOnlySpan<byte> headerBytes,
+        ReadOnlySpan<byte> magicBytes,
+        bool first,
+        CancellationToken cancellationToken = default)
     {
         // Section indexes are ushort; a 65 536th section would wrap onto section 0 (same bound and sentence as the file
         // scanner, IncrementalScanner.MaxSections).
@@ -797,10 +809,10 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
         // lands in
         // the 4-byte buffer. Otherwise the whole block is read, the buffer growing only with the bytes that arrive.
         bool complete = oversize
-            ? _TryFillBlockBuffer(12, SectionHeaderBlock.Size - 12)
-                && _TrySkipBytes(blockLength - SectionHeaderBlock.Size - 4L)
+            ? _TryFillBlockBuffer(12, SectionHeaderBlock.Size - 12, cancellationToken)
+                && _TrySkipBytes(blockLength - SectionHeaderBlock.Size - 4L, cancellationToken)
                 && _TryReadExact(_MagicBuf)
-            : _TryFillBlockBuffer(12, (int)blockLength - 12);
+            : _TryFillBlockBuffer(12, (int)blockLength - 12, cancellationToken);
         if (!complete)
         {
             return _End(FrameReadErrorKind.TruncatedStream,
@@ -942,11 +954,17 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// reported).</returns>
     /// <remarks>Sync: <c>IncrementalScanner._StepOverOversizeBlock</c> (same outcomes and sentences).</remarks>
     /// <param name="blockLimit">The configured limit sampled for this decision.</param>
-    private bool _StepOverOversizeBlock(uint blockType, uint blockLength, bool swap, LimitValue blockLimit)
+    /// <param name="cancellationToken">Checked between skip chunks.</param>
+    private bool _StepOverOversizeBlock(
+        uint blockType,
+        uint blockLength,
+        bool swap,
+        LimitValue blockLimit,
+        CancellationToken cancellationToken)
     {
         // 8 header bytes are consumed; the body without its trailing length is discarded in chunks, then the trailer is
         // read.
-        if (!_TrySkipBytes(blockLength - 12L) || !_TryReadExact(_MagicBuf))
+        if (!_TrySkipBytes(blockLength - 12L, cancellationToken) || !_TryReadExact(_MagicBuf))
         {
             return _End(FrameReadErrorKind.CorruptedBlock, PcapngReadLimits.BlockLimitMessage(blockType, blockLength,
                 "was truncated", blockLimit));
@@ -1133,9 +1151,11 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             if (!_Limits.TryAcceptLegacyRecord(
                     inclLen, _LegacyInfo.DeclaredSnapLength, out string? problem, out FrameReadErrorKind kind))
             {
-                if (!_TrySkipBytes(inclLen))
+                if (!_TrySkipBytes(inclLen, cancellationToken))
                 {
-                    return _EndNull(FrameReadErrorKind.MalformedHeader, problem);
+                    return _EndNull(
+                        FrameReadErrorKind.TruncatedStream,
+                        Invariant($"Stream truncated while skipping legacy PCAP record of {inclLen} bytes."));
                 }
 
                 _Report(kind, problem);
@@ -1148,14 +1168,23 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             }
 
             long timestampNanos = _LegacyInfo.TimestampToNanos(tsSec, tsFrac);
-            if (!_TryReadLegacyRecordData((int)inclLen, out ReadOnlyMemory<byte> frameData))
+            if (!_TryReadLegacyRecordData((int)inclLen, out ReadOnlyMemory<byte> frameData, cancellationToken))
             {
                 // Stream truncated mid-frame (header read succeeded but data read failed)
                 return _EndNull(FrameReadErrorKind.TruncatedStream,
                     Invariant($"Stream truncated while reading frame data (expected {inclLen} bytes)."));
             }
 
-            return _CreateTrackedFrame(0, 0, timestampNanos, frameData);
+            Frame? legacyFrame = _CreateTrackedFrame(0, 0, timestampNanos, frameData);
+            if (legacyFrame is not null)
+            {
+                return legacyFrame;
+            }
+
+            if (_Exhausted)
+            {
+                return null;
+            }
         }
     }
 
@@ -1170,8 +1199,10 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// </summary>
     /// <param name="length">The accepted captured length (at most the record ceiling).</param>
     /// <param name="frameData">The packet bytes; default when the stream ended.</param>
+    /// <param name="cancellationToken">Checked between stream reads.</param>
     /// <returns><see langword="false"/> when the stream ended inside the record.</returns>
-    private bool _TryReadLegacyRecordData(int length, out ReadOnlyMemory<byte> frameData)
+    private bool _TryReadLegacyRecordData(
+        int length, out ReadOnlyMemory<byte> frameData, CancellationToken cancellationToken)
     {
         if (length <= StreamBufferSize)
         {
@@ -1184,7 +1215,7 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             return _TryReadExact(direct.Span);
         }
 
-        if (!_TryFillBlockBuffer(0, length))
+        if (!_TryFillBlockBuffer(0, length, cancellationToken))
         {
             frameData = default;
             return false;
@@ -1220,11 +1251,11 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
             return;
         }
 
-        string name = info.Name is { } ifName && !string.IsNullOrWhiteSpace(ifName) && NameValidation.IsValidUiName(
-            ifName)
-            ? ifName
+        string name = InterfaceTextSanitizer.IsSafeUiName(info.Name)
+            ? info.Name!
             : Invariant($"Interface {localInterfaceId}");
-        if (!_TryRegister(registry, name, info.Description, info.LinkType, PcapInterfaceProperties.ForPcapng(info,
+        string? description = InterfaceTextSanitizer.SanitizeDescription(info.Description);
+        if (!_TryRegister(registry, name, description, info.LinkType, PcapInterfaceProperties.ForPcapng(info,
             section),
                 out FrameInterfaceId id))
         {
@@ -1454,6 +1485,7 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <param name="count">How many bytes to read; <paramref name="offset"/> + <paramref name="count"/> is at most the
     /// block or
     /// record ceiling of the limits (an <see cref="int"/>).</param>
+    /// <param name="cancellationToken">Checked between stream reads.</param>
     /// <returns><see langword="false"/> when the stream ended first.</returns>
     /// <remarks>
     /// Security: threat · a block or record header declares its length before its body, and a buffer of that size taken
@@ -1468,12 +1500,13 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// is
     /// linear in the bytes read.
     /// </remarks>
-    private bool _TryFillBlockBuffer(int offset, int count)
+    private bool _TryFillBlockBuffer(int offset, int count, CancellationToken cancellationToken = default)
     {
         int end = offset + count;
         int filled = offset;
         while (filled < end)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (filled == _BlockBuffer.Length)
             {
                 // The sum is formed in long: 2 × a buffer near the ceiling must not wrap before the bound is applied.
@@ -1502,12 +1535,14 @@ public sealed class PcapngStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// untouched (they hold the fixed fields of a section header while its options are stepped over).
     /// </summary>
     /// <param name="count">Bytes to discard; 0 or more.</param>
+    /// <param name="cancellationToken">Checked between discard chunks.</param>
     /// <returns><see langword="false"/> when the stream ended first.</returns>
-    private bool _TrySkipBytes(long count)
+    private bool _TrySkipBytes(long count, CancellationToken cancellationToken = default)
     {
         Span<byte> scratch = _BlockBuffer.AsSpan(_SkipScratchOffset);
         while (count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int read = _Stream.Read(scratch[..(int)Math.Min(count, scratch.Length)]);
             if (read == 0)
             {

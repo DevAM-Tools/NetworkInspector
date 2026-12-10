@@ -761,11 +761,14 @@ public sealed class ProgramInfoTests
 public sealed class BaseTextsTests
 {
     /// <summary>Members whose German word equals the English one (<c>StatusOk</c>: "ok" is the word German shows for an
-    /// ok outcome
-    /// too; <c>CopyTextEntry</c>: "Text" is the German word as well; <c>FilterPlaceholder</c>, <c>NarrowTool</c>:
-    /// "Filter" is the German word too).</summary>
-    private static readonly HashSet<string> _SameWord = new(StringComparer.Ordinal) { "PluginsTitle", "Version", "GroupPlugins", "DashboardTitle", "ColorOrange",
-        "StatusOk", "CopyTextEntry", "FilterPlaceholder", "NarrowTool" };
+    /// ok outcome too; <c>CopyTextEntry</c>: "Text" is the German word as well; <c>FilterPlaceholder</c>,
+    /// <c>NarrowTool</c>: "Filter" is the German word too; <c>DriveKindCdRom</c> and <c>DriveKindRam</c>: "CD-ROM" and
+    /// "RAM" are identical in both languages).</summary>
+    private static readonly HashSet<string> _SameWord = new(StringComparer.Ordinal)
+    {
+        "PluginsTitle", "Version", "GroupPlugins", "DashboardTitle", "ColorOrange",
+        "StatusOk", "CopyTextEntry", "FilterPlaceholder", "NarrowTool", "DriveKindCdRom", "DriveKindRam",
+    };
 
     [Test]
     public async Task EveryGermanMemberDiffersFromEnglishOrIsTheSameWord()

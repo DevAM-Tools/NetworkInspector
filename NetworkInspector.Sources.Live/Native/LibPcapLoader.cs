@@ -20,6 +20,30 @@ internal static class LibPcapLoader
     /// <summary>Name of the Windows capture library installed by Npcap.</summary>
     internal const string WindowsLibraryName = "wpcap.dll";
 
+    /// <summary>Win32 <c>LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR</c> flag (<c>0x00000100</c>). Format fact.</summary>
+    internal const uint LoadLibrarySearchDllLoadDir = 0x0000_0100u;
+
+    /// <summary>Win32 <c>LOAD_LIBRARY_SEARCH_SYSTEM32</c> flag (<c>0x00000800</c>). Format fact.</summary>
+    internal const uint LoadLibrarySearchSystem32 = 0x0000_0800u;
+
+    /// <summary>Win32 flags used for <c>&lt;System32&gt;\Npcap\wpcap.dll</c> so <c>Packet.dll</c> resolves from
+    /// <c>Npcap\</c> or <c>System32</c> only (never CWD or <c>PATH</c>).</summary>
+    internal const uint WindowsNpcapLoadFlags = LoadLibrarySearchDllLoadDir | LoadLibrarySearchSystem32;
+
+    /// <summary>Win32 flags used for <c>System32\wpcap.dll</c> (System32 only, never CWD).</summary>
+    internal const uint WindowsSystem32LoadFlags = LoadLibrarySearchSystem32;
+
+    /// <summary>Loads a Windows DLL using explicit trusted-directory search flags without probing CWD or
+    /// <c>PATH</c>.</summary>
+    /// <param name="lpLibFileName">Absolute path or System32 library name.</param>
+    /// <param name="hFile">Reserved; must be <c>0</c>.</param>
+    /// <param name="dwFlags">Trusted <c>LOAD_LIBRARY_SEARCH_*</c> flags.</param>
+    /// <returns>Loaded module handle, or <c>0</c> on failure.</returns>
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true,
+        ExactSpelling = true)]
+    private static extern nint _LoadLibraryExW(string lpLibFileName, nint hFile, uint dwFlags);
+
     /// <summary>Trusted Linux shared-library sonames probed via OS dynamic-linker paths.</summary>
     private static readonly string[] _LinuxCandidates = ["libpcap.so.1", "libpcap.so.0.8", "libpcap.so"];
 
@@ -52,6 +76,15 @@ internal static class LibPcapLoader
         ];
     }
 
+    /// <summary>Returns the Win32 <c>LoadLibraryExW</c> search flags for a Windows probe entry.</summary>
+    /// <param name="searchPath">Entry search path from <see cref="GetWindowsProbeOrder"/>.</param>
+    /// <returns><see cref="WindowsNpcapLoadFlags"/> for the full Npcap path, or
+    /// <see cref="WindowsSystem32LoadFlags"/> for the System32 fallback.</returns>
+    internal static uint GetWindowsLoadFlags(DllImportSearchPath? searchPath) =>
+        searchPath.HasValue
+            ? WindowsSystem32LoadFlags
+            : WindowsNpcapLoadFlags;
+
     /// <summary>Attempts to load the host capture library strictly from trusted OS locations.</summary>
     /// <param name="handle">Loaded native library handle when returning <see langword="true"/>.</param>
     /// <param name="unavailableReason">Actionable OS-specific installation hint when returning
@@ -62,12 +95,12 @@ internal static class LibPcapLoader
     {
         handle = 0;
 
-        // Security: Threat = DLL planting (CWE-427) via untrusted wpcap.dll / libpcap.so in the current working
-        // directory.
-        // Mitigation = on Windows probe only <System32>\Npcap\wpcap.dll (absolute path) and wpcap.dll with
-        // DllImportSearchPath.System32; on Linux/macOS probe only OS system library paths. Rejected alternative = plain
-        // DllImport("wpcap") (searches application/CWD folders). Residual risk = a local administrator modifying
-        // System32.
+        // Security: Threat = DLL planting (CWE-427) via untrusted wpcap.dll or Packet.dll in the current working
+        // directory or PATH, and File.Exists TOCTOU probes.
+        // Mitigation = on Windows call LoadLibraryExW directly with LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+        // LOAD_LIBRARY_SEARCH_SYSTEM32 for <System32>\Npcap\wpcap.dll and LOAD_LIBRARY_SEARCH_SYSTEM32 for wpcap.dll;
+        // on Linux/macOS probe only OS system library paths. Rejected alternative = 2-arg NativeLibrary.TryLoad (falls
+        // back to CWD/PATH for Packet.dll). Residual risk = a local administrator modifying System32.
         if (OperatingSystem.IsWindows())
         {
             string system32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
@@ -75,11 +108,9 @@ internal static class LibPcapLoader
             {
                 foreach ((string pathOrName, DllImportSearchPath? searchPath) in GetWindowsProbeOrder(system32))
                 {
-                    bool loaded = searchPath.HasValue
-                        ? NativeLibrary.TryLoad(pathOrName, typeof(LibPcapLoader).Assembly, searchPath.Value,
-                            out handle)
-                        : File.Exists(pathOrName) && NativeLibrary.TryLoad(pathOrName, out handle);
-                    if (loaded)
+                    uint flags = GetWindowsLoadFlags(searchPath);
+                    handle = _LoadLibraryExW(pathOrName, 0, flags);
+                    if (handle != 0)
                     {
                         unavailableReason = null;
                         return true;

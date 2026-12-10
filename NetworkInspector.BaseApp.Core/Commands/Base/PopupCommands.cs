@@ -119,7 +119,7 @@ internal sealed class PopupCommandHandlers(BaseServices services)
     {
         CommandError? refused = await services.Ui.Popups.AnswerAsync(new PopupId(parameters.Id), parameters.Button,
             Utf8Of(parameters.Values),
-            context.Origin).ConfigureAwait(false);
+            context.Origin, context.Cancellation).ConfigureAwait(false);
         return refused is { } error
             ? CommandResult.Fail<Done>(error)
             : CommandResult.Ok<Done>(new());

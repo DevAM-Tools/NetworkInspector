@@ -7,6 +7,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class ValueCacheBuildOptionsTests
 {
     [Test]
+    [Property("Card", "TEST-VCACHE-CONFIG-OPTS")]
     public async Task Ctor_Default_UsesChunkShift12()
     {
         ValueCacheBuildOptions options = new();
@@ -30,6 +31,7 @@ internal sealed class ValueCacheBuildOptionsTests
     [Arguments(3)]
     [Arguments(21)]
     [Arguments(int.MaxValue)]
+    [Property("Card", "TEST-VCACHE-CONFIG-GUARDS")]
     public async Task ChunkShift_OutOfRange_Throws(int shift)
     {
         await Assert.That(() => _ = new ValueCacheBuildOptions { ChunkShift = shift })

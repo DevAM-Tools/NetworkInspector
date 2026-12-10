@@ -2,7 +2,7 @@
 
 # Decision — Fixed format bounds for reading wire frames in NetworkInspector.FrameBuilder
 
-**Status:** accepted
+**Status:** superseded (the unbuilt FrameBuilder decode specification was retired so a future redesign starts from scratch)
 
 **Context:** The frame builder reads existing wire frames back into layer values
 ([REQ-FRAME-DECODE](../../spec/requirements/frame.md)). The bytes may come from a capture and are untrusted. The

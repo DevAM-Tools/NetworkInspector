@@ -173,8 +173,8 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
     /// How many interface description blocks one PCAPNG file or stream may declare (key <c>pcapng.maxInterfaces</c>).
     /// </summary>
     /// <remarks>
-    /// Limit record: 1,048,576, range 1 to <see cref="ArrayIndexIdRange.MaxValue"/>, <c>off</c> allowed · threat: every
-    /// interface
+    /// Limit record: 1,048,576, range 1 to 536,870,908 (<see cref="CoreLimits.MaxInterfaces"/> maximum), <c>off</c>
+    /// allowed · threat: every interface
     /// block, a broken 12-byte one included, makes the reader keep an interface entry and two table slots for the life
     /// of the
     /// source, and a full scan builds all of them when the file opens, before the registry limit
@@ -193,7 +193,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         LimitUnits.Count,
         defaultValue: 1_048_576,
         minimum: 1,
-        maximum: ArrayIndexIdRange.MaxValue,
+        maximum: CoreLimits.MaxInterfaces.Maximum,
         new LimitTexts(
             Title: "Most PCAPNG interfaces",
             Description: "How many interface description blocks one PCAPNG file may declare over all its sections, broken ones "
@@ -525,11 +525,15 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
                 ? _OpenFullScan(uiName, description, backend, guard, options)
                 : _OpenLazy(uiName, description, backend, guard, options);
 
-            // A preloaded copy is never read from the file again. Once it is verified unchanged, the monitor can stop;
-            // a
-            // changed file keeps its latch, so the source fails closed as before.
-            if (backend.IsInMemory && guard.IsUnchanged())
+            // A preloaded copy is never read from the file again. Verify it was unchanged during preload/open (matching
+            // full scan) before stopping the monitor so a torn preload cannot go unnoticed in lazy mode.
+            if (backend.IsInMemory)
             {
+                if (!guard.IsUnchanged())
+                {
+                    throw new IOException("Capture file changed while it was being read.");
+                }
+
                 guard.StopMonitoring();
             }
 
@@ -702,13 +706,13 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
 
         ArgumentNullException.ThrowIfNull(registry);
         _SourceId = sourceId;
-        _Registry = registry;
         _CurrentFrame = 0;
         _Slabs = FrameSlabAllocator.CreateOrNull(_FrameSlabSize);
 
-        // Register every interface known so far: all of them after a full scan, the legacy interface or none yet in
-        // lazy mode. Later IDBs arrive through the scanner's OnInterfaceAdded callback before their first packet.
+        // Register every interface known so far before publishing _Registry so a concurrent FrameById never observes
+        // a published registry with an empty interface table.
         _RegisterKnownInterfaces(registry);
+        _Registry = registry;
         _Started = true;
     }
 
@@ -852,6 +856,13 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
     /// chunks.</exception>
     public int FramesById(FrameId first, Span<Frame?> frames, CancellationToken cancellationToken = default)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (frames.IsEmpty)
+        {
+            return 0;
+        }
+
         // Per-chunk scratch (block start and prefetch bound of each id) lives on the stack, 2 x 512 B, reused by every
         // chunk: the batch API adds no heap allocation beyond the frames themselves.
         Span<long> starts = stackalloc long[_BatchChunk];
@@ -1183,7 +1194,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ReportFileChanged(int frameIndex)
     {
-        if (_Aborted)
+        if (_Aborted || _Disposed != 0)
         {
             return;
         }
@@ -1253,7 +1264,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         uint blockType = reader.ReadU32(prefix);
         if (!PcapPadding.TryRoundBlockLength(reader.ReadU32(prefix[4..]), out uint blockLength)
             || blockLength < PcapConstants.MinBlockSize
-            || blockLength > _Limits.BlockCeiling
+            || blockLength > PcapConstants.MaxBlockSizeCeiling
             || blockOffset + blockLength > fileSize)
         {
             return false;
@@ -1327,7 +1338,8 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         EndianReader reader = new(legacy.Info.ByteSwapped);
         uint inclLen = reader.Swap(record.InclLen);
         long dataOffset = recordOffset + PcapConstants.PcapPacketHeaderSize;
-        if (!_Limits.TryAcceptLegacyRecord(inclLen, legacy.Info.DeclaredSnapLength, out _, out _)
+        if (inclLen > (uint)Array.MaxLength
+            || (legacy.Info.DeclaredSnapLength > 0 && inclLen > legacy.Info.DeclaredSnapLength)
             || dataOffset + inclLen > fileSize)
         {
             return false;
@@ -1553,13 +1565,13 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
             return;
         }
 
-        // if_name comes from the file: a name the registry would reject (empty, control characters) falls back to the
-        // positional name instead of failing the whole read.
-        string name = info.Name is { } ifName && !string.IsNullOrWhiteSpace(ifName) && NameValidation.IsValidUiName(
-            ifName)
-            ? ifName
+        // if_name and if_description come from the file: reject control/bidi characters so registry validation never
+        // throws on hostile capture metadata.
+        string name = InterfaceTextSanitizer.IsSafeUiName(info.Name)
+            ? info.Name!
             : Invariant($"Interface {interfaceIndex}");
-        if (!_TryRegister(registry, name, info.Description, info.LinkType, PcapInterfaceProperties.ForPcapng(info,
+        string? description = InterfaceTextSanitizer.SanitizeDescription(info.Description);
+        if (!_TryRegister(registry, name, description, info.LinkType, PcapInterfaceProperties.ForPcapng(info,
             section),
                 out FrameInterfaceId id))
         {
@@ -1644,7 +1656,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         while (_PendingScanSkipCursor < skips.Count && skips[_PendingScanSkipCursor].FrameIndex <= frameIndex)
         {
             _HandleSkip(skips[_PendingScanSkipCursor++]);
-            if (_Aborted)
+            if (_Aborted || _Disposed != 0)
             {
                 return false;
             }

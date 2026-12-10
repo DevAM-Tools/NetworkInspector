@@ -97,14 +97,14 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     private readonly ulong[]? _Bits;
 
     /// <summary>
-    /// The ids the caller asked for, before <see cref="ForExtraction"/> widened them to the owning protocols. Used only
-    /// to describe
-    /// a parse plan ("2 fields"); null for None, All, and watches made by Only. Never mutated after construction, so
-    /// sharing a
-    /// watch across threads stays safe. Its presence and the demand for callback diagnostics distinguish extraction
-    /// from Only.
+    /// Precomputed O(1) lazy-container expansion bitset (one bit per stack field id). Null for <see cref="None"/> and
+    /// <see cref="All"/>; never mutated after construction so sharing a watch across threads stays safe.
     /// </summary>
-    private readonly FieldId[]? _Requested;
+    private readonly ulong[]? _ExpandBits;
+
+    /// <summary>Whether this watch was created by <see cref="ForExtraction"/> rather than
+    /// <see cref="Only(IStack, FieldId)"/>.</summary>
+    private readonly bool _IsExtraction;
 
     /// <summary>Whether extraction requested Core's callback-failure field, which any producer may emit.</summary>
     private readonly bool _WantsError;
@@ -115,17 +115,18 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <param name="one">The id of a One watch; 0 for the other kinds.</param>
     /// <param name="ids">The id copy for Span and Bitset; null for the other kinds.</param>
     /// <param name="bits">The membership bitset of a Bitset watch; null for the other kinds.</param>
-    /// <param name="requested">The ids the caller asked for before widening (see <c>_Requested</c>); null when not
-    /// widened.</param>
+    /// <param name="expandBits">Precomputed lazy-container expansion bitset; null for None and All.</param>
+    /// <param name="isExtraction">Whether the watch was created by <see cref="ForExtraction"/>.</param>
     /// <param name="wantsError">Whether callback failure diagnostics are requested.</param>
-    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, FieldId[]? requested = null,
-        bool wantsError = false)
+    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, ulong[]? expandBits = null,
+        bool isExtraction = false, bool wantsError = false)
     {
         _Kind = kind;
         _One = one;
         _Ids = ids;
         _Bits = bits;
-        _Requested = requested;
+        _ExpandBits = expandBits;
+        _IsExtraction = isExtraction;
         _WantsError = wantsError;
     }
 
@@ -143,7 +144,7 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <summary>Accepts one field the stack assigned.</summary>
     /// <param name="stack">Stack that assigned <paramref name="fieldId"/>. Null is rejected.</param>
     /// <param name="fieldId">A field id in <c>0 .. stack.FieldCount - 1</c>.</param>
-    /// <returns>A watch of the one-id shape; does not allocate.</returns>
+    /// <returns>A watch of the one-id shape with a precomputed lazy-container expansion bitset.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="fieldId"/> is invalid or was not assigned by
     /// <paramref name="stack"/>.</exception>
@@ -151,7 +152,9 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     {
         ArgumentNullException.ThrowIfNull(stack);
         _Reject(stack, fieldId);
-        return new FieldWatch(WatchKind.One, fieldId.Value, null, null);
+        ReadOnlySpan<FieldId> single = [fieldId];
+        ulong[] expandBits = _BuildOnlyExpandBits(stack, single);
+        return new FieldWatch(WatchKind.One, fieldId.Value, null, null, expandBits);
     }
 
     /// <summary>Accepts each listed field. An empty list is rejected.</summary>
@@ -173,7 +176,7 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             throw new ArgumentException("A field watch needs at least one field id.", nameof(fieldIds));
         }
 
-        // One id takes the allocation-free One shape.
+        // One id takes the One shape.
         if (fieldIds.Length == 1)
         {
             return Only(stack, fieldIds[0]);
@@ -188,10 +191,12 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             copy[i] = fieldIds[i];
         }
 
+        ulong[] expandBits = _BuildOnlyExpandBits(stack, copy);
+
         // Small set: scan the copy. Duplicate ids are harmless (they only repeat a comparison).
         if (fieldIds.Length <= SpanLimit)
         {
-            return new FieldWatch(WatchKind.Span, 0, copy, null);
+            return new FieldWatch(WatchKind.Span, 0, copy, null, expandBits);
         }
 
         // Large set: one bit per field id of the stack, rounded up to whole 64-bit words. The size depends on
@@ -205,26 +210,25 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             bits[value >> 6] |= 1UL << (value & 63);
         }
 
-        return new FieldWatch(WatchKind.Bitset, 0, copy, bits);
+        return new FieldWatch(WatchKind.Bitset, 0, copy, bits, expandBits);
     }
 
     /// <summary>
-    /// Accepts the listed fields plus every field of their owning protocols, so every deferred container that can hold
-    /// a listed
-    /// field expands in a parse without field tree.
+    /// Accepts strictly the listed fields while expanding every deferred container that may produce a listed field in a
+    /// parse without field tree (never delivering unrelated sibling fields of the same protocol).
     /// <para>
-    /// The accepted ids include the requested protocols' containers. An undeclared producer may emit a selected field
-    /// from another protocol and is expanded as well. An audited local producer from a disjoint protocol stays
-    /// deferred.
-    /// Asking for packet.error admits every producer because Core can report a failure from any callback.
-    /// Use <c>Only</c> for a narrower index-group watch whose caller accepts incomplete extraction.
+    /// Precomputes an O(1) lazy-container expansion bitset covering watched containers, shared-group containers,
+    /// declared-group containers whose produced groups intersect a requested field's index group, protocol-local
+    /// containers of owning protocols, open/undeclared extension containers, and all containers when
+    /// <c>packet.error</c> is requested, while leaving disjoint declared-group containers—even within the same
+    /// protocol—and disjoint protocol-local containers closed.
     /// </para>
-    /// <para>Built once: allocates the id lists and, above <see cref="SpanLimit"/> ids, a bitset.</para>
+    /// <para>Built once: allocates the id copy (for more than one id) and expansion bitset.</para>
     /// </summary>
     /// <param name="stack">Stack that assigned every id.</param>
     /// <param name="fieldIds">One or more field ids of <paramref name="stack"/>.</param>
-    /// <returns>A watch that accepts the widened id set and remembers the requested ids for
-    /// <c>CollectRequested</c>.</returns>
+    /// <returns>A watch that accepts strictly <paramref name="fieldIds"/> and precomputes extraction-safe lazy
+    /// expansion.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
     /// <exception cref="ArgumentException">The list is empty, or an id was not assigned by
     /// <paramref name="stack"/>.</exception>
@@ -236,33 +240,44 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             throw new ArgumentException("A field watch needs at least one field id.", nameof(fieldIds));
         }
 
-        // Owning protocols of the requested fields. Every id is validated against the stack first, because user input
-        // (field names of an export) may be behind the ids and an id outside the stack must not index the field table.
-        ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
-        HashSet<ProtocolId> owners = [];
-        FieldId[] requested = new FieldId[fieldIds.Length];
+        FieldId? errorId = stack.GetFieldId("packet.error");
+        bool wantsError = false;
         for (int i = 0; i < fieldIds.Length; i++)
         {
             _Reject(stack, fieldIds[i]);
-            requested[i] = fieldIds[i];
-            _ = owners.Add(fields[fieldIds[i].Value].ProtocolId);
-        }
-
-        // Every field those protocols registered, containers included.
-        List<FieldId> ids = new(fieldIds.Length);
-        for (int raw = 0; raw < fields.Length; raw++)
-        {
-            if (owners.Contains(fields[raw].ProtocolId))
+            if (errorId is { } err && fieldIds[i] == err)
             {
-                ids.Add(fields[raw].Id);
+                wantsError = true;
             }
         }
 
-        // The widened list goes through Only for the shape choice (One, Span, Bitset); the requested list is then
-        // attached.
-        FieldWatch widened = Only(stack, [.. ids]);
-        bool wantsError = stack.GetFieldId("packet.error") is { } error && Array.IndexOf(requested, error) >= 0;
-        return new FieldWatch(widened._Kind, widened._One, widened._Ids, widened._Bits, requested, wantsError);
+        ulong[] expandBits = _BuildExtractionExpandBits(stack, fieldIds, wantsError);
+
+        if (fieldIds.Length == 1)
+        {
+            return new FieldWatch(WatchKind.One, fieldIds[0].Value, null, null, expandBits,
+                isExtraction: true, wantsError: wantsError);
+        }
+
+        FieldId[] copy = new FieldId[fieldIds.Length];
+        fieldIds.CopyTo(copy);
+
+        if (copy.Length <= SpanLimit)
+        {
+            return new FieldWatch(WatchKind.Span, 0, copy, null, expandBits,
+                isExtraction: true, wantsError: wantsError);
+        }
+
+        int words = (stack.FieldCount + 63) / 64;
+        ulong[] bits = new ulong[words];
+        for (int i = 0; i < copy.Length; i++)
+        {
+            int value = copy[i].Value;
+            bits[value >> 6] |= 1UL << (value & 63);
+        }
+
+        return new FieldWatch(WatchKind.Bitset, 0, copy, bits, expandBits,
+            isExtraction: true, wantsError: wantsError);
     }
 
     #endregion
@@ -276,11 +291,9 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     public bool IsAll => _Kind == WatchKind.All;
 
     /// <summary>
-    /// Adds the ids the caller asked for (before <see cref="ForExtraction"/> widened them) to <paramref name="into"/>,
-    /// so a parse
-    /// plan can count distinct fields over several watches ("2 fields"); it does not change what the watch accepts.
-    /// Adds nothing
-    /// for <see cref="None"/> and <see cref="All"/>; <c>ParsePlan.TryCreate</c> checks <see cref="IsAll"/> first.
+    /// Adds the ids the caller asked for to <paramref name="into"/>, so a parse plan can count distinct fields over
+    /// several watches ("2 fields"); it does not change what the watch accepts. Adds nothing for <see cref="None"/>
+    /// and <see cref="All"/>; <c>ParsePlan.TryCreate</c> checks <see cref="IsAll"/> first.
     /// </summary>
     /// <param name="into">The set that collects the distinct field ids of a parse plan.</param>
     internal void CollectRequested(HashSet<int> into)
@@ -292,7 +305,7 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
                 break;
             case WatchKind.Span:
             case WatchKind.Bitset:
-                foreach (FieldId id in _Requested ?? _Ids!) // Invariant: Span and Bitset keep their id copy.
+                foreach (FieldId id in _Ids!) // Invariant: Span and Bitset keep their id copy.
                 {
                     _ = into.Add(id.Value);
                 }
@@ -361,21 +374,54 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     internal static bool CanLazyProduce(Stack stack, FieldId containerId, FieldId targetId)
     {
         FieldInfo? target = stack.GetField(targetId);
+        if (target is null)
+        {
+            return false;
+        }
+
+        if (targetId == stack.PacketErrorFieldId || containerId == targetId)
+        {
+            return true;
+        }
+
         FieldInfo? container = stack.GetField(containerId);
-        return target is not null && (container?.HasProtocolLocalLazyOutput != true ||
-            container.ProtocolId == target.ProtocolId || targetId == stack.PacketErrorFieldId);
+        if (container is null)
+        {
+            return true;
+        }
+
+        ReadOnlySpan<IndexGroupId> declared = container.LazyProducedGroups.Span;
+        if (!declared.IsEmpty)
+        {
+            if (target.IndexGroup is not { } targetGroup)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < declared.Length; i++)
+            {
+                if (declared[i] == targetGroup)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return !container.HasProtocolLocalLazyOutput || container.ProtocolId == target.ProtocolId;
     }
 
     /// <summary>
-    /// Two watches are equal when they have the same shape and the same ids in the same order. A watch built from
-    /// the ids (a, b) therefore differs from one built from (b, a) although they accept the same fields. The bitset is
-    /// derived from the ids and is not compared.
+    /// Two watches are equal when they have the same shape, extraction flags, and the same ids in the same order. A
+    /// watch built from the ids (a, b) therefore differs from one built from (b, a) although they accept the same
+    /// fields. The bitsets are derived from the ids and are not compared.
     /// </summary>
     /// <param name="other">The watch to compare with.</param>
-    /// <returns><see langword="true"/> when both watches have the same shape and the same ordered ids.</returns>
+    /// <returns><see langword="true"/> when both watches have the same shape, flags, and ordered ids.</returns>
     public bool Equals(FieldWatch other)
     {
-        if (_Kind != other._Kind || _One != other._One || (_Requested is null) != (other._Requested is null)
+        if (_Kind != other._Kind || _One != other._One || _IsExtraction != other._IsExtraction
             || _WantsError != other._WantsError)
         {
             return false;
@@ -407,15 +453,15 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is FieldWatch other && Equals(other);
 
-    /// <summary>Hash code consistent with <see cref="Equals(FieldWatch)"/>: shape, single id, and the ordered id
-    /// list.</summary>
+    /// <summary>Hash code consistent with <see cref="Equals(FieldWatch)"/>: shape, single id, extraction flags, and
+    /// the ordered id list.</summary>
     /// <returns>The hash code; process-specific, not to be persisted.</returns>
     public override int GetHashCode()
     {
         HashCode hash = new();
         hash.Add((int)_Kind);
         hash.Add(_One);
-        hash.Add(_Requested is not null);
+        hash.Add(_IsExtraction);
         hash.Add(_WantsError);
         FieldId[]? ids = _Ids;
         if (ids is not null)
@@ -447,24 +493,15 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
 
     /// <summary>
     /// Whether this deferred container should expand for the watch or exact extraction request.
+    /// O(1) bitset test with zero stack lookups and zero allocations during parsing.
     /// </summary>
-    /// <remarks>
-    /// Called by the packet when a deferred container is registered during a parse, once per container per observer.
-    /// Expanding runs the container's populator immediately so a watched child is reported during this parse instead of
-    /// on a
-    /// later walk. Extraction watches account for producer declarations. For an Only watch, a field expands the
-    /// container
-    /// only when both belong to the same index group: for example naming <c>tcp.seq</c> expands the TCP group's
-    /// container,
-    /// while naming <c>tcp.seq_raw</c>, which is not in that index group, does not.
-    /// This keeps the populator cost away from parses whose watch does not name the container or a member of its group.
-    /// </remarks>
-    /// <param name="stack">The stack that owns the field ids; used for the index-group lookup.</param>
+    /// <param name="stack">The stack that owns the field ids.</param>
     /// <param name="containerFieldId">Field id of the deferred container being registered.</param>
     /// <returns><see langword="true"/> when the container's populator should run during this parse.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool Expands(Stack stack, FieldId containerFieldId)
     {
-        // The two constant shapes decide without touching the stack.
+        _ = stack;
         if (_Kind == WatchKind.All)
         {
             return true;
@@ -475,38 +512,123 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             return false;
         }
 
-        // An extraction watch includes the requested protocols' containers already. Undeclared producers can also emit
-        // a
-        // field owned by any other protocol, and any callback can generate packet.error through Core's failure path.
-        if (_Requested is not null)
-        {
-            FieldInfo? container = stack.GetField(containerFieldId);
-            return container?.HasProtocolLocalLazyOutput != true || Accepts(containerFieldId) || _WantsError;
-        }
-
-        // The container itself is watched.
-        if (Accepts(containerFieldId))
-        {
-            return true;
-        }
-
-        // Otherwise expand only if a watched field shares the container's index group. A container without a group
-        // cannot hold a watched child that is discoverable this way.
-        IndexGroupId group = stack.GetFieldIndexGroup(containerFieldId);
-        if (!group.IsValid)
+        ulong[]? bits = _ExpandBits;
+        if (bits is null)
         {
             return false;
         }
 
-        if (_Kind == WatchKind.One)
+        int value = containerFieldId.Value;
+        int word = value >> 6;
+        return (uint)word < (uint)bits.Length && (bits[word] & (1UL << (value & 63))) != 0;
+    }
+
+    /// <summary>Precomputes the lazy-container expansion bitset for <see cref="Only(IStack, FieldId)"/>
+    /// watches.</summary>
+    private static ulong[] _BuildOnlyExpandBits(IStack stack, ReadOnlySpan<FieldId> watchedIds)
+    {
+        int fieldCount = stack.FieldCount;
+        ulong[] bits = new ulong[(fieldCount + 63) / 64];
+        HashSet<IndexGroupId> watchedGroups = [];
+
+        for (int i = 0; i < watchedIds.Length; i++)
         {
-            return stack.GetFieldIndexGroup(new FieldId(_One)) == group;
+            int raw = watchedIds[i].Value;
+            bits[raw >> 6] |= 1UL << (raw & 63);
+            IndexGroupId group = stack.GetFieldIndexGroup(watchedIds[i]);
+            if (group.IsValid)
+            {
+                _ = watchedGroups.Add(group);
+            }
         }
 
-        FieldId[] ids = _Ids!; // Invariant: the only kinds left here are Span and Bitset, and both keep their id copy.
-        for (int i = 0; i < ids.Length; i++)
+        ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
+        for (int i = 0; i < fields.Length; i++)
         {
-            if (stack.GetFieldIndexGroup(ids[i]) == group)
+            FieldInfo container = fields[i];
+            bool expand = (container.IndexGroup is { } cg && watchedGroups.Contains(cg))
+                || _AnyGroupMatches(container.LazyProducedGroups.Span, watchedGroups);
+            if (expand)
+            {
+                int raw = container.Id.Value;
+                bits[raw >> 6] |= 1UL << (raw & 63);
+            }
+        }
+
+        return bits;
+    }
+
+    /// <summary>Precomputes the lazy-container expansion bitset for <see cref="ForExtraction"/> watches.</summary>
+    private static ulong[] _BuildExtractionExpandBits(IStack stack, ReadOnlySpan<FieldId> requestedIds, bool wantsError)
+    {
+        int fieldCount = stack.FieldCount;
+        ulong[] bits = new ulong[(fieldCount + 63) / 64];
+        ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
+
+        if (wantsError)
+        {
+            for (int i = 0; i < fields.Length; i++)
+            {
+                int raw = fields[i].Id.Value;
+                bits[raw >> 6] |= 1UL << (raw & 63);
+            }
+
+            return bits;
+        }
+
+        HashSet<IndexGroupId> requestedGroups = [];
+        HashSet<ProtocolId> requestedOwners = [];
+        for (int i = 0; i < requestedIds.Length; i++)
+        {
+            int raw = requestedIds[i].Value;
+            bits[raw >> 6] |= 1UL << (raw & 63);
+            FieldInfo requestedField = fields[raw];
+            _ = requestedOwners.Add(requestedField.ProtocolId);
+            if (requestedField.IndexGroup is { } rg)
+            {
+                _ = requestedGroups.Add(rg);
+            }
+        }
+
+        for (int i = 0; i < fields.Length; i++)
+        {
+            FieldInfo container = fields[i];
+            ReadOnlySpan<IndexGroupId> declared = container.LazyProducedGroups.Span;
+            bool expand;
+            if (container.IndexGroup is { } cg && requestedGroups.Contains(cg))
+            {
+                expand = true;
+            }
+            else if (!declared.IsEmpty)
+            {
+                expand = _AnyGroupMatches(declared, requestedGroups);
+            }
+            else if (container.HasProtocolLocalLazyOutput)
+            {
+                expand = requestedOwners.Contains(container.ProtocolId);
+            }
+            else
+            {
+                expand = true;
+            }
+
+            if (expand)
+            {
+                int raw = container.Id.Value;
+                bits[raw >> 6] |= 1UL << (raw & 63);
+            }
+        }
+
+        return bits;
+    }
+
+    /// <summary>Returns <see langword="true"/> when any declared group is present in
+    /// <paramref name="targetGroups"/>.</summary>
+    private static bool _AnyGroupMatches(ReadOnlySpan<IndexGroupId> declared, HashSet<IndexGroupId> targetGroups)
+    {
+        for (int i = 0; i < declared.Length; i++)
+        {
+            if (targetGroups.Contains(declared[i]))
             {
                 return true;
             }

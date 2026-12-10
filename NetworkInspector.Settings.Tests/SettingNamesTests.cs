@@ -8,7 +8,7 @@ internal sealed class SettingNamesTests
 {
     #region Group names
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-NAME-GRAMMAR")]
     public async Task AGroupNameIsEmptyOrLowerCaseAndDotSeparated()
     {
         await Assert.That(SettingNames.IsValidGroupName(ReadOnlySpan<char>.Empty)).IsTrue();

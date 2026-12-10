@@ -547,14 +547,16 @@ A popover opens at its trigger (the element with `data-popover-trigger` of its i
 
 ### License popup
 
-While the licenses wait, every window shows `LicensePopup` above everything (the shell below it is `inert`). From the top: the
-title `Licenses of {display name}`, the summary line (`data-test=license-summary`), for example
+While the licenses wait, every window shows `LicensePopup` above everything (the shell below it is `inert`). On a phone
+(below 744 layout px) the popup fills the whole viewport without outer margins, its header scrolls with the list, and Accept
+stays pinned at the bottom; from 744 layout px it fills the window less a narrow margin and scrolls the list in place. From
+the top: the title `Licenses of {display name}`, the summary line (`data-test=license-summary`), for example
 `44 entries · MIT 38 · Apache-2.0 3 · custom 1 · ISC 1 · OFL-1.1 1` (the number of entries, then every license with its count,
 the most frequent first, equal counts by name; a long line wraps), the statement, the hash as `sha256` with the short hash
-(once in the popup), and the entries in About's form: `LicenseEntries` without its filter, the same groups, a table with headings
-where it fits and a card per entry below that, each entry opening in place to its required by and text ([§ Base pages](#base-pages)).
-The summary counts the lines the list shows, plugin lines and `not stated` included. The entries scroll inside their region
-(`data-test=license-list`), so Accept stays in view at every size and the popup never scrolls sideways (also at 390 × 844).
+(once in the popup), and the entries in About's form: `LicenseEntries` with its filter, the same groups, a table with headings
+where it fits and full-text cards below that, each entry opening in place to its required by and text ([§ Base pages](#base-pages)).
+The summary counts the lines the list shows, plugin lines and `not stated` included. Accept stays in view at every size and
+the popup never scrolls sideways (also at 320 × 568 and 390 × 844).
 Accept is the popup's one action and has the focus; Escape and a press outside do nothing, and the shell below shows no page
 until acceptance (the rail is inert, an address such as `/about` opens no page). Accept runs `license.accept` (origin `ui`) and
 closes the popup in every window; a page addressed before then opens after acceptance. A broken inventory disables Accept
@@ -663,16 +665,25 @@ the close button; the option form asks before it discards edits). An accepted an
 command runs with the answerer's origin. A plugin builder offers `AddPopup` and `AddOptionForm`.
 
 Base popups: `BasePopups.Confirm` (`ConfirmPopup`: Cancel has the focus; a destructive confirm is marked) and
-`BasePopups.FileBrowser` (`FileBrowser`: open files, save one, or choose a folder; typed path, parent folder, filter,
-multi-select in one folder; it lists with `files.list`; answers pass the agent file rule). A file browser that serves a setting
-takes its key (`FileBrowserParameters.ForSetting`): the head names it (`Choose a file for plugins.paths`, `Choose a folder for
-plugins.paths`; the key shown as text). While a filter hides files of the shown folder, a line under the path says how many
-(`3 files are hidden by the type filter *.dll`, from the `filteredOut` count of `files.list`; folders and hidden or system files
-never count). The details of a list entry are no
+`BasePopups.FileBrowser` (`FileBrowser`: open files, save one, or choose one or more folders; typed path, parent folder,
+filter, multi-select within one parent folder for `Open` and `Folder` while refusing `Save` with `MultiSelect`, compact IEC
+binary file sizes and local `yyyy-MM-dd HH:mm:ss` timestamps, Windows header drive switcher and drives view stepped into from
+drive roots and UNC share roots, and responsive flex-fill phone/tablet layout down to 320 px with touch-operable non-nested
+row checkboxes; it lists with `files.list` and `files.drives` off the UI thread under `ui.fileListTimeout` with a `BusyPulse`
+loading state and silent cancellation on navigation or close; answers pass `FileBrowserRules` and the agent file rule). A file
+browser that serves a setting takes its key (`FileBrowserParameters.ForSetting`): the head names it (`Choose a file for
+plugins.paths`, `Choose a folder for plugins.paths`; the key shown as text). While a filter hides files of the shown folder, a
+line under the path says how many (`3 files are hidden by the type filter *.dll`, from the `filteredOut` count of `files.list`;
+folders and hidden or system files never count). In `Folder` mode, files render muted with `aria-disabled="true"` and a
+localized reason and ignore activation. Path-list editors (`PathArray`) open `Open` and `Folder` pickers with `MultiSelect`
+enabled, validate every picked path atomically against `access.networkPaths`, add new entries while skipping lexical duplicates
+with a localized count note, and refuse if all picked paths are already present. The details of a list entry are no
 popup: they open in the panel at the bottom of the page (`DetailsPanel`, § Lists). `OptionFormType<TResult>` declares
 its fields with a `SettingsRegistrar`, as real settings, on a fresh in-memory manager; the key's last segment is the result
 property. `SettingEditor` (public) edits one `SettingRow`: switch, choice, text (committed on change), or an ordered list (path
-lists add through the file browser for their key, [§ Settings page](#settings-page)).
+lists add through the file browser for their key, [§ Settings page](#settings-page)). Every interactive control in the shell
+and base popups shows distinct hover and pressed feedback, and every disabled control carries `aria-disabled="true"` with a
+localized tooltip and `aria-description`.
 
 ## Lists
 
@@ -1144,13 +1155,15 @@ components, runtime, assets, plugins; a group without entries is left out) each 
 holder, and link (a plugin shows its UI name with its package id as tooltip; its private dependencies stand indented right under
 it; a plugin without inventory shows license `not stated`). Where these columns fit (a container query on the list at 37 rem, the
 sum of the column minimums) the list is a table: one heading row `Name · Version · License · Copyright holder · Link`
-(`data-test=license-headrow`, `role=columnheader`) and one track list for every entry, so each column has the same edges in all
-entries; a cut value ends in an ellipsis and shows in full as tooltip. Narrower (a phone, the popup at 390 px) each entry is a
-card: the name in full as its title, then `Version 12.1.6  License MIT`, then `Holder …` and the link, each value cut with an
-ellipsis below the title, so a closed card is never taller than its name and two lines. The expander `Show details` at the line's
+(`data-test=license-headrow`, `role=columnheader`) and one track list for every entry (with upper caps on version, license, and
+link so wide monitors give extra room to name and copyright holder), so each column has the same edges in all
+entries; a cut value ends in an ellipsis and shows in full as tooltip. Narrower (a phone, the popup at 320 px or 390 px) each
+entry is a card: the name in full as its title (wrapping after dots before breaking inside a word) with the link at the end of
+the name's line, and version, license, and copyright holder in full below the name wrapping without truncation so each line is
+only as high as its text. The expander `Show details` at the line's
 start (`aria-expanded`) opens the entry in place: its line shows every value in full and wrapped, and below it stand `Required by`
-and the license text as paragraphs wrapped to the width (hard-wrapped lines joined; list items and indented lines keep their
-line). An absent value shows `—`; a link shows its host name and opens in a new tab without opener or referrer (only an http or
+and the license text as paragraphs wrapped to the width and capped at reading width on wide monitors (hard-wrapped lines joined;
+list items and indented lines keep their line). An absent value shows `—`; a link shows its host name and opens in a new tab without opener or referrer (only an http or
 https address becomes a link). Above the groups a text box filters the list after a short quiet time to the entries whose name,
 version, license, or holder holds the text (literally, ignoring case): groups without a match leave, a line says `{n} of {m} entries match`, a text
 without match shows `No entry matches "{text}".`, and the clear tool shows every entry again.
@@ -1478,23 +1491,28 @@ not `list-row`: the coarse block comes after the `:root` blocks and wins on a co
 | `--panel2` | Surface | `#252525` | `#f3f3f3` |
 | `--panel3` | Surface | `#2d2d2d` | `#e8e8e8` |
 | `--hover` | Surface | `#333333` | `#e4e4e4` |
+| `--active` | Surface | `#141414` | `#dbdbdb` |
 | `--line` | Line | `#3a3a3a` | `#d4d4d4` |
 | `--text` | Text | `#cccccc` | `#1f1f1f` |
 | `--muted` | Text | `#9d9d9d` | `#5f5f5f` |
 | `--strong` | Text | `#ffffff` | `#000000` |
 | `--accent` | Accent | `#0078d4` | `#005fb8` |
+| `--accent-hover` | Fill | `#006cbe` | `#0053a1` |
+| `--accent-active` | Fill | `#005a9e` | `#004485` |
 | `--accent-text` | Text | `#75b0e6` | `#005fb8` |
 | `--focus-ring` | FocusRing | `#75b0e6` | `#005fb8` |
 | `--sel-bg` | Surface | `#04395e` | `#0060c0` |
 | `--sel-fg` | Text | `#ffffff` | `#ffffff` |
 | `--ok-bg` | State | `#16331f` | `#e6f4ea` |
-| `--ok-line` | Line | `#4f9461` | `#2e8647` |
+| `--ok-line` | Line | `#4f9461` | `#1d6b34` |
 | `--bad-bg` | State | `#3b1719` | `#fde7e9` |
-| `--bad-line` | Line | `#cc5e5e` | `#c72e3b` |
+| `--bad-line` | Line | `#cc5e5e` | `#b32431` |
 | `--bad-text` | Text | `#e57f7f` | `#a1192b` |
 | `--busy` | Text | `#d7ba7d` | `#7d6300` |
-| `--idle` | Text | `#89d185` | `#1a7f37` |
+| `--idle` | Text | `#89d185` | `#156a2e` |
 | `--danger` | Fill | `#c72e3b` | `#c72e3b` |
+| `--danger-hover` | Fill | `#b02531` | `#b02531` |
+| `--danger-active` | Fill | `#961d28` | `#961d28` |
 | `--on-fill` | Text | `#ffffff` | `#ffffff` |
 | `--tip-bg` | Overlay | `#252525` | `#ffffff` |
 | `--tip-line` | Line | `#454545` | `#c8c8c8` |
@@ -1510,15 +1528,15 @@ and `DataPalette.NameOf` holds the names.
 | Token (name) | Dark | Light |
 |--------------|------|-------|
 | `--data-1` (blue) | `#7cb7e8` | `#1f63a6` |
-| `--data-2` (green) | `#7fc48a` | `#2e7d3c` |
+| `--data-2` (green) | `#7fc48a` | `#206930` |
 | `--data-3` (yellow) | `#d6c06a` | `#7a6400` |
-| `--data-4` (orange) | `#e0a06a` | `#a35400` |
+| `--data-4` (orange) | `#e0a06a` | `#914900` |
 | `--data-5` (red) | `#e48a8a` | `#b03a3a` |
 | `--data-6` (purple) | `#b89ae6` | `#7a4cc0` |
-| `--data-7` (teal) | `#6cc4c0` | `#00777a` |
+| `--data-7` (teal) | `#6cc4c0` | `#00676a` |
 | `--data-8` (gray) | `#a8a8a8` | `#636363` |
 | `--data-9` (pink) | `#e08ab8` | `#a8357a` |
-| `--data-10` (olive) | `#b4c86e` | `#5b6e14` |
+| `--data-10` (olive) | `#b4c86e` | `#4f600f` |
 
 A Mark token stands at least 3:1 against `--bg` and `--panel` in both themes. In the dark theme every data color, every state
 color (`--ok-line`, `--bad-line`, `--bad-text`, `--busy`, `--idle`), and `--accent-text` is muted: a channel spread (the largest

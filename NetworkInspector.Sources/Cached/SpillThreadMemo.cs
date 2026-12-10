@@ -86,6 +86,27 @@ internal sealed class SpillThreadMemo
         _Current._Remember(ownerId, blockIndex, buffer);
     }
 
+    /// <summary>Clears any memo entry owned by <paramref name="ownerId"/> on the calling thread so disposed backends do
+    /// not retain block buffers on the disposing thread.</summary>
+    /// <param name="ownerId">Owner identifier to evict from the calling thread's memo.</param>
+    internal static void ForgetOwner(long ownerId)
+    {
+        SpillThreadMemo? current = _Current;
+        if (current is null)
+        {
+            return;
+        }
+
+        Entry[] entries = current._Entries;
+        for (int way = 0; way < entries.Length; way++)
+        {
+            if (entries[way].OwnerId == ownerId)
+            {
+                entries[way] = default;
+            }
+        }
+    }
+
     /// <summary>Instance fast-path lookup checking <see cref="_LastWay"/> before scanning the remaining ways.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool _TryGet(long ownerId, int blockIndex, [NotNullWhen(true)] out byte[]? buffer)

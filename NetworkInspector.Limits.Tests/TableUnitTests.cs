@@ -69,7 +69,7 @@ internal sealed class TableUnitTests
         await Assert.That(_Parse(LimitUnits.Bytes, text)).IsEqualTo(expected);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-GRAMMAR")]
     [Arguments("90s", 90_000L)]
     [Arguments("1500ms", 1_500L)]
     [Arguments("2min", 120_000L)]
@@ -96,7 +96,7 @@ internal sealed class TableUnitTests
 
     #region Refused input
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-REFUSALS")]
     [Arguments("bytes", "1.5GiB", "whole number expected; use 1536 MiB")]
     [Arguments("bytes", "2.0MiB", "whole number expected; use 2 MiB")]
     [Arguments("duration", "1.5s", "whole number expected; use 1500 ms")]
@@ -124,6 +124,16 @@ internal sealed class TableUnitTests
     [Arguments("bytes", "1_MiB", "digit separator")]
     [Arguments("bytes", "abc", "expected a whole number with an optional unit; for example 256 MiB")]
     [Arguments("duration", "abc", "expected a whole number with a unit; for example 90 s")]
+    [Arguments("count", "x5", "expected a whole number; for example 10000")]
+    [Arguments("count", "1.5", "whole number expected")]
+    [Arguments("count", "010", "no leading zero; write 10")]
+    [Arguments("count", "00", "no leading zero; write 0")]
+    [Arguments("count", "0_100", "no leading zero; write 100")]
+    [Arguments("bytes", "007 MiB", "no leading zero; write 7 MiB")]
+    [Arguments("bytes", "007 mib", "no leading zero; write 7 MiB")]
+    [Arguments("duration", "007 s", "no leading zero; write 7 s")]
+    [Arguments("duration", "090", "add a unit: 90 s or 90 ms")]
+    [Arguments("bytes", "09_000_000 TiB", "too large; the largest value is")]
     public async Task AmbiguousOrInexactInputIsRefusedWithTheTextToWriteInstead(string unit, string text,
         string expectedInProblem)
     {
@@ -133,6 +143,23 @@ internal sealed class TableUnitTests
     }
 
     [Test]
+    public async Task WordlessCountUnitUsesDedicatedNonUnitRefusals()
+    {
+        await Assert.That(_Refusal(LimitUnits.Count, "x5"))
+            .IsEqualTo("expected a whole number; for example 10000");
+        await Assert.That(_Refusal(LimitUnits.Count, "1.5")).IsEqualTo("whole number expected");
+    }
+
+    [Test]
+    public async Task BareZeroIsAcceptedWhileLeadingZerosAreRefused()
+    {
+        await Assert.That(_Parse(LimitUnits.Count, "0")).IsEqualTo(0L);
+        await Assert.That(_Parse(LimitUnits.Bytes, "0")).IsEqualTo(0L);
+        await Assert.That(_Parse(LimitUnits.Bytes, "0 B")).IsEqualTo(0L);
+        await Assert.That(_Refusal(LimitUnits.Bytes, "00 B")).IsEqualTo("no leading zero; write 0 B");
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-UNITS-REFUSED")]
     [Arguments("2month", "unknown unit 'month'; this value takes durations: ms, s, min, h, d, w")]
     [Arguments("3years", "unknown unit 'years'; this value takes durations: ms, s, min, h, d, w")]
     [Arguments("1y", "unknown unit 'y'")]
@@ -151,7 +178,7 @@ internal sealed class TableUnitTests
 
     #region Overflow and hostile input
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-OVERFLOW")]
     public async Task TheLargestNumberOfTebibytesThatFitsParsesAndOneMoreIsTooLarge()
     {
         await Assert.That(_Parse(LimitUnits.Bytes, "8388607TiB")).IsEqualTo(8_388_607L * _TiB);
@@ -211,7 +238,7 @@ internal sealed class TableUnitTests
 
     #region Formatting
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-FORMAT")]
     [Arguments("bytes", 268_435_456L, "256 MiB")]
     [Arguments("bytes", 1_024L, "1 KiB")]
     [Arguments("bytes", 1_000_001L, "1000001 B")]
@@ -256,7 +283,7 @@ internal sealed class TableUnitTests
         await Assert.That(value).IsEqualTo(number);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-UNITS-READY")]
     public async Task EveryWordOfEveryReadyUnitFormatsAndParsesBack()
     {
         foreach (TableUnit unit in new[] { LimitUnits.Bytes, LimitUnits.Duration })
@@ -323,6 +350,29 @@ internal sealed class TableUnitTests
 
         ArgumentException exampleProblem = Assert.Throws<ArgumentException>(() => _Bytes("5 s"));
         await Assert.That(exampleProblem.Message).Contains("bytes").And.Contains("example");
+
+        await Assert.That(() => new TableUnit("durations", "0 ms", UnitWordSet.Of("ms"), wordRequired: true,
+            smallestMinimum: 1)).Throws<ArgumentException>();
+        await Assert.That(() => _Bytes(" 256 MiB ")).Throws<ArgumentException>();
+        await Assert.That(() => _Bytes("256 MiB\n")).Throws<ArgumentException>();
+        await Assert.That(() => _Bytes("256 MiB\u2028")).Throws<ArgumentException>();
+        await Assert.That(() => new TableUnit("bad\u2028name", "1", UnitWordSet.None)).Throws<ArgumentException>();
+        await Assert.That(() => new TableUnit("bad\u2029name", "1", UnitWordSet.None)).Throws<ArgumentException>();
+
+        string thirtyTwoEmojis = string.Concat(Enumerable.Repeat("\U0001F600", 32));
+        string thirtyThreeEmojis = string.Concat(Enumerable.Repeat("\U0001F600", 33));
+        TableUnit emojiUnit = new(thirtyTwoEmojis, "1", UnitWordSet.None);
+        await Assert.That(emojiUnit.Name).IsEqualTo(thirtyTwoEmojis);
+        await Assert.That(() => new TableUnit(thirtyThreeEmojis, "1", UnitWordSet.None)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task NegativeFormatValueAndNegativeParseMaximumAreRefused()
+    {
+        await Assert.That(() => LimitUnits.Bytes.Format(-5)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => LimitUnits.Count.Format(-1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => LimitUnits.Bytes.TryParse("99999999999999999999", -1, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -389,6 +439,22 @@ internal sealed class TableUnitTests
         await Assert.That(problem!.Length).IsLessThan(300);
         await Assert.That(problem.Any(char.IsControl)).IsFalse();
         await Assert.That(problem).Contains("�");
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-QUOTE-SAFE")]
+    public async Task ARefusalQuoteCountsRunesWithoutSplittingSurrogatesAndSanitizesLineAndBidiControls()
+    {
+        string boundary = "5 MiB " + new string('a', 31) + "\U0001F600";
+        string overflow = boundary + "z";
+        string unsafeChars = "5 MiB a\u2028b\u2029c\u202Ed\u2066e\u2069f\uD800g";
+
+        string boundaryProblem = _Refusal(LimitUnits.Bytes, boundary);
+        string overflowProblem = _Refusal(LimitUnits.Bytes, overflow);
+        string unsafeProblem = _Refusal(LimitUnits.Bytes, unsafeChars);
+
+        await Assert.That(boundaryProblem).Contains("'" + new string('a', 31) + "\U0001F600'");
+        await Assert.That(overflowProblem).Contains("'" + new string('a', 31) + "\U0001F600…'");
+        await Assert.That(unsafeProblem).Contains("'a\uFFFDb\uFFFDc\uFFFDd\uFFFDe\uFFFDf\uFFFDg'");
     }
 
     #endregion

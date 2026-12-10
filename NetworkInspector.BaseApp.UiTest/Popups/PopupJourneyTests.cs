@@ -200,7 +200,7 @@ public sealed class FileBrowserTests : JourneyTest
             ILocator path = browser.Locator("[data-test=file-path]");
             await path.FillAsync(Path.Combine(sub, "d.json"));
             await path.PressAsync("Enter");
-            await Assertions.Expect(list.Locator("[data-file='d.json']")).ToHaveAttributeAsync("aria-selected", "true");
+            await Assertions.Expect(list.Locator("[data-file='d.json']")).ToHaveAttributeAsync("data-selected", "true");
             await path.FillAsync(Path.Combine(temp, "x.json"));
             await path.PressAsync("Enter");
             await Assertions.Expect(browser.Locator("[data-test=file-problem]")).ToHaveTextAsync(Invariant($"{Path.Combine(temp, "x.json")} does not exist."));

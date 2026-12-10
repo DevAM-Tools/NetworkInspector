@@ -11,9 +11,9 @@ public sealed partial class Packet
     private const int _WriterSleepThreshold = 256;
 
     /// <summary>
-    /// Depth of callbacks on the current thread, including callbacks on other packets. Enforces the nesting limit and
-    /// avoids a wait cycle when two callbacks read each other's packets. A same-thread read of its own callback
-    /// sees the children published so far.
+    /// Depth of callbacks on the current thread, including callbacks on other packets. Forbids nested lazy container
+    /// creation inside populators and avoids a wait cycle when two callbacks read each other's packets. A same-thread
+    /// read of its own callback sees the children published so far.
     /// </summary>
     [ThreadStatic]
     private static int _PopulatorDepth;
@@ -43,12 +43,6 @@ public sealed partial class Packet
     /// <returns><see langword="true"/> when Skip mode must run the container's populator inline.</returns>
     internal bool WantsSkipContents(FieldId id) => _HasParseHooks
         && (_ActiveValueCache?.ShouldMaterialize(id) == true || (!_Observers.IsEmpty && _WatchExpands(id)));
-
-    /// <summary>
-    /// Whether nested lazy containers appended by the currently running populator must expand inline during this claim.
-    /// Only the active packet writer reads and restores this flag.
-    /// </summary>
-    private bool _ExpandNested;
 
     /// <summary>
     /// Joins an expansion when a materializing reader reached a child while its writer was still appending siblings.
@@ -83,17 +77,6 @@ public sealed partial class Packet
     /// <returns><see langword="true"/> when the callback completed without error.</returns>
     private bool _RunPopulator(in MutField container, in FieldValue input, object? shared, LazyPopulator populator)
     {
-        if (_PopulatorDepth != 0)
-        {
-            LimitValue limit = Stack.Limits.MaxLazyDepth.Value;
-            if (_PopulatorDepth >= limit.Ceiling)
-            {
-                SetFieldError(container.StorageIndex, CoreLimits.MaxLazyDepth.HitMessage(
-                    Invariant($"Lazy populator nesting reached {_PopulatorDepth} levels"), limit));
-                return false;
-            }
-        }
-
         _PopulatorDepth++;
         try
         {
@@ -121,7 +104,7 @@ public sealed partial class Packet
     /// Materializes a pending container with the packet's single writer. The registry slot is consumed before invoking
     /// the callback, so a reentrant read stays within the existing claim. Other threads see pending until it finishes.
     /// </summary>
-    internal bool MaterializeLazyField(ushort fieldIndex, bool descendants = false)
+    internal bool MaterializeLazyField(ushort fieldIndex)
     {
         if (!HasUnpopulatedLazyFields || !_TryEnterWriter(out bool release))
         {
@@ -130,7 +113,7 @@ public sealed partial class Packet
 
         try
         {
-            return fieldIndex < _FieldCount && _RunPending(fieldIndex, descendants);
+            return fieldIndex < _FieldCount && _RunPending(fieldIndex);
         }
         finally
         {
@@ -178,7 +161,7 @@ public sealed partial class Packet
 
     /// <summary>Runs one registry entry once and restores the writer's outer scope before releasing the pending
     /// count.</summary>
-    private bool _RunPending(ushort container, bool descendants)
+    private bool _RunPending(ushort container)
     {
         ref FieldBody body = ref GetFieldRef(container);
         ushort slot = body.LazyIndex;
@@ -192,8 +175,6 @@ public sealed partial class Packet
             return false;
         }
 
-        bool previousDemand = _ExpandNested;
-        _ExpandNested = descendants || _ActiveValueCache?.ShouldMaterialize(body.FieldId) == true;
         (ushort outer, int start) = (_ClaimContainer, _ClaimStart);
         (_ClaimContainer, _ClaimStart) = (container, _FieldCount);
         try
@@ -203,7 +184,6 @@ public sealed partial class Packet
         }
         finally
         {
-            _ExpandNested = previousDemand;
             int currentStart = _ClaimStart >= 0
                 ? _ClaimStart
                 : ~_ClaimStart;
@@ -250,7 +230,7 @@ public sealed partial class Packet
                 ref FieldBody body = ref GetFieldRef(i);
                 if (body.IsLazyPending && (cache is null || cache.ShouldMaterialize(body.FieldId)))
                 {
-                    _RunPending((ushort)i, descendants: true);
+                    _RunPending((ushort)i);
                     complete &= !body.IsLazyPending;
                     end = _FieldCount;
                 }

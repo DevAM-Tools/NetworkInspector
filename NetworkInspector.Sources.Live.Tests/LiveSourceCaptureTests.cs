@@ -281,16 +281,18 @@ public sealed class LiveSourceCaptureTests
         }
     }
 
-    /// <summary>Verifies <see cref="LimitValue.Off"/> passes <see cref="int.MaxValue"/> for kernel buffer size and 256
-    /// KiB for snaplen.</summary>
+    /// <summary>Verifies <see cref="LimitValue.Off"/> passes <see cref="int.MaxValue"/> for kernel buffer size and 16
+    /// MiB for snaplen, and reports the effective 16 MiB snaplen rather than <c>off</c> on wire cut.</summary>
     [Test]
     public async Task TryOpenWithOffLimitsPassesMaxIntKernelBufferAndDefaultKernelSnapLen()
     {
         using FakePcapNative native = new();
+        native.EnqueuePacket(1_700_000_000, 0, new byte[64], overrideCapLen: 64, overrideOrigLen: 20_000_000);
         LiveSourceOptions options = new()
         {
             KernelBufferSize = LimitValue.Off,
             SnapLength = LimitValue.Off,
+            MaxFrames = 1,
         };
 
         bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? source,
@@ -301,7 +303,134 @@ public sealed class LiveSourceCaptureTests
         using (source)
         {
             await Assert.That(native.LastBufferSize).IsEqualTo(int.MaxValue);
-            await Assert.That(native.LastSnapLen).IsEqualTo(262_144);
+            await Assert.That(native.LastSnapLen).IsEqualTo(16 * 1024 * 1024);
+
+            List<FrameReadErrorEventArgs> events = [];
+            source!.FrameSkipped += (_, e) => events.Add(e);
+            FrameInterfaceRegistry reg = new();
+            source.Start(reg.RegisterSource(source), reg);
+            Frame? frame = source.NextFrame();
+            await Assert.That(frame).IsNotNull();
+            await Assert.That(events.Count).IsEqualTo(1);
+            await Assert.That(events[0].Message).Contains("16 MiB");
+            await Assert.That(events[0].Message).DoesNotContain("Limit: off");
+        }
+    }
+
+    /// <summary>Verifies lazy slab allocation, <c>pcap_get_tstamp_precision</c> fallback, embedded NUL rejection,
+    /// control/bidi sanitization, IPv6 scope normalization, and cancel <see cref="LiveSource.IsRunning"/>
+    /// state.</summary>
+    [Test]
+    public async Task HardeningChecksLazySlabTimestampPrecisionEmbeddedNulSanitizationIpv6ScopeAndCancelState()
+    {
+        // 1. Opening + silent capture allocates zero 64 KiB frame slabs.
+        using (FakePcapNative silent = new())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), silent, out LiveSource? src, out _);
+            await Assert.That(opened).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                await Assert.That(live.NextFrame()).IsNull();
+            }
+
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            await Assert.That(allocated).IsLessThan(32_768L);
+        }
+
+        // 2. ActiveNanoPrecisionOverride = false (driver microsecond fallback) decodes tv_usec as microseconds.
+        using (FakePcapNative microFallback = new()
+        {
+            SupportsNanoPrecision = true,
+            ActiveNanoPrecisionOverride = false,
+        })
+        {
+            microFallback.EnqueuePacket(1_700_000_000, 123_456, new byte[64]);
+            bool opened = LiveSource.TryOpenCore(
+                FakePcapNative.SampleInterface(),
+                microFallback,
+                out LiveSource? src,
+                out _,
+                new LiveSourceOptions { MaxFrames = 1 });
+            await Assert.That(opened).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                Frame? frame = live.NextFrame();
+                await Assert.That(frame).IsNotNull();
+                await Assert.That(frame!.Value.Timestamp.AsNanos)
+                    .IsEqualTo((1_700_000_000L * 1_000_000_000L) + 123_456_000L);
+            }
+        }
+
+        // 3. Embedded NUL in CaptureFilter and selector/DeviceName is refused.
+        using (FakePcapNative nulNative = new())
+        {
+            bool badFilter = LiveSource.TryOpenCore(
+                FakePcapNative.SampleInterface(),
+                nulNative,
+                out _,
+                out LiveCaptureError? filterErr,
+                new LiveSourceOptions { CaptureFilter = "tcp\0and port 80" });
+            await Assert.That(badFilter).IsFalse();
+            await Assert.That(filterErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InvalidFilter);
+
+            bool badSelector = LiveSource.TryOpenCore(
+                "eth0\0evil",
+                nulNative,
+                EmptyOsNetworkInterfaceProvider.Instance,
+                out _,
+                out LiveCaptureError? selErr);
+            await Assert.That(badSelector).IsFalse();
+            await Assert.That(selErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InvalidOption);
+        }
+
+        // 4. Control-only device names and bidi characters never leak raw controls; IPv6 %scopeId deduplicates.
+        string badDevice = "\u0007\u202E\r\n";
+        await Assert.That(InterfaceSanitizer.BuildSelector(badDevice)).IsEqualTo(InterfaceSanitizer.InvalidFallback);
+        await Assert.That(InterfaceSanitizer.SanitizeText("eth\u202E0\u2028")).IsEqualTo("eth 0");
+
+        using (FakePcapNative scopeNative = new())
+        {
+            scopeNative.Devices.Add(new NativePcapDevice(
+                "eth0",
+                "NIC\u202Edesc",
+                InterfaceDiscovery.PcapIfUp,
+                [new NativePcapAddress("fe80::1", null), new NativePcapAddress("fe80::1%12", null)]));
+            bool listed = LiveSource.TryListInterfacesCore(
+                scopeNative,
+                EmptyOsNetworkInterfaceProvider.Instance,
+                out IReadOnlyList<LiveInterfaceInfo>? list,
+                out _);
+            await Assert.That(listed).IsTrue();
+            await Assert.That(list!.Count).IsEqualTo(1);
+            await Assert.That(list[0].Addresses.Count).IsEqualTo(1);
+            await Assert.That(list[0].Addresses[0]).IsEqualTo("fe80::1");
+            await Assert.That(list[0].Addresses is List<string>).IsFalse();
+            await Assert.That(list[0].Description).DoesNotContain("\u202E");
+        }
+
+        // 5. Cancellation transitions IsRunning to false.
+        using (FakePcapNative cancelNative = new() { TimeoutWhenEmpty = true })
+        {
+            bool opened = LiveSource.TryOpenCore(
+                FakePcapNative.SampleInterface(),
+                cancelNative,
+                out LiveSource? src,
+                out _);
+            await Assert.That(opened).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                using CancellationTokenSource cts = new();
+                cts.Cancel();
+                await Assert.That(() => live.NextFrame(cts.Token)).Throws<OperationCanceledException>();
+                await Assert.That(live.IsRunning).IsFalse();
+            }
         }
     }
 

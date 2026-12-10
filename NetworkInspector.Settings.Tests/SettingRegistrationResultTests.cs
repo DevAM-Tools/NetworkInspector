@@ -8,7 +8,7 @@ namespace NetworkInspector.Settings.Tests;
 /// </summary>
 internal sealed class SettingRegistrationResultTests
 {
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-REG-RESULT")]
     public async Task WasLoadedTrueWhenPersistedValueApplied()
     {
         string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));

@@ -49,7 +49,7 @@ internal sealed class LicenseHashTests
         await Assert.That(displayChanged).IsEqualTo(inOrder);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LICENSING-HASH")]
     public async Task TheHashOfNoEntriesIsTheHashOfNothing()
     {
         string hash = LicenseHash.Compute([]);
@@ -104,10 +104,85 @@ internal sealed class LicenseHashTests
     }
 
     [Test]
-    public async Task ComputeRefusesNullAndANullEntry()
+    public async Task ComputeRefusesNullAndANullEntryAndNullRequiredMembers()
     {
         await Assert.That(() => LicenseHash.Compute(null!)).Throws<ArgumentNullException>();
         await Assert.That(() => LicenseHash.Compute([_Entry(), null!])).Throws<ArgumentNullException>();
+        await Assert.That(() => LicenseHash.Compute([_Entry() with { Name = null! }])).Throws<ArgumentException>();
+        await Assert.That(() => LicenseHash.Compute([_Entry() with { Version = null! }])).Throws<ArgumentException>();
+        await Assert.That(() => LicenseHash.Compute([_Entry() with { License = null! }])).Throws<ArgumentException>();
+        await Assert.That(() => LicenseHash.Compute([_Entry() with { Holder = null! }])).Throws<ArgumentException>();
+        await Assert.That(() => LicenseHash.Compute([_Entry() with { Text = null! }])).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task IsValidAndTryFormatShortValidateCanonicalHashes()
+    {
+        string valid = "9c41" + new string('0', 56) + "e07b";
+
+        await Assert.That(LicenseHash.IsValid(valid)).IsTrue();
+        await Assert.That(LicenseHash.IsValid(valid.ToUpperInvariant())).IsFalse();
+        await Assert.That(LicenseHash.IsValid(null)).IsFalse();
+        await Assert.That(LicenseHash.IsValid("short")).IsFalse();
+
+        bool ok = LicenseHash.TryFormatShort(valid, out string? formatted);
+        bool bad = LicenseHash.TryFormatShort("not-a-hash", out string? none);
+
+        await Assert.That(ok).IsTrue();
+        await Assert.That(formatted).IsEqualTo("sha256 9c41…e07b");
+        await Assert.That(bad).IsFalse();
+        await Assert.That(none).IsNull();
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-HASH")]
+    public async Task ComputeOrdersSupplementaryPlaneAfterBmpPrivateUse()
+    {
+        // Canonical UTF-8 scalar order puts U+E000 before U+1F600. Verify exact framed SHA-256 vector.
+        LicenseEntry bmp = _Entry("\uE000", "1.0", "T");
+        LicenseEntry emoji = _Entry("\uD83D\uDE00", "1.0", "T");
+
+        string hash = LicenseHash.Compute([emoji, bmp]);
+
+        using IncrementalHash expected = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (string fact in new[]
+        {
+            "component", "\uE000", "1.0", "MIT", "Copyright (c) Someone", "T",
+            "component", "\uD83D\uDE00", "1.0", "MIT", "Copyright (c) Someone", "T",
+        })
+        {
+            byte[] utf8 = Encoding.UTF8.GetBytes(fact);
+            byte[] len = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(len, utf8.Length);
+            expected.AppendData(len);
+            expected.AppendData(utf8);
+        }
+
+        string expectedHex = Convert.ToHexStringLower(expected.GetHashAndReset());
+        await Assert.That(hash).IsEqualTo(expectedHex);
+    }
+
+    [Test]
+    public async Task ComputeIsOrderIndependentWithUnpairedHighSurrogates()
+    {
+        LicenseEntry unpairedThenPair = _Entry("\uD83D\uD83D\uDE00", "1.0", "T");
+        LicenseEntry bmp = _Entry("\uE000", "1.0", "T");
+        LicenseEntry pair = _Entry("\uD83D\uDE00", "1.0", "T");
+
+        LicenseEntry[][] permutations =
+        [
+            [unpairedThenPair, bmp, pair],
+            [unpairedThenPair, pair, bmp],
+            [bmp, unpairedThenPair, pair],
+            [bmp, pair, unpairedThenPair],
+            [pair, unpairedThenPair, bmp],
+            [pair, bmp, unpairedThenPair],
+        ];
+
+        string expected = LicenseHash.Compute(permutations[0]);
+        foreach (LicenseEntry[] ordering in permutations)
+        {
+            await Assert.That(LicenseHash.Compute(ordering)).IsEqualTo(expected);
+        }
     }
 
     #endregion

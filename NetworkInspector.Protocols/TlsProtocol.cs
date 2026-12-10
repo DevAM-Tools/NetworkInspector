@@ -290,7 +290,7 @@ public sealed partial class TlsProtocol : IProtocol
         byte protection = 0;
         PacketId id = parentField.Packet.Id;
         if (TcpProtocol.TryGetCurrentStream(id, out uint stream, out bool forward, out bool replay)
-            && parentField.TryGetEffectLayerKey(data, out int key))
+            && parentField.TryGetEffectLayerKey(data, out ulong key))
         {
             if (replay)
             {
@@ -396,7 +396,7 @@ public sealed partial class TlsProtocol : IProtocol
         }
 
         byte protection = 0;
-        if (container.TryGetEffectLayerKey(tlsData, out int key))
+        if (container.TryGetEffectLayerKey(tlsData, out ulong key))
         {
             _ = _ProtectionEffects.TryGet(container.Packet.Id.Value, key, out protection);
         }

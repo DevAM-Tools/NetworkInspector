@@ -4,8 +4,10 @@
 namespace NetworkInspector.Core.Limits;
 
 /// <summary>
-/// The trust-boundary limits of <c>NetworkInspector.Core</c>: stream and datagram reassembly, the depth of lazy field
-/// expansion, the rows of a value cache, and the interfaces of a frame registry. Immutable static data; thread-safe.
+/// The trust-boundary limits of <c>NetworkInspector.Core</c>: stream and datagram reassembly, protocol encapsulation
+/// call depth (<c>packet.maxProtocolDepth</c>), value cache rows (<c>valuecache.maxRows</c>), cached frame payload per
+/// source (<c>frames.maxCachedPayload</c>), and capture interfaces (<c>frames.maxInterfaces</c>). Immutable static
+/// data; thread-safe.
 /// </summary>
 /// <remarks>
 /// Every limit is a <see cref="LimitDefinition"/>. <see cref="StackBuilder"/> registers each as a setting (group
@@ -216,30 +218,6 @@ public static class CoreLimits
             LargerValues: "A ceiling of 128 admits more encapsulation and uses more stack per thread.",
             OffEffect: "Unrestricted recursive dispatch can exhaust the native stack and terminate the process."));
 
-    /// <summary>Maximum synchronous field-populator call depth on the executing thread.</summary>
-    /// <remarks>
-    /// Threat: callbacks that fill descendants inline can recurse; an unbounded depth exhausts the stack. Configurable:
-    /// by every front end. Posture: secure by default. Value: 128, more than 10 times the nesting of any real protocol
-    /// stack;
-    /// range 4 to 1,024; <c>off</c> is allowed. A hit stops the expansion, records a packet error that names the limit,
-    /// and the
-    /// packet stays readable.
-    /// </remarks>
-    public static LimitDefinition MaxLazyDepth { get; } = new(
-        "packet.maxLazyDepth",
-        LimitUnits.Count,
-        defaultValue: 128,
-        minimum: 4,
-        maximum: 1_024,
-        new LimitTexts(
-            Title: "Maximum populator call depth",
-            Description: "Maximum simultaneous field-populator calls on the calling thread in Build and Skip mode. Independent sibling containers each start at depth one.",
-            Reason: "A parser that requests a lazy field below another lazy container runs that callback immediately. Deep callback recursion can exhaust the thread stack.",
-            Benefit: "A crafted packet gets an error field that names this limit instead of ending the process.",
-            SmallerValues: "Deeper nesting is cut: 8 stops the expansion at the ninth level.",
-            LargerValues: "Deeper nesting is followed: 1000 follows 1000 levels but needs more stack.",
-            OffEffect: "Any nesting is followed and a crafted packet can end the process by exhausting the stack."));
-
     /// <summary>The most recorded field occurrences that one value cache keeps.</summary>
     /// <remarks>
     /// Threat: a cache with <c>RecordAllFields</c> on an untrusted capture grows with every field of every packet.
@@ -295,7 +273,7 @@ public static class CoreLimits
         LimitUnits.Count,
         defaultValue: 1_048_576,
         minimum: 1,
-        maximum: Array.MaxLength - 1,
+        maximum: 536_870_908,
         new LimitTexts(
             Title: "Most capture interfaces",
             Description: "The most capture interfaces that one registry registers while captures are read.",
@@ -320,7 +298,6 @@ public static class CoreLimits
         MaxFragmentStorage,
         MaxFragmentsPerDatagram,
         MaxProtocolDepth,
-        MaxLazyDepth,
         MaxValueCacheRows,
         MaxInterfaces,
         MaxCachedPayload,

@@ -94,7 +94,7 @@
             <p class="ni-dash-empty">@_T.DashboardEmpty</p>
         }
         <div class="ni-dash-body">
-            <div class="ni-dash-cols" data-count="@_Shown.Visible.Count">
+            <div class="ni-dash-cols" data-count="@_Shown.Visible.Count" style="@_ColsStyle">
                 @foreach (DashboardSlot slot in _Shown.Visible)
                 {
                     <WidgetFrame @key="slot.Column.Widget.Value" Column="slot.Column" Index="slot.StoredIndex" Count="_Layout.Columns.Count" />

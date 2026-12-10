@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Protocols.Attributes;
@@ -66,6 +66,12 @@ public sealed class StringSettingAttribute(string name, string uiName, string gr
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -112,6 +118,59 @@ public sealed class PathSettingAttribute(string name, string uiName, string grou
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
+}
+
+/// <summary>
+/// Marks a <c>string[]</c> field as a path-array setting that is registered and loaded at startup.
+/// </summary>
+/// <remarks>Initializes a new path-array setting attribute.</remarks>
+/// <param name="name">Machine-readable setting name (e.g., "can.config_files").</param>
+/// <param name="uiName">Human-readable UI name.</param>
+/// <param name="groupName">Setting group name.</param>
+/// <param name="kind">What each path names: an existing file, a new file, a folder, or a file or folder.</param>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class PathArraySettingAttribute(
+    string name, string uiName, string groupName, SettingPathKind kind) : Attribute
+{
+    /// <summary>Machine-readable setting name (e.g., "can.config_files").</summary>
+    public string Name { get; } = name;
+
+    /// <summary>Human-readable UI name.</summary>
+    public string UiName { get; } = uiName;
+
+    /// <summary>Setting group name for UI grouping.</summary>
+    public string GroupName { get; } = groupName;
+
+    /// <summary>What each path names.</summary>
+    public SettingPathKind Kind { get; } = kind;
+
+    /// <summary>Default paths when no override is configured.</summary>
+    public string[] Default { get; set; } = [];
+
+    /// <summary>Optional file filters (<c>*.ext</c>); not allowed when <see cref="Kind"/> is
+    /// <see cref="SettingPathKind.Folder"/>.</summary>
+    public string[]? Filters
+    {
+        get; set;
+    }
+
+    /// <summary>Optional description text.</summary>
+    public string? Description
+    {
+        get; set;
+    }
+
+    /// <summary>Optional one-line input hint shown in the list add field while empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -148,6 +207,12 @@ public sealed class F64SettingAttribute(string name, string uiName, string group
 
     /// <summary>Optional description text.</summary>
     public string? Description
+    {
+        get; set;
+    }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
     {
         get; set;
     }
@@ -214,6 +279,12 @@ public sealed class U64SettingAttribute(string name, string uiName, string group
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -275,6 +346,12 @@ public sealed class I64SettingAttribute(string name, string uiName, string group
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -304,6 +381,12 @@ public sealed class BytesSettingAttribute(string name, string uiName, string gro
 
     /// <summary>Optional description text.</summary>
     public string? Description
+    {
+        get; set;
+    }
+
+    /// <summary>Optional one-line input hint shown while the editor is empty.</summary>
+    public string? Placeholder
     {
         get; set;
     }
@@ -405,6 +488,12 @@ public sealed class StringArraySettingAttribute(string name, string uiName, stri
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown in the list add field while empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -440,6 +529,12 @@ public sealed class F64ArraySettingAttribute(string name, string uiName, string 
 
     /// <summary>Optional description text.</summary>
     public string? Description
+    {
+        get; set;
+    }
+
+    /// <summary>Optional one-line input hint shown in the list add field while empty.</summary>
+    public string? Placeholder
     {
         get; set;
     }
@@ -501,6 +596,12 @@ public sealed class U64ArraySettingAttribute(string name, string uiName, string 
     {
         get; set;
     }
+
+    /// <summary>Optional one-line input hint shown in the list add field while empty.</summary>
+    public string? Placeholder
+    {
+        get; set;
+    }
 }
 
 /// <summary>
@@ -556,6 +657,12 @@ public sealed class I64ArraySettingAttribute(string name, string uiName, string 
 
     /// <summary>Optional description text.</summary>
     public string? Description
+    {
+        get; set;
+    }
+
+    /// <summary>Optional one-line input hint shown in the list add field while empty.</summary>
+    public string? Placeholder
     {
         get; set;
     }

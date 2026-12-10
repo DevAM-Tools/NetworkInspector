@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Objects;
@@ -297,6 +297,36 @@ internal static class FlexRayParser
         if (minSize == 0 || payload.Length < minSize)
         {
             return false;
+        }
+
+        // Mirror the parsers' O(1) payload-length ceiling checks so corrupt objects are rejected during scanning.
+        switch (objectType)
+        {
+            case BlfConstants.ObjTypeFlexRayData:
+                if (payload[3] > FlexRayLinkTypeFrame.MaxPayloadBytes)
+                {
+                    return false;
+                }
+
+                break;
+
+            case BlfConstants.ObjTypeFlexRayMessage:
+                if (payload[26] > FlexRayLinkTypeFrame.MaxPayloadBytes)
+                {
+                    return false;
+                }
+
+                break;
+
+            case BlfConstants.ObjTypeFlexRayRcvMessage:
+            case BlfConstants.ObjTypeFlexRayRcvMessageEx:
+                if (BinaryPrimitives.ReadUInt16LittleEndian(payload[22..]) > FlexRayLinkTypeFrame.MaxPayloadBytes
+                    || BinaryPrimitives.ReadUInt16LittleEndian(payload[24..]) > FlexRayLinkTypeFrame.MaxPayloadBytes)
+                {
+                    return false;
+                }
+
+                break;
         }
 
         channel = BinaryPrimitives.ReadUInt16LittleEndian(payload);

@@ -125,6 +125,33 @@ internal static class DashboardView
         Array.Sort(choices, static (left, right) => left.Slot.StoredIndex.CompareTo(right.Slot.StoredIndex));
         return choices;
     }
+
+    /// <summary>The sum of the width shares of the visible columns (positive and finite, else 1), so CSS scales
+    /// <c>flex-grow</c> above 1 and the visible columns always fill the dashboard width even when their stored shares
+    /// sum below 1.</summary>
+    /// <param name="visible">The visible slots.</param>
+    /// <returns>The finite positive sum, or 1 when <paramref name="visible"/> is empty or the sum is not finite and
+    /// positive.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="visible"/> is null.</exception>
+    /// <remarks>Sync: <c>Styles/dashboard.css</c> (<c>--share-sum</c>) and <c>DashboardPage.razor.cs</c>
+    /// (<c>_ColsStyle</c>).</remarks>
+    internal static double VisibleShareSum(IReadOnlyList<DashboardSlot> visible)
+    {
+        ArgumentNullException.ThrowIfNull(visible);
+        double sum = 0;
+        foreach (DashboardSlot slot in visible)
+        {
+            double share = slot.Column.WidthShare;
+            if (double.IsFinite(share) && share > 0)
+            {
+                sum += share;
+            }
+        }
+
+        return double.IsFinite(sum) && sum > 0
+            ? sum
+            : 1;
+    }
 }
 
 /// <summary>One shown or hidden column of a window.</summary>

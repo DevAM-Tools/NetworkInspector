@@ -77,9 +77,10 @@ public sealed class LiveAnyCaptureTests
 
         FakeDeviceBehavior eth0 = native.ConfigureDevice("eth0");
         eth0.DataLinkValue = 1; // DLT_EN10MB -> LinkType.Ethernet
-        // eth0 starts idle (0 timeout) on its first poll so lo0 must not starve behind it, then yields two frames and
-        // EOF.
-        eth0.Steps.Enqueue(new FakePacketStep(0, StatsAfter: new NativePcapStats(10, 4_294_967_290u, 2u)));
+        // Record initial stats baseline before Start() so Start() captures the near-wrap counter, then yields two
+        // frames and EOF with wrapped stats.
+        eth0.CurrentStats = new NativePcapStats(10, 4_294_967_290u, 2u);
+        eth0.Steps.Enqueue(new FakePacketStep(0));
         byte[] ethPayload1 = _EthernetUdpPacket(53);
         byte[] ethPayload2 = _EthernetUdpPacket(5353);
         eth0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_001, 100, (uint)ethPayload1
@@ -373,7 +374,7 @@ public sealed class LiveAnyCaptureTests
             await Assert.That(tooSmall.CloseCount).IsEqualTo(0);
         }
 
-        // 4. live.kernelBufferSize = off passes int.MaxValue (2,147,483,647).
+        // 4. live.kernelBufferSize = off tapers floor(2 * int.MaxValue / (N + 1)) across N > 1 handles in any mode.
         using (FakePcapNative offBuf = new())
         {
             offBuf.Devices.Add(new NativePcapDevice("eth0", null, InterfaceDiscovery.PcapIfUp, []));
@@ -384,11 +385,12 @@ public sealed class LiveAnyCaptureTests
             };
             bool offOk = LiveSource.TryOpenCore("any", offBuf, EmptyOsNetworkInterfaceProvider.Instance,
                 out LiveSource? offSrc, out _, offOpts);
+            int expectedOffTaper = (int)((2L * int.MaxValue) / 3L);
             using (offSrc)
             {
                 await Assert.That(offOk).IsTrue();
-                await Assert.That(offBuf.ConfigureDevice("eth0").RecordedBufferSize).IsEqualTo(int.MaxValue);
-                await Assert.That(offBuf.ConfigureDevice("eth1").RecordedBufferSize).IsEqualTo(int.MaxValue);
+                await Assert.That(offBuf.ConfigureDevice("eth0").RecordedBufferSize).IsEqualTo(expectedOffTaper);
+                await Assert.That(offBuf.ConfigureDevice("eth1").RecordedBufferSize).IsEqualTo(expectedOffTaper);
             }
         }
 
@@ -559,6 +561,96 @@ public sealed class LiveAnyCaptureTests
 
             await Assert.That(idleNative.CloseOverlappedActiveCall).IsFalse();
             await Assert.That(idleNative.CloseCount).IsEqualTo(2);
+        }
+    }
+
+    /// <summary>Verifies single surviving <c>any</c> handle stays blocking, BPF failure precedence ignores unactivated
+    /// handles, idle multi-handle stats stay amortized, and <see cref="LiveSource.Stop"/> wakes idle sweeps.</summary>
+    [Test]
+    public async Task SingleSurvivingAnyHandleStaysBlockingAndMultiHandleIdleStatsStayAmortized()
+    {
+        // 1. 2 candidates where 1 fails activation -> single surviving handle must NOT be put into non-blocking mode.
+        using (FakePcapNative singleSurvivor = new())
+        {
+            singleSurvivor.Devices.Add(new NativePcapDevice("eth0", null, InterfaceDiscovery.PcapIfUp, []));
+            singleSurvivor.Devices.Add(new NativePcapDevice("eth1", null, InterfaceDiscovery.PcapIfUp, []));
+            singleSurvivor.ConfigureDevice("eth1").ActivateResult = -1;
+            singleSurvivor.ConfigureDevice("eth0").Steps.Enqueue(new FakePacketStep(-2));
+
+            bool ok = LiveSource.TryOpenCore(
+                "any",
+                singleSurvivor,
+                EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? src,
+                out _);
+            await Assert.That(ok).IsTrue();
+            using (LiveSource live = src!)
+            {
+                await Assert.That(singleSurvivor.ConfigureDevice("eth0").RecordedNonBlock).IsFalse();
+                await Assert.That(live.StartupWarnings is List<string>).IsFalse();
+            }
+        }
+
+        // 2. 1 Create-failing + 1 activated BPF-failing candidate -> InvalidFilter wins over ActivationFailed.
+        using (FakePcapNative mixedBpf = new())
+        {
+            mixedBpf.Devices.Add(new NativePcapDevice("bad0", null, InterfaceDiscovery.PcapIfUp, []));
+            mixedBpf.Devices.Add(new NativePcapDevice("eth0", null, InterfaceDiscovery.PcapIfUp, []));
+            mixedBpf.ConfigureDevice("bad0").CreateError = "device gone";
+            mixedBpf.ConfigureDevice("eth0").FilterError = "syntax error";
+
+            bool ok = LiveSource.TryOpenCore(
+                "any",
+                mixedBpf,
+                EmptyOsNetworkInterfaceProvider.Instance,
+                out _,
+                out LiveCaptureError? err,
+                new LiveSourceOptions { CaptureFilter = "bad filter" });
+            await Assert.That(ok).IsFalse();
+            await Assert.That(err!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InvalidFilter);
+        }
+
+        // 3. 15 idle + 1 active adapter delivering 100 frames does NOT call pcap_stats on every idle slot.
+        using (FakePcapNative multi = new())
+        {
+            byte[] payload = _EthernetUdpPacket(53);
+            byte[] hdr = FakePcapNative.LinuxHeader(1_700_000_000, 0, (uint)payload.Length);
+            for (int i = 0; i < 15; i++)
+            {
+                string name = Invariant($"idle{i}");
+                multi.Devices.Add(new NativePcapDevice(name, null, InterfaceDiscovery.PcapIfUp, []));
+                multi.ConfigureDevice(name).TimeoutWhenEmpty = true;
+            }
+
+            multi.Devices.Add(new NativePcapDevice("active0", null, InterfaceDiscovery.PcapIfUp, []));
+            FakeDeviceBehavior active = multi.ConfigureDevice("active0");
+            for (int f = 0; f < 100; f++)
+            {
+                active.Steps.Enqueue(new FakePacketStep(1, hdr, payload));
+            }
+
+            bool ok = LiveSource.TryOpenCore(
+                "any",
+                multi,
+                EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? src,
+                out _,
+                new LiveSourceOptions { MaxFrames = 100 });
+            await Assert.That(ok).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                int read = 0;
+                while (live.NextFrame() is not null)
+                {
+                    read++;
+                }
+
+                await Assert.That(read).IsEqualTo(100);
+                // Start() polls 16 slots + end-of-bound polls 16 slots = 32; old code fired > 1,500 calls.
+                await Assert.That(multi.GetStatsCallCount).IsLessThanOrEqualTo(48);
+            }
         }
     }
 

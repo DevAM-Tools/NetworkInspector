@@ -77,6 +77,7 @@ internal sealed class SlabAllocatorTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-SLAB-ALLOC")]
     public async Task TryAllocate_MultipleAllocations_UseCorrectOffsets()
     {
         SlabAllocator<int> sut = new(100);

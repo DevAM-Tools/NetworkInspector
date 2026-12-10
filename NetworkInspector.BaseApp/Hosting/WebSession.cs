@@ -154,7 +154,23 @@ internal static class WebSession
                 : ExitCodes.Failed;
         }
 
-        // 5. Address line (a start link with a one-time key when the token is on; the token line came first), fallback
+        // 5. Attach record first so a caller waiting on the printed address line finds the record on disk at once; it
+        //    holds no secret.
+        Uri root = new(Invariant($"http://127.0.0.1:{host.Port}/"));
+        parts.Registrations.Root = root;
+        string? record = null;
+        if (AttachRecords.TryWrite(identity, root, composition.SettingsFolder, out string? recordPath,
+            out string? recordProblem, seams.AttachFolder))
+        {
+            record = recordPath;
+        }
+        else
+        {
+            composition.Messages.Emit(MessageType.Warning, WebMessages.Source,
+                Invariant($"Command-line calls cannot attach to this instance: the attach record was not written: {recordProblem}"));
+        }
+
+        // Address line (a start link with a one-time key when the token is on; the token line came first), fallback
         // notice, browser.
         Uri address = parts.EntryAddress(host.Port);
         seams.Output.WriteLine(address.AbsoluteUri);
@@ -169,21 +185,6 @@ internal static class WebSession
             out string? browserProblem))
         {
             seams.Error.WriteLine(Invariant($"Could not open the browser: {browserProblem}. Open {address.AbsoluteUri} yourself."));
-        }
-
-        // The attach record lets command-line calls of the same settings folder find this instance; it holds no secret.
-        Uri root = new(Invariant($"http://127.0.0.1:{host.Port}/"));
-        parts.Registrations.Root = root;
-        string? record = null;
-        if (AttachRecords.TryWrite(identity, root, composition.SettingsFolder, out string? recordPath,
-            out string? recordProblem, seams.AttachFolder))
-        {
-            record = recordPath;
-        }
-        else
-        {
-            composition.Messages.Emit(MessageType.Warning, WebMessages.Source,
-                Invariant($"Command-line calls cannot attach to this instance: the attach record was not written: {recordProblem}"));
         }
 
         // 6. Plugins load when the gate is open (now or on the accept event); the task is kept for agents that accept.

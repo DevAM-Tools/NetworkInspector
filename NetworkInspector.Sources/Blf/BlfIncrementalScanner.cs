@@ -628,11 +628,16 @@ internal sealed class BlfIncrementalScanner
             case BlfContainerTailKind.PartialObject:
                 _CarryOver = tail.ToArray();
 
-                // A tail that still begins in the previous container keeps that source identity.
+                // A tail that still begins in the previous container keeps that source identity, advancing the
+                // inner offset past any leading alignment zeros skipped inside the carry prefix.
                 if (_ContainerOffset >= _CarryPrefixLength)
                 {
                     _CarrySourceRow = _CurrentRow;
                     _CarrySourceInnerOffset = _ContainerOffset - _CarryPrefixLength;
+                }
+                else
+                {
+                    _CarrySourceInnerOffset += _ContainerOffset;
                 }
 
                 break;

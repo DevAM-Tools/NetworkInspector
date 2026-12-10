@@ -99,6 +99,10 @@ internal static class FilterRuntime
                 {
                     return true;
                 }
+                if (context.Error is not null)
+                {
+                    return false;
+                }
             }
 
             return false;

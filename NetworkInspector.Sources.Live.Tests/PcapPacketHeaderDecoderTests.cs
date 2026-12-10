@@ -117,5 +117,9 @@ internal sealed class PcapPacketHeaderDecoderTests
             + 1u, 64u);
         await Assert.That(PcapPacketHeaderDecoder.TryDecode(hugeCap, PcapHeaderLayout.WindowsLlp64, false, out _, out _,
             out _)).IsFalse();
+
+        byte[] capExceedsOrig = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, 100L, 0L, 128u, 64u);
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(capExceedsOrig, PcapHeaderLayout.LinuxLp64, false, out _,
+            out _, out _)).IsFalse();
     }
 }

@@ -21,7 +21,8 @@ checked · Reading the texts from the package cache at build time — the paths 
 [bundled-assets.md](bundled-assets.md)).
 
 **Consequences:** A process start per build whose inputs changed (an up-to-date build skips it). The fact targets are imported
-into every project of the repository. The tool's command line is internal; the targets are the contract.
+into every project of the repository. The MSBuild targets are the primary build contract; `LicenseBuildCli.Run` exposes the
+same `collect` command line for in-process callers and tests.
 
 **Enforced in:** `LicenseCollector` in [LicenseCollector.cs](../../NetworkInspector.Licensing.Build/LicenseCollector.cs),
 [NetworkInspector.Licensing.Build.targets](../../NetworkInspector.Licensing.Build/build/NetworkInspector.Licensing.Build.targets),

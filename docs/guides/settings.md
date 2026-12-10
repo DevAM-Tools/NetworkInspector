@@ -25,7 +25,7 @@ settings live in `<base>/application/`. Nothing at the top of `<base>` is treate
 folders sit beside `profiles/` without a reserved-name list.
 
 `SettingsStorageLayout.Create` throws an `ArgumentException` that names the argument and the rule when a name breaks its rule:
-that is a defect of the setup and shows at the first run. A manager that persists cannot be created without a layout.
+that is a defect of the setup and shows at the first run. A manager that persists to the filesystem cannot be created without a layout (in-memory and custom `ISettingsStore` backends do not require one).
 
 For a parser stack, the [Core limits register](../limits/core.md) lists the registered keys and activation times.
 For example, `ni settings set packet.maxProtocolDepth 64` changes the synchronous protocol call limit.

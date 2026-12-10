@@ -460,7 +460,9 @@ internal sealed class ListController<TItem> : IDisposable
             return _Refuse(sequence, "Measure");
         }
 
-        bool atEnd = Count > 0 && Position == Layout.Max;
+        // When the estimated height fit in the view (Layout.Max == default), the list is at the top, not scrolled to
+        // the end; measuring taller rows keeps it at the top instead of jumping to the bottom.
+        bool atEnd = Count > 0 && Layout.Max != default && Position == Layout.Max;
         _Heights.Report(first, measured);
         _Rebuild();
         Position = atEnd

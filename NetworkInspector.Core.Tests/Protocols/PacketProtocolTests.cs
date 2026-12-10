@@ -9,6 +9,7 @@ namespace NetworkInspector.Core.Tests.Protocols;
 internal sealed class PacketProtocolTests
 {
     [Test]
+    [Property("Card", "TEST-PACKET-ERROR-STACKTRACE")]
     public async Task MainDispatch_ExceptionWithStackTrace_RecordsFormattedError()
     {
         using SettingsManager settingsManager = new();
@@ -51,6 +52,7 @@ internal sealed class PacketProtocolTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-PACKET-PROTO")]
     public async Task Parse_FrameConsumesPartial_AppendsUnparsedData()
     {
         using SettingsManager settingsManager = new();

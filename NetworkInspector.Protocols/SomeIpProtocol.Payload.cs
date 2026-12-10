@@ -402,7 +402,7 @@ public sealed partial class SomeIpProtocol
         if (header.IsTp)
         {
             // TP publishes its reassembly effect before appending this container, including during synchronous Skip.
-            if (!container.TryGetEffectLayerKey(message, out int key)
+            if (!container.TryGetEffectLayerKey(message, out ulong key)
                 || !_TryGetEffect(container.Packet.Id, key, out SomeIpMessageEffect effect) || effect.Tp
                     .Payload is null)
             {

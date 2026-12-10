@@ -461,6 +461,9 @@ public sealed class PopupService
     /// <summary>The agent file rule of the base file browser; set once by the composition.</summary>
     internal AgentFileAccess? Files { get; set; }
 
+    /// <summary>The bounded file-access guard for <c>ui.fileListTimeout</c>; set once by the composition.</summary>
+    internal BoundedFileAccess? FileAccess { get; set; }
+
     /// <summary>Starts the loop that runs the answer commands of accepted answers with the answerer's origin, outside
     /// every handler.</summary>
     /// <param name="commands">The pipeline.</param>
@@ -915,11 +918,12 @@ public sealed class PopupService
     /// <param name="button">The button.</param>
     /// <param name="valuesJson">The values, or empty for none.</param>
     /// <param name="origin">The answerer's origin: the file browser's agent rule and the answer command use it.</param>
+    /// <param name="cancellationToken">Cancels the answer validation.</param>
     /// <returns>Null when answered; else <c>NotFound</c> naming <c>id</c>, <c>InvalidParameters</c> naming
     /// <c>button</c> or a member,
     /// or the check's refusal; the popup stays open on every refusal but <c>NotFound</c>.</returns>
     internal async ValueTask<CommandError?> AnswerAsync(PopupId id, string button, ReadOnlyMemory<byte> valuesJson,
-        CommandOrigin origin)
+        CommandOrigin origin, CancellationToken cancellationToken = default)
     {
         if (!_TryFind(id, out OpenPopup? open, out Pending? pending, out CommandError? error))
         {
@@ -951,7 +955,8 @@ public sealed class PopupService
         if (ReferenceEquals(type, BasePopups.FileBrowser) && Files is { } files && values is FileBrowserResult chosen)
         {
             FileBrowserParameters? asked = _ReadParameters(open);
-            if (FileBrowserRules.Check(asked, chosen, origin, files) is { } fileRefusal)
+            if (await FileBrowserRules.CheckAsync(asked, chosen, origin, files, FileAccess, cancellationToken)
+                .ConfigureAwait(false) is { } fileRefusal)
             {
                 return fileRefusal;
             }

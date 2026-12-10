@@ -3,7 +3,7 @@
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The tool's command line.</summary>
+/// <summary>The tool's public command line.</summary>
 internal sealed class CollectOptionsTests
 {
     /// <summary>A complete command line with every option.</summary>
@@ -11,30 +11,35 @@ internal sealed class CollectOptionsTests
     [
         "collect", "--assets", "a.json", "--tfm", "net10.0", "--rid", "win-x64", "--packages", "p", "--kind", "Plugin",
         "--self", "s.tsv", "--projects", "r.tsv", "--assets-list", "l.tsv", "--overrides", "o.json", "--texts", "t",
-        "--framework", "Microsoft.NETCore.App=10.0", "--framework", "Microsoft.AspNetCore.App=10.0", "--out", "x.json",
+        "--framework", "Microsoft.NETCore.App=10.0", "--framework", "Microsoft.AspNetCore.App=10.0",
+        "--notices-out", "THIRD-PARTY-NOTICES.txt", "--out", "x.json",
     ];
 
-    [Test]
-    public async Task AllOptionsParse()
+    /// <summary>Runs the public CLI with the given arguments and returns the exit code and stderr output.</summary>
+    private static (int ExitCode, string Errors) _Run(string[] args)
     {
-        bool parsed = CollectOptions.TryParse(_All, out CollectOptions? options, out string? usage);
+        using StringWriter errors = new();
+        int exit = LicenseBuildCli.Run(args, errors);
+        return (exit, errors.ToString());
+    }
 
-        await Assert.That(parsed).IsTrue().Because(usage ?? string.Empty);
-        await Assert.That(options!.Kind).IsEqualTo(LicenseEntryKind.Plugin);
-        await Assert.That(options.RuntimeIdentifier).IsEqualTo("win-x64");
-        await Assert.That(options.AssetsListFile).IsEqualTo("l.tsv");
-        await Assert.That(options.Frameworks).IsEquivalentTo(
-            [new RuntimeFramework("Microsoft.NETCore.App", "10.0"), new RuntimeFramework("Microsoft.AspNetCore.App", "10.0")]);
-        await Assert.That(options.OutputFile).IsEqualTo("x.json");
+    [Test]
+    public async Task AllOptionsParseAndReachCollection()
+    {
+        (int exit, string errors) = _Run(_All);
+
+        // Option parsing succeeds (not exit code 2); execution fails cleanly on missing synthetic files (exit 1).
+        await Assert.That(exit).IsEqualTo(1);
+        await Assert.That(errors).Contains("NILIC003");
     }
 
     [Test]
     public async Task AnUnknownOptionIsUsage()
     {
-        bool parsed = CollectOptions.TryParse([.. _All, "--color", "red"], out _, out string? usage);
+        (int exit, string usage) = _Run([.. _All, "--color", "red"]);
 
-        await Assert.That(parsed).IsFalse();
-        await Assert.That(usage!).StartsWith("Unknown option --color.");
+        await Assert.That(exit).IsEqualTo(2);
+        await Assert.That(usage).StartsWith("Unknown option --color.");
         await Assert.That(usage).Contains("Usage: dotnet exec NetworkInspector.Licensing.Build.dll collect");
     }
 
@@ -48,25 +53,25 @@ internal sealed class CollectOptionsTests
         int index = args.IndexOf(option);
         args.RemoveRange(index, 2);
 
-        bool parsed = CollectOptions.TryParse([.. args], out _, out string? usage);
+        (int exit, string usage) = _Run([.. args]);
 
-        await Assert.That(parsed).IsFalse();
-        await Assert.That(usage!).StartsWith("The option " + option + " is required.");
+        await Assert.That(exit).IsEqualTo(2);
+        await Assert.That(usage).StartsWith("The option " + option + " is required.");
     }
 
     [Test]
     public async Task ARepeatedOptionIsUsage()
     {
-        bool parsed = CollectOptions.TryParse([.. _All, "--tfm", "net9.0"], out _, out string? usage);
-        bool noVerb = CollectOptions.TryParse(["build"], out _, out string? verbUsage);
-        bool noValue = CollectOptions.TryParse(["collect", "--assets"], out _, out string? valueUsage);
+        (int dupExit, string dupUsage) = _Run([.. _All, "--tfm", "net9.0"]);
+        (int verbExit, string verbUsage) = _Run(["build"]);
+        (int valueExit, string valueUsage) = _Run(["collect", "--assets"]);
 
-        await Assert.That(parsed).IsFalse();
-        await Assert.That(usage!).StartsWith("The option --tfm is given twice.");
-        await Assert.That(noVerb).IsFalse();
-        await Assert.That(verbUsage!).StartsWith("The first argument must be 'collect'.");
-        await Assert.That(noValue).IsFalse();
-        await Assert.That(valueUsage!).StartsWith("The option --assets has no value.");
+        await Assert.That(dupExit).IsEqualTo(2);
+        await Assert.That(dupUsage).StartsWith("The option --tfm is given twice.");
+        await Assert.That(verbExit).IsEqualTo(2);
+        await Assert.That(verbUsage).StartsWith("The first argument must be 'collect'.");
+        await Assert.That(valueExit).IsEqualTo(2);
+        await Assert.That(valueUsage).StartsWith("The option --assets has no value.");
     }
 
     [Test]
@@ -75,10 +80,10 @@ internal sealed class CollectOptionsTests
     [Arguments("Microsoft.NETCore.App=")]
     public async Task AFrameworkWithoutEqualsIsUsage(string framework)
     {
-        bool parsed = CollectOptions.TryParse([.. _All, "--framework", framework], out _, out string? usage);
+        (int exit, string usage) = _Run([.. _All, "--framework", framework]);
 
-        await Assert.That(parsed).IsFalse();
-        await Assert.That(usage!).StartsWith("The framework '" + framework + "' is not <name>=<version>.");
+        await Assert.That(exit).IsEqualTo(2);
+        await Assert.That(usage).StartsWith("The framework '" + framework + "' is not <name>=<version>.");
     }
 
     [Test]
@@ -89,9 +94,9 @@ internal sealed class CollectOptionsTests
         string[] args = [.. _All];
         args[Array.IndexOf(args, "--kind") + 1] = kind;
 
-        bool parsed = CollectOptions.TryParse(args, out _, out string? usage);
+        (int exit, string usage) = _Run(args);
 
-        await Assert.That(parsed).IsFalse();
-        await Assert.That(usage!).StartsWith("Unknown kind '" + kind + "'");
+        await Assert.That(exit).IsEqualTo(2);
+        await Assert.That(usage).StartsWith("Unknown kind '" + kind + "'");
     }
 }

@@ -67,7 +67,7 @@ public static class LicenseCommands
     /// <summary><c>license.accept</c>: accepts the inventory of an explicit hash.</summary>
     public static CommandDefinition<LicenseAcceptParameters, LicenseAcceptResult> Accept { get; } = new("license.accept",
         "Accepts the licenses whose hash license.read showed; there is no acceptance without the hash.", CommandKind.Change,
-        reachableBeforeAcceptance: true, validate: static parameters => LicenseMarker.IsHash(parameters.Hash)
+        reachableBeforeAcceptance: true, validate: static parameters => LicenseHash.IsValid(parameters.Hash)
             ? null
             : new CommandError(CommandErrorCode.InvalidParameters, "The hash must be 64 lower-case hexadecimal characters.", "hash"));
 }

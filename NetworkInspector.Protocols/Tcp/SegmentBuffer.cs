@@ -205,8 +205,9 @@ internal sealed class SegmentBuffer
         // handled so the connection survives: the message in progress is lost, not the connection. The held bytes are
         // dropped and counted, the detector forgets the stream, and the current segment starts a new prefix that the
         // detector judges on its own. The drop is reported through TakeLimitHit instead of being truncated silently.
-        int discarded = _Stream.BufferedLength;
-        TotalDiscarded += discarded;
+        long discarded = _Stream.BufferedLength;
+        int discardedInt = (int)Math.Min(discarded, int.MaxValue);
+        TotalDiscarded += discardedInt;
         _Stream.Clear();
         ResetDetector(context.StreamId);
         bool rebase = refusal == StreamAppendRefusal.RebaseLimit;
@@ -217,12 +218,12 @@ internal sealed class SegmentBuffer
             string reason = _Config.BufferLimitDefinition.HitMessage(
                 Invariant($"TCP exceeded its {_Config.MaxBufferSize}-byte buffer including framing headroom; {discarded} buffered bytes dropped"),
                 LimitValue.Of(messageSize));
-            _RecordLimit(reason, discarded);
+            _RecordLimit(reason, discardedInt);
         }
         else
         {
             _NoteLimit(rebase ? CoreLimits.MaxStreamRebases : _Config.BufferLimitDefinition,
-                rebase ? _Config.MaxRebases : _Config.MaxBufferSize, discarded);
+                rebase ? _Config.MaxRebases : _Config.MaxBufferSize, discardedInt);
         }
 
         // A segment that is larger than the whole cap on its own is refused again here; the buffer stays usable.
@@ -352,7 +353,7 @@ internal sealed class SegmentBuffer
         // policy immediately and preserve its source, including when a global cap is tighter than the protocol's.
         if (result.MinimumLength > _Config.MaxPduSize)
         {
-            int discarded = _Stream.BufferedLength;
+            int discarded = (int)Math.Min(_Stream.BufferedLength, int.MaxValue);
             _NotePduLimit(discarded);
             TotalDiscarded += discarded;
             _Stream.Clear();

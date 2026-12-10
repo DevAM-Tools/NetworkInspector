@@ -14,8 +14,36 @@ internal sealed class RecordingProbe : IFileProbe
     private readonly HashSet<string> _ExistingFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _ExistingFolders = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Scripted drives returned by <see cref="ListDrives"/>.</summary>
+    private readonly List<ProbeDrive> _ListedDrives = [];
+
     /// <summary>Whether non-scripted local calls delegate to <see cref="SystemFileProbe.Instance"/>.</summary>
     public bool FallbackToSystem { get; init; }
+
+    /// <summary>Whether Windows semantics apply (defaults to <see cref="OperatingSystem.IsWindows"/>).</summary>
+    public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+
+    /// <summary>Scripts a drive entry returned by <see cref="ListDrives"/>.</summary>
+    public RecordingProbe WithListedDrive(string root, DriveType type, string? label = null)
+    {
+        _Drives[root] = type;
+        _ListedDrives.Add(new ProbeDrive(root, type, label));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ProbeDrive> ListDrives()
+    {
+        _Calls.Enqueue("ListDrives");
+        if (_ListedDrives.Count > 0)
+        {
+            return [.. _ListedDrives];
+        }
+
+        return FallbackToSystem
+            ? SystemFileProbe.Instance.ListDrives()
+            : [];
+    }
 
     /// <summary>All recorded calls as <c>Method:Path</c>.</summary>
     public IReadOnlyList<string> Calls => [.. _Calls];

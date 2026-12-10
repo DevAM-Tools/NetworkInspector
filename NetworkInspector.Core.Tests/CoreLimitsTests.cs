@@ -86,10 +86,11 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
-    public async Task TheCatalogListsTheElevenLimitsOfCore()
+    [Property("Card", "TEST-STACK-LIMIT-CATALOG-ALL")]
+    public async Task TheCatalogListsTheTenLimitsOfCore()
     {
-        await Assert.That(CoreLimits.All.Count).IsEqualTo(11);
-        await Assert.That(CoreLimits.All.Select(static definition => definition.Key).Distinct().Count()).IsEqualTo(11);
+        await Assert.That(CoreLimits.All.Count).IsEqualTo(10);
+        await Assert.That(CoreLimits.All.Select(static definition => definition.Key).Distinct().Count()).IsEqualTo(10);
     }
 
     [Test]
@@ -100,7 +101,6 @@ internal sealed class CoreLimitsTests
     [Arguments("reassembly.maxFragmentStorage", 64 * _MiB)]
     [Arguments("reassembly.maxFragmentsPerDatagram", 8_192L)]
     [Arguments("packet.maxProtocolDepth", 64L)]
-    [Arguments("packet.maxLazyDepth", 128L)]
     [Arguments("valuecache.maxRows", 100_000_000L)]
     [Arguments("frames.maxCachedPayload", 4L << 30)]
     [Arguments("frames.maxInterfaces", 1_048_576L)]
@@ -131,17 +131,18 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-LIMIT-SET-LIVE")]
     public async Task TheLiveHoldersOfAStackFollowTheSettings()
     {
         using SettingsManager manager = new();
         using Stack stack = _PlainStack(manager);
 
         _SetLimit(manager, CoreLimits.MaxStreamRebases, LimitValue.Of(8));
-        _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Off);
+        _SetLimit(manager, CoreLimits.MaxProtocolDepth, LimitValue.Off);
 
         await Assert.That(stack.Limits.MaxStreamRebases.Ceiling).IsEqualTo(8L);
-        await Assert.That(stack.Limits.MaxLazyDepth.IsOff).IsTrue();
-        await Assert.That(CoreLimitSet.IntCeiling(stack.Limits.MaxLazyDepth)).IsEqualTo(int.MaxValue);
+        await Assert.That(stack.Limits.MaxProtocolDepth.IsOff).IsTrue();
+        await Assert.That(CoreLimitSet.IntCeiling(stack.Limits.MaxProtocolDepth)).IsEqualTo(int.MaxValue);
     }
 
     [Test]
@@ -192,6 +193,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-LIMIT-IFACE-ABOVE")]
     public async Task TheRegistryRefusesTheInterfaceBeyondTheLimitAndNamesIt()
     {
         using SettingsManager manager = new();
@@ -218,6 +220,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-ROWS-ABOVE")]
     public async Task AValueCacheStopsAtTheRowLimitSetsTheFlagAndNamesTheLimit()
     {
         using SettingsManager manager = new();
@@ -244,6 +247,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-ROWS-AT")]
     public async Task AValueCacheUnderTheLimitIsComplete()
     {
         using SettingsManager manager = new();
@@ -263,6 +267,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-ROWS-OFF")]
     public async Task ASwitchedOffRowLimitRecordsEverything()
     {
         using SettingsManager manager = new();
@@ -282,42 +287,38 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
-    public async Task ATargetedLazyLookupStopsAtTheDepthLimitAndReportsItOnce()
+    public async Task NestedLazyContainerInsidePopulatorIsRefusedAndRecordsPacketError()
     {
         using SettingsManager manager = new();
         (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
         using (stack)
         {
-            _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Of(4));
-            protocol.NestedLazyLevels = 10;
+            protocol.NestedLazyLevels = 2;
             ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet,
                 out ParseFailure _);
             Packet found = packet ?? throw new InvalidOperationException("The parse failed.");
 
-            // The item sits at the tenth level, so reaching it would require ten simultaneous callbacks; the limit
-            // allows four.
-            FieldLookupCookie first = FieldLookupCookie.Start;
-            bool foundFirst = found.TryGetNextField(protocol.Item, ref first, out _, materialize: true);
-            FieldLookupCookie second = FieldLookupCookie.Start;
-            bool foundSecond = found.TryGetNextField(protocol.Item, ref second, out _, materialize: true);
+            FieldLookupCookie cookie = FieldLookupCookie.Start;
+            bool foundItem = found.TryGetNextField(protocol.Item, ref cookie, out _, materialize: true);
 
-            // The cut is a counted packet error that names the limit, made once however often the lookup runs.
             await Assert.That(parsed).IsTrue();
-            await Assert.That(foundFirst).IsFalse();
-            await Assert.That(foundSecond).IsFalse();
+            await Assert.That(foundItem).IsFalse();
             await Assert.That(found.ErrorCount).IsEqualTo(1);
+            await Assert.That(found.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue errorVal,
+                materialize: false)).IsTrue();
+            await Assert.That(errorVal.ToString(null, CultureInfo.InvariantCulture))
+                .Contains("Nested lazy containers are not allowed");
         }
     }
 
     [Test]
-    public async Task IndependentSiblingsDoNotConsumeCallbackDepth()
+    public async Task IndependentSiblingLazyContainersMaterializeCleanly()
     {
         using SettingsManager manager = new();
         (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
         using (stack)
         {
-            _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Of(4));
             protocol.EmptySiblings = 9;
             protocol.NestedLazyLevels = 1;
             ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
@@ -330,29 +331,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
-    public async Task ASwitchedOffDepthLimitFollowsEveryLevel()
-    {
-        using SettingsManager manager = new();
-        (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
-        using (stack)
-        {
-            _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Off);
-            protocol.NestedLazyLevels = 10;
-            ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
-            Packet found = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet,
-                out ParseFailure _)
-                ? packet ?? throw new InvalidOperationException("The parse failed.")
-                : throw new InvalidOperationException("The parse failed.");
-
-            FieldLookupCookie cookie = FieldLookupCookie.Start;
-            bool foundItem = found.TryGetNextField(protocol.Item, ref cookie, out _, materialize: true);
-
-            await Assert.That(foundItem).IsTrue();
-            await Assert.That(found.ErrorCount).IsEqualTo(0);
-        }
-    }
-
-    [Test]
+    [Property("Card", "TEST-STACK-BUILDER-BUILD")]
     public async Task RefusedPreloadedLimitSurvivesRegistrationAsBuildDiagnostic()
     {
         using SettingsManager settings = new();
@@ -366,6 +345,7 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-REGISTRY-BIND-LIMIT")]
     public async Task AnUnbuiltBuilderDoesNotRebindARegistryInUse()
     {
         FrameInterfaceRegistry registry = new();
@@ -393,6 +373,7 @@ internal sealed class CoreLimitsTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
+    [Property("Card", "TEST-PACKET-PROTODEPTH-AT")]
     public async Task RecursiveDispatchChecksTheBoundaryAndRestoresDepth(bool cached)
     {
         using SettingsManager manager = new();

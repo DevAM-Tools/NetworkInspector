@@ -129,6 +129,32 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             OffEffect: "The text of one packet can run to the end of the file, and the stream reader keeps all of it in "
                 + "memory."));
 
+    /// <summary>
+    /// How many problems an ASC reader reports one by one (key <c>asc.maxReportedSkips</c>).
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 100,000, range 1 to <see cref="int.MaxValue"/>, <c>off</c> allowed · threat: a broken file with
+    /// millions of malformed lines floods event handlers and pending scan problem lists · RETENTION, configurable by
+    /// every front end and through <see cref="AscSourceOptions.MaxReportedSkips"/> · secure by default: matches
+    /// <see cref="Pcapng.PcapngSource.MaxReportedSkipsLimit"/> and <see cref="Blf.BlfSource.MaxReportedSkipsLimit"/> ·
+    /// read at each use. After the hit one summary event carries the hit sentence; later problems are still counted.
+    /// <c>off</c> reports every problem one by one.
+    /// </remarks>
+    public static LimitDefinition MaxReportedSkipsLimit { get; } = new(
+        "asc.maxReportedSkips",
+        LimitUnits.Count,
+        defaultValue: 100_000,
+        minimum: 1,
+        maximum: int.MaxValue,
+        new LimitTexts(
+            Title: "Most reported ASC scan problems",
+            Description: "How many problems an ASC reader reports one by one; later problems are only counted.",
+            Reason: "A broken file with millions of malformed lines would otherwise retain or emit millions of reports.",
+            Benefit: "A badly broken file still opens with bounded reports and still tells how many problems it had.",
+            SmallerValues: "Fewer single reports: 100 reports the first 100 problems one by one and then one summary.",
+            LargerValues: "More memory for broken files: 10000000 can emit ten million individual problem reports.",
+            OffEffect: "Every problem is reported one by one, and a file of broken lines can flood listeners."));
+
     #endregion
 
     #region Fields
@@ -248,6 +274,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     private volatile int _ReadFrameCount;
     private readonly SaturatingVolatileCounter _SkippedFrameCount = new();
     private readonly SaturatingVolatileCounter _ErrorCount = new();
+    private long _ReportedSkipEvents;
+    private bool _ReportLimitSummaryEmitted;
 
     #endregion
 
@@ -546,7 +574,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ReportFileChanged(int frameIndex)
     {
-        if (_Aborted)
+        if (_Aborted || _Disposed != 0)
         {
             return;
         }
@@ -725,7 +753,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         bool ethernetOpen = false;
         while (hasDataLine)
         {
-            ReadOnlySpan<byte> physicalLine = bytes.Slice(start, length);
+            ReadOnlySpan<byte> physicalLine = _StripLeadingBom(start, bytes.Slice(start, length));
             ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(physicalLine);
 
             // An over-long line is skipped and reported; it also ends an open packet (the read walk of the packet stops
@@ -941,6 +969,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         /// LF).</param>
         internal void ProcessLine(ReadOnlySpan<byte> line, long lineOffset, long lineEnd)
         {
+            line = _StripLeadingBom(lineOffset, line);
             ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(line);
             if (!_HeaderDone)
             {
@@ -1091,7 +1120,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
                 - _PendingStart)) // Invariant: a pending frame was indexed.
             {
                 Problems.Add(new AscScanProblem(
-                    _FrameCount, AscScanProblemKind.RecordBeyondWindow, _PendingStart, end - _PendingStart));
+                    _PendingFrame, AscScanProblemKind.RecordBeyondWindow, _PendingStart, end - _PendingStart));
                 _PendingFinal = true;
             }
         }
@@ -1173,7 +1202,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         {
             // Re-derive the line exactly as the scan saw it (cut at LF, drop CR, trim), then classify it again.
             ReadOnlySpan<byte> data = _InMemoryData.Span;
-            ReadOnlySpan<byte> line = _InMemoryLine(data, lineOffset);
+            ReadOnlySpan<byte> line = _StripLeadingBom(lineOffset, _InMemoryLine(data, lineOffset));
             if (!_AcceptIndexedLine(line.Length, lineOffset, frameIndex, reportErrors))
             {
                 return null;
@@ -1241,11 +1270,9 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             return null;
         }
 
-        // The scan sized the window to hold the LF of every indexed line. A full window without one means the bytes
-        // changed
-        // after the scan (only possible on Linux/macOS before the change check latches): report it, never parse a cut
-        // line.
-        bool dataReachesEnd = data.Length < window;
+        // The scan sized the window to hold the LF of every indexed line, or the exact EOF of the last line without
+        // LF (which may happen to equal a power-of-two window size). Check offset + read length against file length.
+        bool dataReachesEnd = lineOffset + data.Length >= _Guard!.Length;
         int newline = data.IndexOf((byte)'\n');
         if (newline < 0 && !dataReachesEnd)
         {
@@ -1270,7 +1297,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         {
             return null;
         }
-        ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(data[..length]);
+        ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(_StripLeadingBom(lineOffset, data[..length]));
         AscLineType lineType = AscLineClassifier.Classify(trimmed);
         return lineType == AscLineType.EthernetPacket
             ? _ParseEthernetRecord(registry, data, dataReachesEnd, trimmed, lineOffset, frameIndex, reportErrors)
@@ -1600,11 +1627,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     {
         _SkippedFrameCount.Increment();
         _ErrorCount.Increment();
-
-        // Always signal the error so subscribers can log the first offending block
-        // regardless of the tolerance mode. In strict mode the source additionally
-        // sets _Aborted so the next NextFrame() call returns null.
-        FrameSkipped?.Invoke(this, error);
+        _RaiseBoundedProblem(error);
 
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
@@ -1628,10 +1651,37 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         }
 
         _ErrorCount.Increment();
-        FrameSkipped?.Invoke(this, error);
+        _RaiseBoundedProblem(error);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _Aborted = true;
+        }
+    }
+
+    /// <summary>
+    /// Raises <see cref="FrameSkipped"/> bounded by <see cref="MaxReportedSkipsLimit"/> (emitting up to N individual
+    /// reports, then one summary event naming the limit; subsequent problems are still counted).
+    /// </summary>
+    private void _RaiseBoundedProblem(FrameReadErrorEventArgs error)
+    {
+        LimitValue reportLimit = _ReaderOptions.MaxReportedSkips;
+        if (_ReportedSkipEvents < reportLimit.Ceiling)
+        {
+            _ReportedSkipEvents++;
+            FrameSkipped?.Invoke(this, error);
+            return;
+        }
+
+        if (!_ReportLimitSummaryEmitted)
+        {
+            _ReportLimitSummaryEmitted = true;
+            FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs
+            {
+                FrameIndex = error.FrameIndex,
+                FileOffset = error.FileOffset,
+                Kind = FrameReadErrorKind.Other,
+                Message = AscReadProblems.ReportLimitMessage(reportLimit),
+            });
         }
     }
 
@@ -1853,9 +1903,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
                     return false;
                 }
 
-                newFlexRay = frKind.Length == 4
-                    && (AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "RMSG"u8)
-                        || AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "PDU"u8));
+                newFlexRay = (frKind.Length == 4 && AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "RMSG"u8))
+                    || (frKind.Length == 3 && AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "PDU"u8));
                 if (!newFlexRay)
                 {
                     token = frKind;
@@ -1896,6 +1945,13 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// Relative split files start at the previous file's last absolute timestamp.
     /// Absolute files start at zero because each line replaces the clock.
     /// </summary>
+    /// <summary>Strips a leading UTF-8 BOM (EF BB BF) from the very first line at offset 0.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ReadOnlySpan<byte> _StripLeadingBom(long lineOffset, ReadOnlySpan<byte> line) =>
+        lineOffset == 0 && line.Length >= 3 && line[0] == 0xEF && line[1] == 0xBB && line[2] == 0xBF
+            ? line[3..]
+            : line;
+
     private static AscTimestamp _InitialClock(AscHeader header)
     {
         if (header.TimestampFormat == "relative" && header.PreviousLogAbsolute is AscTimestamp seed)

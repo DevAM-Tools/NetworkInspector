@@ -88,6 +88,8 @@ ni export capture.pcapng -o first10.txt -f text:level=full -n 10
 | `plugins` | no | List the plugins of this run and what each contributes |
 | `settings` | no | List, read, set, and reset application and profile settings |
 | `profile` | no | List, create, rename, and delete settings profiles |
+| `licenses` | no | Print embedded open-source licenses and third-party notices (`--summary`, `--json`) |
+| `licenses` | no | Print embedded open-source licenses and third-party notices (`--summary`, `--json`) |
 
 Run `ni <command> --help` for the built-in help.
 
@@ -480,6 +482,22 @@ The settings base is `NetworkInspector` in the application data folder of the us
 - The `ni` executable is a thin host over the `NetworkInspector.CLI.Core` library (`CliEntry.RunAsync`).
 - [GitHub repository](https://github.com/DevAM-Tools/NetworkInspector) ·
   [Issue tracker](https://github.com/DevAM-Tools/NetworkInspector/issues)
+
+## Licenses (`ni licenses`)
+
+```bash
+# Print full third-party software notices and licenses (THIRD-PARTY-NOTICES.txt format)
+ni licenses
+
+# Print inventory hash, license summary counts, and component list
+ni licenses --summary
+
+# Print the canonical embedded NetworkInspector.Licenses.json document
+ni licenses --json
+```
+
+`ni` embeds its complete build-time license inventory (including companion `NOTICE` and `THIRD-PARTY-NOTICES` files)
+and ships `LICENSE` and `THIRD-PARTY-NOTICES.txt` alongside the tool binary. `ni licenses` loads no plugins.
 
 ## License
 

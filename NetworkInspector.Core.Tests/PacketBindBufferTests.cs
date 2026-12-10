@@ -112,7 +112,7 @@ internal sealed class PacketBindBufferTests
         bool emptyOk = root.TryBindBuffer(ReadOnlyMemory<byte>.Empty, out ReadOnlyMemory<byte> emptyBound,
             out BufferBindFailure emptyFailure);
         bool nextOk = root.TryBindBuffer(new byte[] { 1, 2, 3 }, out ReadOnlyMemory<byte> nextBound, out _);
-        bool keyOk = root.TryGetEffectLayerKey(nextBound, out int key);
+        bool keyOk = root.TryGetEffectLayerKey(nextBound, out ulong key);
         ulong bytes = root.BoundBytes; // read before the first await: a MutField cannot live across it
 
         await Assert.That(emptyOk).IsTrue();
@@ -121,10 +121,10 @@ internal sealed class PacketBindBufferTests
         await Assert.That(nextOk).IsTrue();
         await Assert.That(bytes).IsEqualTo(3UL);
         await Assert.That(keyOk).IsTrue();
-        await Assert.That(key >>> 24).IsEqualTo(2);
+        await Assert.That(key >> 56).IsEqualTo(2UL);
     }
 
-    /// <summary>A bound slice resolves an effect-layer key with the buffer index in bits 31–24,
+    /// <summary>A bound slice resolves an effect-layer key with the buffer index in bits 63–56,
     /// and a reparse binding the same bytes in the same order gets the same key.</summary>
     [Test]
     public async Task ABoundSliceHasAnEffectKeyThatRepeatsOnReparse()
@@ -133,17 +133,17 @@ internal sealed class PacketBindBufferTests
         Packet packet = _NewPacket(stack);
         byte[] bytes = new byte[16];
         _ = packet.RootFieldMut().TryBindBuffer(bytes, out ReadOnlyMemory<byte> first, out _);
-        bool firstOk = packet.TryGetEffectLayerKey(first.Slice(4, 8), out int firstKey);
+        bool firstOk = packet.TryGetEffectLayerKey(first.Slice(4, 8), out ulong firstKey);
         packet.Seal();
 
         RecycleError? recycled = packet.PrepareForReuse(1, stack, _MakeFrame(stack, 2), FieldTreeMode.Build);
         _ = packet.RootFieldMut().TryBindBuffer(bytes, out ReadOnlyMemory<byte> second, out _);
-        bool secondOk = packet.TryGetEffectLayerKey(second.Slice(4, 8), out int secondKey);
+        bool secondOk = packet.TryGetEffectLayerKey(second.Slice(4, 8), out ulong secondKey);
 
         await Assert.That(recycled).IsNull();
         await Assert.That(firstOk).IsTrue();
-        await Assert.That(firstKey >>> 24).IsEqualTo(1);
-        await Assert.That(firstKey & 0xFFFFFF).IsEqualTo(4);
+        await Assert.That(firstKey >> 56).IsEqualTo(1UL);
+        await Assert.That(firstKey & 0x00FF_FFFF_FFFF_FFFFUL).IsEqualTo(4UL);
         await Assert.That(secondOk).IsTrue();
         await Assert.That(secondKey).IsEqualTo(firstKey);
     }

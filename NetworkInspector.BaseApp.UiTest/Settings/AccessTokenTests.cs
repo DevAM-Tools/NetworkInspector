@@ -28,6 +28,7 @@ public sealed class AccessTokenTests : JourneyTest
         await Page.Locator("[data-test=apply]").ClickAsync();
         string t = await first;
         await Page.Locator(JourneyTest.InteractiveShell).First.WaitForAsync();
+        await Assertions.Expect(Page.Locator("[data-test=token-masked]")).ToBeVisibleAsync();
         await Shells.Entry(Page, "counter").ClickAsync();
         await Shells.ExpectShownAsync(Page, "counter");
         await SettingsJourneys.OpenAsync(Page, sample, "application", "requireToken");

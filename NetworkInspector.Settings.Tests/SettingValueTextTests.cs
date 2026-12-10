@@ -56,7 +56,7 @@ internal sealed class SettingValueTextTests
 
     #region Parsing
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-TEXT-ROUNDTRIP")]
     public async Task BoolParsesTrueAndFalseInAnyCase()
     {
         Setting setting = _Parse(SettingType.Bool);

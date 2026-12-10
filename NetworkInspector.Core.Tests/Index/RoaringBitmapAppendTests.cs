@@ -46,6 +46,7 @@ internal sealed class RoaringBitmapAppendTests
     #region Append path
 
     [Test]
+    [Property("Card", "TEST-INDEX-ROARING-BOUNDARY")]
     public async Task MonotonicAddsAcrossPromotionAndKeyEdgesMatchReference()
     {
         RoaringBitmap bitmap = new();

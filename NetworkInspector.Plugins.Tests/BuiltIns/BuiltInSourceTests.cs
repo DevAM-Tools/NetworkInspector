@@ -493,7 +493,8 @@ internal sealed class BuiltInSourceTests
 
         // ASC always scans completely, so it offers no scan mode.
         await Assert.That(asc.AllSettings.Select(static s => s.Name).Order().ToArray()).IsEquivalentTo(
-            ["errorTolerance", "frameSlabBytes", "maxEthernetRecordSize", "maxLineLength", "maxPreloadSize", "preloadBudgetBytes", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
+            ["errorTolerance", "frameSlabBytes", "maxEthernetRecordSize", "maxLineLength", "maxPreloadSize",
+                "maxReportedSkips", "preloadBudgetBytes", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
         await Assert.That(blf.GetI64Setting("preloadBudgetBytes")).IsEqualTo(new BlfSourceOptions().PreloadBudget);
         await Assert.That(asc.GetI64Setting("preloadBudgetBytes")).IsEqualTo(AscSourceOptions.DefaultPreloadBudget);
     }

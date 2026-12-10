@@ -7,6 +7,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class LazyPopulatorRegistryTests
 {
     [Test]
+    [Property("Card", "TEST-FIELD-STORAGE-LAZY-CAP")]
     public async Task CapacityIsCheckedBeforeACompleteEntryIsPublished()
     {
         LazyPopulatorRegistry registry = default;

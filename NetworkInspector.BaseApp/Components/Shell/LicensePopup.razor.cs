@@ -7,7 +7,8 @@ namespace NetworkInspector.BaseApp.Components.Shell;
 /// starts with the
 /// summary line (<c>312 entries · MIT 190 · Apache-2.0 80</c>), then the statement, the short hash, and the entries in
 /// About's form
-/// (<see cref="LicenseEntries"/> without its filter) in a region that scrolls, and offers one action, Accept, where the
+/// (<see cref="LicenseEntries"/> with its filter) in a full-window sheet (no outer margin on phones with a scrolling
+/// header and pinned Accept; window less a narrow margin on larger viewports), and offers one action, Accept, where the
 /// focus starts.
 /// Escape and a press outside do nothing (the focus trap of kind <c>gate</c> has no close action), so acceptance is the
 /// only way past

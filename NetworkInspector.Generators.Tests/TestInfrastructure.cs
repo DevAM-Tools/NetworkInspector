@@ -23,6 +23,16 @@ internal static class TestInfrastructure
     // generator's switch expression, deliberately triggering NIGEN010 (warning).
     public const string AttributeStubs = """
         using System;
+        namespace NetworkInspector.Settings
+        {
+            public enum SettingPathKind
+            {
+                ExistingFile = 0,
+                NewFile = 1,
+                Folder = 2,
+                FileOrFolder = 3,
+            }
+        }
         namespace NetworkInspector.Protocols.Attributes
         {
             [AttributeUsage(AttributeTargets.Class, Inherited = false)]
@@ -114,6 +124,31 @@ internal static class TestInfrastructure
                 public StringSettingAttribute(string name, string uiName, string groupName) { }
                 public string Default { get; set; } = "";
                 public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
+            }
+
+            [AttributeUsage(AttributeTargets.Field)]
+            public sealed class PathSettingAttribute : Attribute
+            {
+                public PathSettingAttribute(
+                    string name, string uiName, string groupName, NetworkInspector.Settings.SettingPathKind kind) { }
+                public string Default { get; set; } = "";
+                public string[] Filters { get; set; } = new string[0];
+                public bool AllowRelative { get; set; }
+                public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
+            }
+
+            [AttributeUsage(AttributeTargets.Field)]
+            public sealed class PathArraySettingAttribute : Attribute
+            {
+                public PathArraySettingAttribute(
+                    string name, string uiName, string groupName, NetworkInspector.Settings.SettingPathKind kind) { }
+                public string[] Default { get; set; } = new string[0];
+                public string[] Filters { get; set; } = new string[0];
+                public bool AllowRelative { get; set; }
+                public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
             }
 
             [AttributeUsage(AttributeTargets.Field)]
@@ -122,6 +157,7 @@ internal static class TestInfrastructure
                 public F64SettingAttribute(string name, string uiName, string groupName) { }
                 public double Default { get; set; }
                 public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
             }
 
             [AttributeUsage(AttributeTargets.Field)]
@@ -130,6 +166,7 @@ internal static class TestInfrastructure
                 public U64SettingAttribute(string name, string uiName, string groupName) { }
                 public ulong Default { get; set; }
                 public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
             }
 
             [AttributeUsage(AttributeTargets.Field)]
@@ -138,6 +175,7 @@ internal static class TestInfrastructure
                 public I64SettingAttribute(string name, string uiName, string groupName) { }
                 public long Default { get; set; }
                 public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
             }
 
             [AttributeUsage(AttributeTargets.Field)]
@@ -146,6 +184,7 @@ internal static class TestInfrastructure
                 public BytesSettingAttribute(string name, string uiName, string groupName) { }
                 public string DefaultHex { get; set; } = "";
                 public string Description { get; set; } = "";
+                public string Placeholder { get; set; } = "";
             }
 
             [AttributeUsage(AttributeTargets.Field)]

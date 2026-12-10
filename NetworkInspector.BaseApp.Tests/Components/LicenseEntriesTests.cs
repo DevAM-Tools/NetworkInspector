@@ -305,6 +305,34 @@ public sealed class LicenseEntriesTests
 
     #endregion
 
+    #region Breakable name parts
+
+    [Test]
+    public async Task DottedNameSplitsRightAfterEachInteriorDot()
+    {
+        await Assert.That(LicenseEntries.BreakableNameParts("Avalonia.Controls.WebView"))
+            .IsEquivalentTo(["Avalonia.", "Controls.", "WebView"], CollectionOrdering.Matching);
+        await Assert.That(LicenseEntries.BreakableNameParts(".a..b"))
+            .IsEquivalentTo([".", "a.", ".", "b"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("Avalonia")]
+    [Arguments("Avalonia.")]
+    public async Task NameWithoutInteriorDotReturnsOneSegment(string name)
+    {
+        IReadOnlyList<string> parts = LicenseEntries.BreakableNameParts(name);
+
+        await Assert.That(parts).IsEquivalentTo([name], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task NullNameIsRefused() =>
+        await Assert.That(() => LicenseEntries.BreakableNameParts(null!)).Throws<ArgumentNullException>();
+
+    #endregion
+
     #region Links
 
     [Test]

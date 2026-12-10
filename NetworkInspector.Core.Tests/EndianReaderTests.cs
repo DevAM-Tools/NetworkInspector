@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -12,6 +12,7 @@ internal sealed class EndianReaderTests
     // === Big-endian reads ===
 
     [Test]
+    [Property("Card", "TEST-STACK-ENDIAN-READ-SWAP")]
     public async Task ReadU16_BigEndian()
     {
         // byteSwapped=true on LE machine → BigEndian=true

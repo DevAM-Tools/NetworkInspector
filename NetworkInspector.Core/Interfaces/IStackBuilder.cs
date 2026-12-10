@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Interfaces;
@@ -90,11 +90,44 @@ public interface IStackBuilder : IStack
     }
 
     /// <summary>
-    /// Registers a field definition without an index group. The name shares the conflict namespace of protocols and
-    /// field
-    /// alias groups (see <see cref="RegisterProtocol(IProtocol)"/>); the owning protocol's own container field may
-    /// carry the
-    /// protocol's name.
+    /// Declares the exact non-empty set of index groups whose fields may be emitted by lazy callbacks attached to
+    /// <paramref name="containerId"/> (besides Core's own <c>packet.error</c> diagnostic on callback failure).
+    /// Allows extraction watches, value caches, and targeted lookups to keep disjoint sibling lazy containers—even
+    /// within the same protocol—closed.
+    /// </summary>
+    /// <param name="containerId">The registered container field.</param>
+    /// <param name="groups">One or more registered index groups that this container's populator may emit.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="containerId"/> or a group ID is not registered on
+    /// this builder.</exception>
+    /// <exception cref="ArgumentException"><paramref name="groups"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
+    void DeclareLazyProducedGroups(FieldId containerId, params ReadOnlySpan<IndexGroupId> groups)
+    {
+        if (GetField(containerId) is null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(containerId));
+        }
+
+        if (groups.IsEmpty)
+        {
+            throw new ArgumentException("At least one produced index group is required.", nameof(groups));
+        }
+
+        for (int i = 0; i < groups.Length; i++)
+        {
+            if (GetIndexGroup(groups[i]) is null)
+            {
+                throw new ArgumentOutOfRangeException(nameof(groups));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers a field definition with an automatically assigned index group named identically to
+    /// <paramref name="name"/>. The name shares the conflict namespace of protocols and field alias groups (see
+    /// <see cref="RegisterProtocol(IProtocol)"/>); the owning protocol's own container field may carry the protocol's
+    /// name.
     /// </summary>
     /// <param name="protocolId">
     /// The owning protocol (use <see cref="ProtocolId.Invalid"/> for built-in fields). Any other ID must have been

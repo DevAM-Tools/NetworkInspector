@@ -42,9 +42,21 @@ public sealed class JobHandle
 /// <param name="Created">When it was accepted (the manager's clock).</param>
 /// <param name="Started">When it became Running; <see langword="null"/> when it never ran.</param>
 /// <param name="Ended">When it ended; <see langword="null"/> while pending or running.</param>
-/// <param name="FailureReason">For a failed job one line <c>{exception type}: {message}</c>; else
+/// <param name="FailureReason">For a failed job one sanitized line <c>{exception type}: {message}</c>; else
 /// <see langword="null"/>.</param>
 /// <param name="Progress">The progress at the time of the snapshot.</param>
-public sealed record JobSnapshot(JobId Id, JobRequest Request, JobState State, JobEndReason EndReason,
-    DateTimeOffset Created, DateTimeOffset? Started, DateTimeOffset? Ended, string? FailureReason,
-    JobProgressSnapshot Progress);
+/// <param name="IsCancelRequested"><see langword="true"/> once cancellation has been requested for this job.</param>
+/// <param name="Elapsed">Monotonic execution duration: <see cref="TimeSpan.Zero"/> while pending (or never started),
+/// live while running, and frozen once ended.</param>
+public sealed record JobSnapshot(
+    JobId Id,
+    JobRequest Request,
+    JobState State,
+    JobEndReason EndReason,
+    DateTimeOffset Created,
+    DateTimeOffset? Started,
+    DateTimeOffset? Ended,
+    string? FailureReason,
+    JobProgressSnapshot Progress,
+    bool IsCancelRequested = false,
+    TimeSpan Elapsed = default);

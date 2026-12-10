@@ -51,7 +51,6 @@ global using NetworkInspector.BaseApp.Core.Actions;
 global using NetworkInspector.BaseApp.Core.Commands;
 global using NetworkInspector.BaseApp.Core.Commands.Base;
 global using NetworkInspector.BaseApp.Core.Files;
-global using NetworkInspector.BaseApp.Core.Jobs;
 global using NetworkInspector.BaseApp.Core.Licenses;
 global using NetworkInspector.BaseApp.Core.Messages;
 global using NetworkInspector.BaseApp.Core.PluginHosting;

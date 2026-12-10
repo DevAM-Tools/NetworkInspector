@@ -38,6 +38,7 @@ internal sealed class ReadOnlyRoaringBitmapTests
     // === Basic operations ===
 
     [Test]
+    [Property("Card", "TEST-INDEX-ROARING-VIEW")]
     public async Task Contains_ReflectsUnderlying()
     {
         RoaringBitmap bm = new();

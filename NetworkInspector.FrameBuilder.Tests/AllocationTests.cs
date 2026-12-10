@@ -18,6 +18,9 @@ using UdpStack = FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, 
 /// this test.
 /// </remarks>
 [NotInParallel(nameof(AllocationTests))]
+#if DEBUG
+[Skip("Zero-allocation assertions require Release JIT optimizations (run with -c Release).")]
+#endif
 internal sealed class AllocationTests
 {
     #region Shared endpoints

@@ -12,7 +12,6 @@ internal sealed class BlfChannelPeekTests
     [Arguments(BlfConstants.ObjTypeCanMessage, 16, 0, (ushort)9)]
     [Arguments(BlfConstants.ObjTypeCanFdMessage, 20, 0, (ushort)9)]
     [Arguments(BlfConstants.ObjTypeEthernetFrame, 32, 6, (ushort)9)]
-    [Arguments(BlfConstants.ObjTypeEthernetFrameEx, 32, 4, (ushort)9)]
     [Arguments(BlfConstants.ObjTypeFlexRayData, 12, 0, (ushort)9)]
     [Arguments(BlfConstants.ObjTypeLinMessage, 12, 0, (ushort)9)]
     public async Task TryGetChannel_MinSizePayload_ReadsChannel(
@@ -25,6 +24,30 @@ internal sealed class BlfChannelPeekTests
 
         await Assert.That(ok).IsTrue();
         await Assert.That(channel).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-BLF-BUSES")]
+    public async Task TryGetChannel_EthernetFrameEx_ValidatesFrameLength()
+    {
+        byte[] valid = new byte[32 + 14];
+        BinaryPrimitives.WriteUInt16LittleEndian(valid.AsSpan(4), 9);
+        BinaryPrimitives.WriteUInt16LittleEndian(valid.AsSpan(22), 14);
+        bool ok = BlfFrameDispatcher.TryGetChannel(BlfConstants.ObjTypeEthernetFrameEx, valid, out ushort channel);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(channel).IsEqualTo((ushort)9);
+
+        // Header-only (frameLength=0) or truncated payload must be rejected during index scan.
+        byte[] headerOnly = new byte[32];
+        BinaryPrimitives.WriteUInt16LittleEndian(headerOnly.AsSpan(4), 9);
+        await Assert.That(BlfFrameDispatcher.TryGetChannel(BlfConstants.ObjTypeEthernetFrameEx, headerOnly, out _))
+            .IsFalse();
+
+        byte[] truncated = new byte[32 + 14];
+        BinaryPrimitives.WriteUInt16LittleEndian(truncated.AsSpan(4), 9);
+        BinaryPrimitives.WriteUInt16LittleEndian(truncated.AsSpan(22), 60);
+        await Assert.That(BlfFrameDispatcher.TryGetChannel(BlfConstants.ObjTypeEthernetFrameEx, truncated, out _))
+            .IsFalse();
     }
 
     [Test]
@@ -71,13 +94,75 @@ internal sealed class BlfChannelPeekTests
     [Test]
     public async Task TryGetChannel_EthernetRxError_ReadsOffset2()
     {
-        byte[] payload = new byte[20];
+        byte[] payload = new byte[20 + 14];
         BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(2), 6);
+        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(12), 14);
 
         bool ok = BlfFrameDispatcher.TryGetChannel(BlfConstants.ObjTypeEthernetRxError, payload, out ushort channel);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(channel).IsEqualTo((ushort)6);
+
+        // Header-only or short frame_length must be rejected.
+        await Assert.That(BlfFrameDispatcher.TryGetChannel(BlfConstants.ObjTypeEthernetRxError, new byte[20], out _))
+            .IsFalse();
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-BLF-HEADER")]
+    [Property("Card", "TEST-SOURCES-BLF-APPTEXT")]
+    public async Task BlfHardening_HeaderUnderflow_Pre1970Date_ZlibBomb_AppTextBidi_NestedRtr()
+    {
+        // 1. HeaderSize underflow (< 32 B for V1) must fail BlfObjectHeaderParser.TryParse.
+        byte[] underflowObj = new byte[48];
+        BlfConstants.ObjectMagicBytes.CopyTo(underflowObj);
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowObj.AsSpan(4), 16); // underflowed HeaderSize
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowObj.AsSpan(6), 1);  // V1 (needs 32)
+        BinaryPrimitives.WriteUInt32LittleEndian(underflowObj.AsSpan(8), 48); // ObjectLength
+        BinaryPrimitives.WriteUInt32LittleEndian(underflowObj.AsSpan(12), BlfConstants.ObjTypeCanMessage);
+        await Assert.That(BlfObjectHeaderParser.TryParse(underflowObj, 0, out _, out _)).IsFalse();
+
+        // 2. BlfTimestamp.DateToUnixNanoseconds clamps pre-1970 underflow in UTC+2 to 0.
+        BlfDate epochCivil = new() { Year = 1970, Month = 1, Day = 1, Hour = 0, Minute = 0, Second = 0 };
+        TimeZoneInfo utcPlus2 = TimeZoneInfo.CreateCustomTimeZone("UTC+2", TimeSpan.FromHours(2), "UTC+2", "UTC+2");
+        await Assert.That(BlfTimestamp.DateToUnixNanoseconds(in epochCivil, utcPlus2)).IsEqualTo(0L);
+
+        // 3. BlfContainer rejects invalid zlib header and implausible ratio before allocating.
+        byte[] badZlib = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        await Assert.That(() => BlfContainer.Decompress(badZlib, BlfConstants.CompressionZlib, 1024))
+            .Throws<BlfException>();
+        byte[] tinyValidHeaderZlib = [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
+        await Assert.That(() => BlfContainer.Decompress(tinyValidHeaderZlib, BlfConstants.CompressionZlib, 100_000_000))
+            .Throws<BlfException>();
+
+        // 4. AppText trims multiple trailing NULs and rejects bidi override characters.
+        byte[] nulPaddedText = Encoding.UTF8.GetBytes("Path;BusA\0\0\0");
+        byte[] appTextPayload = new byte[16 + nulPaddedText.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(appTextPayload, BlfConstants.AppTextSourceChannel);
+        BinaryPrimitives.WriteUInt32LittleEndian(appTextPayload.AsSpan(4), (1u << 8) | (1u << 16));
+        BinaryPrimitives.WriteUInt32LittleEndian(appTextPayload.AsSpan(8), (uint)nulPaddedText.Length);
+        nulPaddedText.CopyTo(appTextPayload.AsSpan(16));
+        await Assert.That(AppTextParser.TryParseChannelName(appTextPayload, out _, out _, out string? parsedName))
+            .IsTrue();
+        await Assert.That(parsedName).IsEqualTo("BusA");
+
+        byte[] bidiText = Encoding.UTF8.GetBytes("Path;Bus\u202EA");
+        byte[] bidiPayload = new byte[16 + bidiText.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(bidiPayload, BlfConstants.AppTextSourceChannel);
+        BinaryPrimitives.WriteUInt32LittleEndian(bidiPayload.AsSpan(4), (1u << 8) | (1u << 16));
+        BinaryPrimitives.WriteUInt32LittleEndian(bidiPayload.AsSpan(8), (uint)bidiText.Length);
+        bidiText.CopyTo(bidiPayload.AsSpan(16));
+        await Assert.That(AppTextParser.TryParseChannelName(bidiPayload, out _, out _, out _)).IsFalse();
+
+        // 5. Type 139 nested classic RTR preserves requested DLC in byte 4 while omitting data bytes.
+        byte[] xlRtr = new byte[BlfConstants.CanXlChannelFrameHeaderSize];
+        xlRtr[0] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(xlRtr.AsSpan(12), 0x123u);
+        BinaryPrimitives.WriteUInt16LittleEndian(xlRtr.AsSpan(20), 6); // requested DLC = 6
+        BinaryPrimitives.WriteUInt32LittleEndian(xlRtr.AsSpan(48), BlfConstants.BlfCanXlFlagRemoteFrame);
+        await Assert.That(CanParser.TryParseCanXlChannelFrame(xlRtr, out byte[] rtrBytes, out _)).IsTrue();
+        await Assert.That(rtrBytes.Length).IsEqualTo(8);
+        await Assert.That(rtrBytes[BlfConstants.SocketCanLenOffset]).IsEqualTo((byte)6);
     }
 
     [Test]

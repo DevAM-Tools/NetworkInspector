@@ -137,12 +137,13 @@
   user-select: text;
 }
 
-/* Licenses: the component list (LicenseEntries on About and in the license popup). Each group is a caption and its entries. One
-   markup, two forms: by default each entry is a card (the name in full as its title, then version and license, then holder and
-   link, each named by its data-label); where all columns fit, a container query on the list turns the entries into one table
-   with a heading row and one track list, so every column has the same edges in every entry. An opened entry shows every value of
-   its line in full and below it its required by and the license text, every value wrapped inside the width, never scrolling
-   sideways. Sync: LicenseEntries.razor (class names, data-dependency, data-open, data-field, data-label). */
+/* Licenses: the component list (LicenseEntries on About and in the license popup). Each group is a caption with its count and
+   its entries. One markup, two forms: by default each entry is a card (the name in full as its title with the link at the end
+   of the name's line, then version, license, and copyright holder in full below the name wrapping without truncation, each line
+   only as high as its text); where all columns fit, a container query on the list turns the entries into one table with a
+   heading row and one track list, so every column has the same edges in every entry. An opened entry shows every value of its
+   line in full and below it its required by and the license text bounded to reading width, never scrolling sideways.
+   Sync: LicenseEntries.razor (class names, data-dependency, data-open, data-field, data-label). */
 .ni-license-entries {
   display: flex;
   flex-direction: column;
@@ -195,57 +196,61 @@
 }
 
 .ni-license-group-title {
-  margin: 0 0 var(--space-2);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  margin: var(--space-8) 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border) solid var(--line);
   font-size: var(--font-small);
   font-weight: var(--weight-strong);
-  color: var(--muted);
+  color: var(--strong);
 }
 
-/* Adjacent entries are apart by a line; an inset shadow draws it without adding to the row height. Sync: the UI tests
-   (ItemSeparationTests). */
+.ni-license-group:first-of-type .ni-license-group-title {
+  margin-top: 0;
+}
+
+.ni-license-group-count {
+  color: var(--muted);
+  font-weight: var(--weight-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Adjacent entries are apart by a line; an inset shadow draws it without adding to the row height. An opened entry adds a
+   left accent stripe via the same inset shadow without shifting any column edge. Sync: the UI tests (ItemSeparationTests). */
 .ni-license-entry {
   min-width: 0;
   box-shadow: inset 0 calc(var(--border) * -1) var(--line);
 }
 
-/* The card: line 1 the expander and the name, which wraps so it stands in full; line 2 version and license; line 3 holder and
-   link. The line's own ::before and ::after are full-width breaks between the three lines (flex order places them), so a card is
-   never taller than its name and two lines. Each value below the name is cut with an ellipsis and shown in full as tooltip and
-   when the entry is opened. */
+.ni-license-entry[data-open] {
+  box-shadow: inset var(--stripe) 0 var(--accent-text), inset 0 calc(var(--border) * -1) var(--line);
+}
+
+/* The card form: row 1 holds the expander, the full name (wrapping cleanly after dots before breaking inside a word), and the
+   link at the end of the name's line; rows 2-4 show version, license, and copyright holder in full below the name across the
+   remaining width, never cut, each line only as high as its wrapped text. */
 .ni-license-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: var(--target) minmax(0, 1fr) minmax(0, auto);
   column-gap: var(--space-8);
+  row-gap: var(--space-2);
+  align-items: start;
   min-width: 0;
-  min-height: var(--list-row);
-  padding: 0 var(--space-4) 0 0;
-}
-
-.ni-license-line::before, .ni-license-line::after {
-  content: "";
-  flex-basis: 100%;
-  height: 0;
-}
-
-.ni-license-line::before {
-  order: 2;
-}
-
-.ni-license-line::after {
-  order: 5;
+  padding: var(--space-6) var(--space-4) var(--space-6) 0;
 }
 
 .ni-license-line:hover {
   background: var(--panel2);
 }
 
-/* The expander's cell keeps the pointer's target floor (24 px with a mouse, 40 px with touch), so a closed entry's first line is one
-   list row high with a mouse. */
+/* The expander's cell keeps the pointer's target floor (24 px with a mouse, 40 px with touch) at the start of row 1. */
 .ni-license-expand {
+  grid-column: 1;
+  grid-row: 1;
   display: flex;
-  flex: 0 0 var(--target);
-  order: 0;
+  align-self: start;
 }
 
 .ni-license-line .ni-icon-button {
@@ -256,52 +261,43 @@
 
 .ni-license-line > [data-field] {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ni-license-line > .ni-license-name {
-  flex: 1 1 0;
-  order: 1;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-/* The lines below the name start under it, not under the expander. */
-.ni-license-version, .ni-license-holder {
-  margin-inline-start: calc(var(--target) + var(--space-8));
-}
-
-.ni-license-version {
-  order: 3;
-}
-
-.ni-license-license {
-  order: 4;
-}
-
-.ni-license-holder {
-  order: 6;
+.ni-license-line > .ni-license-name {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  color: var(--strong);
+  font-weight: var(--weight-strong);
 }
 
 .ni-license-link-cell {
-  order: 7;
-}
-
-/* A flex line breaks by the values' full widths before they shrink: the version and the link take at most half a line, and the
-   license and the holder start from no width and take the rest, so each pair always shares its line and the longer value is cut. */
-.ni-license-version, .ni-license-license, .ni-license-holder {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+  justify-self: end;
+  max-width: 45cqi;
+  text-align: end;
   color: var(--muted);
 }
 
-.ni-license-version, .ni-license-link-cell {
-  flex: 0 1 auto;
-  max-width: 50%;
+.ni-license-version, .ni-license-license, .ni-license-holder {
+  grid-column: 2 / -1;
+  color: var(--muted);
 }
 
-.ni-license-license, .ni-license-holder {
-  flex: 1 1 0;
+.ni-license-version {
+  grid-row: 2;
+}
+
+.ni-license-license {
+  grid-row: 3;
+}
+
+.ni-license-holder {
+  grid-row: 4;
 }
 
 /* A value that does not name itself carries its name before it in the card form, for example "Version 12.1.6". */
@@ -312,35 +308,49 @@
 
 /* A plugin's dependency stands indented under its plugin. */
 .ni-license-entry[data-dependency] > .ni-license-line {
-  padding-inline-start: var(--space-16);
+  padding-inline-start: var(--space-12);
 }
 
-/* A link in a cell: one line cut with an ellipsis, but its box reaches the target floor of the pointer. */
+/* A link in a card: keeps the pointer target floor on row 1 without inflating line-height for wrapped text. */
 .ni-license-link {
-  display: inline-block;
-  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--target);
   min-height: var(--target);
-  overflow: hidden;
-  line-height: var(--target);
-  text-overflow: ellipsis;
-  vertical-align: middle;
-  white-space: nowrap;
+  max-width: 100%;
+  line-height: var(--line-height);
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--accent-text);
+}
+
+/* The opened part: below the line inside the same entry, so the next entry moves down; its text can be selected. On narrow
+   viewports it spans the full card width without extra left indentation. */
+.ni-license-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-8) var(--space-4);
+  user-select: text;
 }
 
 /* The table, where every column has room: the sum of the minimums of its tracks (1.5 rem expander, or 2.5 rem with touch; the
    values 9, 4.5, 5, 8, and 5 rem, written as multiples of --space-8 at 0.5 rem; 5 gaps of 0.5 rem; 0.25 rem end padding) is at
-   most 36.75 rem, so the query asks for 37 rem (a container query takes no custom property). One track list for the heading row
-   and every line: the tracks are fixed minimums and shares of the list's width, never sized by a cell's content, so every column
-   has the same edges in every entry. A cut value keeps its ellipsis and tooltip. Sync: LicenseEntries._Columns (one track per
-   column). */
+   most 36.75 rem, so the query asks for 37 rem (a container query takes no custom property). Compact columns (version, license,
+   link) cap their growth so wide monitors give extra room to name and copyright holder. One track list for the heading row and
+   every line keeps column edges equal across all entries. Sync: LicenseEntries._Columns (one track per column). */
 @container ni-licenses (min-width: 37rem) {
   .ni-license-headrow, .ni-license-line {
     display: grid;
-    grid-template-columns: var(--target) minmax(calc(var(--space-8) * 18), 3fr) minmax(calc(var(--space-8) * 9), 1fr)
-      minmax(calc(var(--space-8) * 10), 1.25fr) minmax(calc(var(--space-8) * 16), 2.5fr) minmax(calc(var(--space-8) * 10), 1.25fr);
+    grid-template-columns: var(--target) minmax(calc(var(--space-8) * 18), 3fr) minmax(calc(var(--space-8) * 9), calc(var(--space-8) * 16))
+      minmax(calc(var(--space-8) * 10), calc(var(--space-8) * 22)) minmax(calc(var(--space-8) * 16), 2.5fr)
+      minmax(calc(var(--space-8) * 10), calc(var(--space-8) * 22));
     align-items: center;
     column-gap: var(--space-8);
+    row-gap: 0;
+    min-height: var(--list-row);
     padding: 0 var(--space-4) 0 0;
   }
 
@@ -348,7 +358,6 @@
     position: static;
     width: auto;
     height: auto;
-    min-height: var(--list-row);
     overflow: visible;
     clip-path: none;
     border-bottom: var(--border) solid var(--line);
@@ -363,13 +372,45 @@
     text-overflow: ellipsis;
   }
 
-  .ni-license-line::before, .ni-license-line::after, .ni-license-line > [data-label]::before {
+  .ni-license-expand,
+  .ni-license-line > .ni-license-name,
+  .ni-license-version,
+  .ni-license-license,
+  .ni-license-holder,
+  .ni-license-link-cell {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: center;
+  }
+
+  .ni-license-line > .ni-license-name {
+    color: var(--text);
+    font-weight: var(--weight-text);
+  }
+
+  .ni-license-link-cell {
+    justify-self: stretch;
+    max-width: none;
+    text-align: start;
+  }
+
+  .ni-license-line > [data-label]::before {
     content: none;
   }
 
   .ni-license-line > [data-field], .ni-license-line > .ni-license-name {
-    max-width: none;
-    margin-inline-start: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ni-license-link {
+    display: inline-block;
+    justify-content: flex-start;
+    overflow: hidden;
+    line-height: var(--target);
+    text-overflow: ellipsis;
+    vertical-align: middle;
     white-space: nowrap;
   }
 
@@ -380,6 +421,10 @@
 
   .ni-license-entry[data-dependency] > .ni-license-line > .ni-license-name {
     padding-inline-start: var(--space-16);
+  }
+
+  .ni-license-details {
+    padding: var(--space-4) var(--space-8) var(--space-8) calc(var(--target) + var(--space-8));
   }
 }
 
@@ -395,18 +440,11 @@
 }
 
 .ni-license-entry[data-open] .ni-license-link {
+  display: inline-flex;
+  align-items: center;
+  line-height: var(--line-height);
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-/* The opened part: below the line inside the same entry, so the next entry moves down; its text can be selected. */
-.ni-license-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  min-width: 0;
-  padding: var(--space-4) var(--space-8) var(--space-8) calc(var(--space-4) + var(--space-16));
-  user-select: text;
 }
 
 .ni-license-facts {
@@ -432,8 +470,8 @@
 }
 
 /* One license text is one block: the box belongs to the whole text, so its paragraphs read as one document and not as a stack
-   of separate notes. The text keeps the line breaks and indents LicenseTextLayout leaves (list items, indented lines) and wraps
-   at the width. */
+   of separate notes. Bounded to --reading-width inside opened details so wide monitors stay readable. The text keeps the line
+   breaks and indents LicenseTextLayout leaves (list items, indented lines) and wraps at the width. */
 .ni-license-text {
   min-width: 0;
   padding: var(--space-8);
@@ -441,6 +479,11 @@
   white-space: pre-wrap;
   border-radius: var(--radius-5);
   background: var(--panel2);
+}
+
+.ni-license-details .ni-license-text {
+  width: 100%;
+  max-width: var(--reading-width);
 }
 
 /* One paragraph element per paragraph, in the page's text size and without a box of its own; a margin parts the paragraphs inside

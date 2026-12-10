@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Generators;
@@ -258,6 +258,9 @@ public sealed partial class ProtocolGenerator
             foreach (SettingInfo setting in info.Settings)
             {
                 string desc = setting.Description is not null ? Invariant($", description: \"{_EscapeString(setting.Description)}\"") : "";
+                string placeholder = setting.Placeholder is not null
+                    ? Invariant($", placeholder: \"{_EscapeString(setting.Placeholder)}\"")
+                    : "";
                 string minMax = "";
                 if (setting.Min is not null)
                 {
@@ -280,7 +283,7 @@ public sealed partial class ProtocolGenerator
                         sb.AppendLine(
                             Invariant($"        settings.RegisterStringSetting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" \"{_EscapeString(setting.DefaultValue)}\"{desc});"));
+                            + Invariant($" \"{_EscapeString(setting.DefaultValue)}\"{desc}{placeholder});"));
                         break;
                     case "Path":
                         {
@@ -291,30 +294,43 @@ public sealed partial class ProtocolGenerator
                                 ? ", allowRelative: true"
                                 : "";
                             sb.AppendLine(
-                                Invariant($"        settings.RegisterSetting({_GloSetting}.Path(\"{_EscapeString(setting.Name)}\",")
+                                Invariant($"        settings.RegisterPathSetting(\"{_EscapeString(setting.Name)}\",")
                                 + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
                                 + Invariant($" \"{_EscapeString(setting.DefaultValue)}\",")
                                 + Invariant($" {_GloSettingPathKind}.{setting.PathKind}")
-                                + Invariant($"{filtersArg}{relativeArg}{desc}));"));
+                                + Invariant($"{filtersArg}{relativeArg}{desc}{placeholder});"));
+                            break;
+                        }
+                    case "PathArray":
+                        {
+                            string filtersArg = setting.PathFilters is not null
+                                ? Invariant($", filters: {setting.PathFilters}")
+                                : "";
+                            sb.AppendLine(
+                                Invariant($"        settings.RegisterPathArraySetting(\"{_EscapeString(setting.Name)}\",")
+                                + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
+                                + Invariant($" {setting.DefaultValue},")
+                                + Invariant($" {_GloSettingPathKind}.{setting.PathKind}")
+                                + Invariant($"{filtersArg}{desc}{placeholder});"));
                             break;
                         }
                     case "F64":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterF64Setting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                     case "U64":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterU64Setting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                     case "I64":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterI64Setting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                     case "Bytes":
                         {
@@ -325,7 +341,7 @@ public sealed partial class ProtocolGenerator
                             sb.AppendLine(
                                 Invariant($"        settings.RegisterBytesSetting(\"{_EscapeString(setting.Name)}\",")
                                 + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                                + Invariant($" {bytesDefault}{desc});"));
+                                + Invariant($" {bytesDefault}{desc}{placeholder});"));
                             break;
                         }
                     case "Enum":
@@ -350,25 +366,25 @@ public sealed partial class ProtocolGenerator
                         sb.AppendLine(
                             Invariant($"        settings.RegisterStringArraySetting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{desc}{placeholder});"));
                         break;
                     case "F64Array":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterF64ArraySetting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                     case "U64Array":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterU64ArraySetting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                     case "I64Array":
                         sb.AppendLine(
                             Invariant($"        settings.RegisterI64ArraySetting(\"{_EscapeString(setting.Name)}\",")
                             + Invariant($" \"{_EscapeString(setting.UiName)}\", \"{_EscapeString(setting.GroupName)}\",")
-                            + Invariant($" {setting.DefaultValue}{minMax}{desc});"));
+                            + Invariant($" {setting.DefaultValue}{minMax}{desc}{placeholder});"));
                         break;
                 }
             }
@@ -488,6 +504,7 @@ public sealed partial class ProtocolGenerator
                         + Invariant($" ?? {setting.DefaultValue};"));
                     break;
                 case "StringArray":
+                case "PathArray":
                     sb.AppendLine(
                         Invariant($"        {setting.FieldName} = builder.Settings.GetStringArraySetting(\"{_EscapeString(setting.Name)}\")")
                         + Invariant($" ?? {setting.DefaultValue};"));

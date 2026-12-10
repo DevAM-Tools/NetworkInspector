@@ -17,6 +17,7 @@ internal sealed class ErrorTypesTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-PARSE-ERRORS-ALL")]
     public async Task ParseError_FactoryMethods_ProduceExpectedKinds()
     {
         ParseError internalError = ParseError.InternalError("boom");
@@ -104,6 +105,7 @@ internal sealed class ErrorTypesTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-REG-ERRORS-KINDS")]
     public async Task TheRegistrationErrorsOfTheStackBuilderAreNotSettingsErrors()
     {
         // The stack builder keeps its own errors; the settings library does not borrow them.

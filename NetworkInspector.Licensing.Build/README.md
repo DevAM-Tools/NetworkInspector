@@ -3,9 +3,11 @@
 # NetworkInspector.Licensing.Build
 
 Build-time license inventory for .NET applications and plugins. At every build whose inputs changed, the package determines
-license, holder, and text of every shipped package, project, framework, and declared asset, offline from the restore output,
-and embeds them as the resource `NetworkInspector.Licenses.json` (read it with `LicenseInventory.TryReadEmbedded` of
-`NetworkInspector.Licensing`). A fact that cannot be determined fails the build.
+license, holder, and text (including companion `NOTICE*`, `THIRD-PARTY*`, and `PATENTS*` files) of every shipped package,
+project, framework, and declared asset offline from the restore output, embeds them as the resource
+`NetworkInspector.Licenses.json` (read it with `LicenseInventory.TryReadEmbedded` of `NetworkInspector.Licensing`), and
+emits a companion `THIRD-PARTY-NOTICES.txt` next to the build and publish output (disable with
+`<NiLicenseEmitNotices>false</NiLicenseEmitNotices>`). A fact that cannot be determined fails the build.
 
 ## Install
 

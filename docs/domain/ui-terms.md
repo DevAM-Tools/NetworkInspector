@@ -166,6 +166,22 @@ The dashboard layout as one JSON text that leaves the application: the widgets i
 and the state of persistent widgets. A person exports it to a file or to the clipboard and passes it on; a colleague imports
 it and works with the same arrangement. It comes back as untrusted input. **Source:** owner, 2026-11-24.
 
+## Layout persistence
+
+Whether the base saves and restores the dashboard layout and persistent widget states in `ui-state.json` and exposes the
+dashboard menu (export, copy, import, paste, undo import, reset layout) with its matching layout commands and `ui.layoutImportSize`
+limit. Enabled by default; an application that uses widgets only in memory disables it on its builder. **Source:** user requirement.
+
+## Default layout
+
+The dashboard layout an application starts with on a fresh settings folder, or on every start while layout persistence is disabled.
+Declared by the application through a typed builder, a layout document JSON, or `DefaultLayout`. **Source:** REQ-WIDGET-PERSIST, user requirement.
+
+## Reset layout
+
+The dashboard layout restored by the dashboard menu's Reset layout and `dashboard.reset` while layout persistence is enabled.
+Defaults to the application's default layout unless the application configures a separate static layout or a runtime reset provider. **Source:** user requirement.
+
 ## Widget chooser
 
 The one control in the dashboard's top row that lists every widget with its colour and title and brings the chosen one into

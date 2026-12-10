@@ -431,7 +431,7 @@ public sealed partial class IPv4Protocol : IProtocol
 
         // The layer key identifies which IPv4 layer of this packet is being parsed (a tunnel such as IP-in-IP
         // parses IPv4 more than once per packet), so each layer records and replays its own defragmentation effect.
-        if (!parentField.TryGetEffectLayerKey(data, out int layerKey))
+        if (!parentField.TryGetEffectLayerKey(data, out ulong layerKey))
         {
             return ParseError.Custom(ProtocolName, "Parse data is not a slice of this packet's buffers.");
         }
@@ -484,7 +484,7 @@ public sealed partial class IPv4Protocol : IProtocol
         in MutField parentField,
         ReadOnlyMemory<byte> data,
         in ParseContext context,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         if (data.Length < IPv4Header.MinHeaderSize)

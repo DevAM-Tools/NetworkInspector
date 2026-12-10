@@ -168,6 +168,14 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         ? _T.NoWidgets
         : _T.ChooserTip(_Shown.Visible.Count, _Total);
 
+    /// <summary>The inline custom property carrying the sum of the visible columns' width shares, so CSS scales
+    /// <c>flex-grow</c> above 1 and the visible columns fill the whole dashboard width even when their stored shares
+    /// sum below 1.</summary>
+    /// <remarks>Sync: <c>Styles/dashboard.css</c> (<c>--share-sum</c>) and
+    /// <see cref="DashboardView.VisibleShareSum"/>.</remarks>
+    private string _ColsStyle => Invariant(
+        $"--share-sum: {DashboardView.VisibleShareSum(_Shown.Visible).ToString("G6", CultureInfo.InvariantCulture)}");
+
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {

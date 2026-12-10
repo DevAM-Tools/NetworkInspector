@@ -82,6 +82,7 @@ internal sealed class AscStreamSourceTests
     // ========================================================================
 
     [Test]
+    [Property("Card", "TEST-SOURCES-ASC-STREAM")]
     public async Task SingleCanMessage_ProducesOneFrame()
     {
         using AscStreamSource source = _CreateFromText(

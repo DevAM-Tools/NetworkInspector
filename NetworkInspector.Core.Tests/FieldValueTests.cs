@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -12,6 +12,7 @@ internal sealed class FieldValueTests
 
     /// <summary>The none value of the tagged union reports the type <c>None</c>.</summary>
     [Test]
+    [Property("Card", "TEST-FIELD-VALUE-ALL-TYPES")]
     public async Task FieldValueDataNoneHasNoneType()
     {
         FieldValueData none = FieldValueData.None;
@@ -91,6 +92,7 @@ internal sealed class FieldValueTests
     /// <summary>Creating a bytes value from a null array is a caller bug and throws
     /// <see cref="ArgumentNullException"/>.</summary>
     [Test]
+    [Property("Card", "TEST-FIELD-VALUE-BYTES-GUARDS")]
     public async Task FieldValueDataNewBytesNullArrayThrowsArgumentNullException()
     {
         await Assert.That(() => FieldValueData.NewBytes((byte[])null!)).Throws<ArgumentNullException>();
@@ -136,6 +138,7 @@ internal sealed class FieldValueTests
 
     /// <summary>Two U64 values with the same number are equal through Equals and the equality operator.</summary>
     [Test]
+    [Property("Card", "TEST-FIELD-VALUE-EQ-HASH")]
     public async Task FieldValueDataEqualitySameValues()
     {
         FieldValueData a = FieldValueData.NewU64(100);

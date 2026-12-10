@@ -118,14 +118,32 @@ public sealed class TableUnit : ILimitUnit
             ? string.Create(CultureInfo.InvariantCulture, $"{name}: whole numbers without a unit")
             : string.Create(CultureInfo.InvariantCulture, $"{name}: {_JoinWords(_Words)}");
 
-        // The example is what every refusal teaches; an example that the unit itself refuses would teach a wrong
-        // spelling.
-        if (!TryParse(example, long.MaxValue, out _, out string? exampleProblem))
+        // The example is what every refusal teaches; an example with control characters, surrounding whitespace, or a
+        // value that the unit refuses or that sits below smallestMinimum would teach a broken spelling.
+        if (_HasControlCharacter(example) || example.Trim().Length != example.Length)
+        {
+            throw _Invalid(
+                name,
+                nameof(example),
+                string.Create(CultureInfo.InvariantCulture,
+                    $"the example '{example}' has control characters or surrounding whitespace"));
+        }
+
+        if (!TryParse(example, long.MaxValue, out long parsedExample, out string? exampleProblem))
         {
             throw _Invalid(
                 name,
                 nameof(example),
                 string.Create(CultureInfo.InvariantCulture, $"the example '{example}' is not a value of the unit: {exampleProblem}"));
+        }
+
+        if (parsedExample < smallestMinimum)
+        {
+            throw _Invalid(
+                name,
+                nameof(example),
+                string.Create(CultureInfo.InvariantCulture,
+                    $"the example '{example}' is below the smallest minimum {smallestMinimum}"));
         }
     }
 
@@ -150,9 +168,11 @@ public sealed class TableUnit : ILimitUnit
     #region Parsing
 
     /// <inheritdoc/>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximum"/> is negative.</exception>
     public bool TryParse(ReadOnlySpan<char> text, long maximum, out long value, [NotNullWhen(
         false)] out string? problem)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximum);
         value = 0;
 
         // The definition hands over trimmed text; trimming again is cheap and keeps a direct caller safe.
@@ -195,7 +215,7 @@ public sealed class TableUnit : ILimitUnit
             return false;
         }
 
-        if (!_TryResolveWord(rest, number, out long factor, out problem))
+        if (!_TryResolveWord(rest, number, out long factor, out string? canonicalWord, out problem))
         {
             return false;
         }
@@ -204,6 +224,16 @@ public sealed class TableUnit : ILimitUnit
         if (number > long.MaxValue / factor)
         {
             problem = _TooLarge(maximum);
+            return false;
+        }
+
+        // Refuse leading zeros (except bare "0") after overflow and unit resolution so octal-like inputs cannot sneak
+        // in while overflow and missing-unit errors keep their more specific messages.
+        if (trimmed[0] == '0' && consumed > 1)
+        {
+            problem = canonicalWord is null
+                ? string.Create(CultureInfo.InvariantCulture, $"no leading zero; write {number}")
+                : string.Create(CultureInfo.InvariantCulture, $"no leading zero; write {number} {canonicalWord}");
             return false;
         }
 
@@ -236,7 +266,9 @@ public sealed class TableUnit : ILimitUnit
         {
             string wanted = _WordRequired
                 ? "a whole number with a unit"
-                : "a whole number with an optional unit";
+                : _Words.Count == 0
+                    ? "a whole number"
+                    : "a whole number with an optional unit";
             problem = text[0] == '_'
                 ? _MisplacedSeparator
                 : string.Create(CultureInfo.InvariantCulture, $"expected {wanted}; for example {Example}");
@@ -325,6 +357,8 @@ public sealed class TableUnit : ILimitUnit
     /// <param name="rest">The text after the number, possibly empty.</param>
     /// <param name="number">The number before the unit, for the suggestions of a refusal.</param>
     /// <param name="factor">Base units per unit word; 1 when no word is given.</param>
+    /// <param name="canonicalWord">The canonical spelling of the matched unit word, or <see langword="null"/> when no
+    /// word was given.</param>
     /// <param name="problem">The refusal when the method returns <see langword="false"/>.</param>
     /// <returns>
     /// <see langword="true"/> when the text is empty (base unit; a unit with a required word refuses it, because a bare
@@ -332,10 +366,11 @@ public sealed class TableUnit : ILimitUnit
     /// not say seconds or milliseconds) or one known unit word.
     /// </returns>
     /// <param name="fractional">Whether the integer part alone would lose part of the quantity in a correction.</param>
-    private bool _TryResolveWord(ReadOnlySpan<char> rest, long number, out long factor, [NotNullWhen(
-        false)] out string? problem, bool fractional = false)
+    private bool _TryResolveWord(ReadOnlySpan<char> rest, long number, out long factor, out string? canonicalWord,
+        [NotNullWhen(false)] out string? problem, bool fractional = false)
     {
         factor = 1;
+        canonicalWord = null;
 
         ReadOnlySpan<char> unitText = rest.TrimStart(" \t");
         if (unitText.IsEmpty)
@@ -364,7 +399,7 @@ public sealed class TableUnit : ILimitUnit
         }
 
         ReadOnlySpan<char> word = unitText[..length];
-        if (!_TryFindWord(word, out factor))
+        if (!_TryFindWord(word, out factor, out canonicalWord))
         {
             problem = _UnitProblem(word, number, fractional);
             return false;
@@ -385,19 +420,23 @@ public sealed class TableUnit : ILimitUnit
     /// structure.</summary>
     /// <param name="word">The word to find.</param>
     /// <param name="factor">Base units per word when the method returns <see langword="true"/>.</param>
+    /// <param name="canonicalWord">The canonical spelling of the matched word when the method returns
+    /// <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when the unit has the word.</returns>
-    private bool _TryFindWord(ReadOnlySpan<char> word, out long factor)
+    private bool _TryFindWord(ReadOnlySpan<char> word, out long factor, out string? canonicalWord)
     {
         for (int index = 0; index < _Words.Count; index++)
         {
             if (word.Equals(_Words[index].Text, StringComparison.OrdinalIgnoreCase))
             {
                 factor = _Words[index].Factor;
+                canonicalWord = _Words[index].Text;
                 return true;
             }
         }
 
         factor = 0;
+        canonicalWord = null;
         return false;
     }
 
@@ -458,7 +497,9 @@ public sealed class TableUnit : ILimitUnit
     /// <returns>The refusal text.</returns>
     private string _FractionProblem(ReadOnlySpan<char> rest, long number, bool overflow)
     {
-        const string noSuggestion = "whole number expected; write a whole number in a smaller unit";
+        string noSuggestion = _Words.Count == 0
+            ? "whole number expected"
+            : "whole number expected; write a whole number in a smaller unit";
 
         int end = 1;
         while (end < rest.Length && char.IsAsciiDigit(rest[end]))
@@ -520,7 +561,7 @@ public sealed class TableUnit : ILimitUnit
             return !_WordRequired;
         }
 
-        return _TryResolveWord(afterFraction, number, out factor, out problem, fractional: true);
+        return _TryResolveWord(afterFraction, number, out factor, out _, out problem, fractional: true);
     }
 
     /// <summary>The refusal of a number that does not fit.</summary>
@@ -535,37 +576,54 @@ public sealed class TableUnit : ILimitUnit
     private static string _Unexpected(ReadOnlySpan<char> text) =>
         string.Create(CultureInfo.InvariantCulture, $"unexpected text '{_Quote(text)}' after the value");
 
-    /// <summary>Shortens input text that a refusal quotes and replaces its control characters.</summary>
+    /// <summary>Shortens input text that a refusal quotes and replaces unsafe characters.</summary>
     /// <param name="text">The text from the input.</param>
     /// <returns>
-    /// At most <see cref="_MaxQuotedLength"/> characters, each control character replaced by U+FFFD, followed by an
-    /// ellipsis
-    /// when shortened.
+    /// At most <see cref="_MaxQuotedLength"/> Unicode scalar values, each control character, line/paragraph separator,
+    /// bidirectional formatting control, or unpaired surrogate replaced by <c>U+FFFD</c>, followed by an ellipsis when
+    /// shortened.
     /// </returns>
     /// <remarks>
-    /// Security: the text comes from users and remote clients and ends up in terminals and logs. Threat: forged lines
-    /// and
-    /// terminal control sequences. Mitigation: a length cap and U+FFFD for each control character. Rejected: quoting as
-    /// given.
-    /// Residual risk: none beyond a shortened quote. Sync: NetworkInspector.Values/InputQuote.cs Of (same rule).
+    /// Security: the text comes from users and remote clients and ends up in terminals and logs. Threat: forged lines,
+    /// terminal control sequences, and bidirectional text spoofing. Mitigation: a scalar-value length cap (never
+    /// splitting surrogate pairs) and <c>U+FFFD</c> for each control, line/paragraph separator, or bidi control
+    /// character. Rejected: quoting as given. Residual risk: none beyond a shortened quote. Sync:
+    /// NetworkInspector.Values/InputQuote.cs Of (same rule).
     /// </remarks>
     private static string _Quote(ReadOnlySpan<char> text)
     {
-        int length = Math.Min(text.Length, _MaxQuotedLength);
-        Span<char> buffer = stackalloc char[_MaxQuotedLength + 1];
-        for (int index = 0; index < length; index++)
+        Span<char> buffer = stackalloc char[(_MaxQuotedLength * 2) + 1];
+        int written = 0;
+        int count = 0;
+        foreach (Rune rune in text.EnumerateRunes())
         {
-            buffer[index] = char.IsControl(text[index])
-                ? '�'
-                : text[index];
+            if (count == _MaxQuotedLength)
+            {
+                buffer[written++] = '…';
+                break;
+            }
+
+            Rune output = _IsUnsafeQuoteRune(rune)
+                ? Rune.ReplacementChar
+                : rune;
+            written += output.EncodeToUtf16(buffer[written..]);
+            count++;
         }
 
-        if (text.Length > _MaxQuotedLength)
-        {
-            buffer[length++] = '…';
-        }
+        return new string(buffer[..written]);
+    }
 
-        return new string(buffer[..length]);
+    /// <summary>Tells whether <paramref name="rune"/> must be replaced by <c>U+FFFD</c> when quoted.</summary>
+    /// <param name="rune">The scalar value to check.</param>
+    /// <returns><see langword="true"/> for controls, <c>U+2028</c>/<c>U+2029</c>, and bidi formatting
+    /// controls.</returns>
+    private static bool _IsUnsafeQuoteRune(Rune rune)
+    {
+        int value = rune.Value;
+        return Rune.IsControl(rune)
+            || value is 0x2028 or 0x2029
+            || (value >= 0x202A && value <= 0x202E)
+            || (value >= 0x2066 && value <= 0x2069);
     }
 
     #endregion
@@ -573,8 +631,11 @@ public sealed class TableUnit : ILimitUnit
     #region Formatting
 
     /// <inheritdoc/>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public string Format(long value)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+
         if (_Words.Count == 0)
         {
             return value.ToString(CultureInfo.InvariantCulture);
@@ -605,7 +666,7 @@ public sealed class TableUnit : ILimitUnit
     /// <exception cref="ArgumentException">The name is empty, too long, or has a control character.</exception>
     private static void _CheckName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > _MaxNameLength || _HasControlCharacter(name))
+        if (string.IsNullOrWhiteSpace(name) || _CountRunes(name) > _MaxNameLength || _HasControlCharacter(name))
         {
             throw new ArgumentException(
                 string.Create(CultureInfo.InvariantCulture, $"Limit unit '{name}': the name has 1 to {_MaxNameLength} characters and no control character."),
@@ -641,21 +702,38 @@ public sealed class TableUnit : ILimitUnit
         return copy;
     }
 
-    /// <summary>Tells whether a text contains a control character; a line break would break tables and one-line
-    /// help.</summary>
+    /// <summary>Tells whether a text contains a control character or Unicode line/paragraph separator; a line break
+    /// would break tables and one-line help.</summary>
     /// <param name="text">The text.</param>
-    /// <returns><see langword="true"/> when a character is a control character.</returns>
+    /// <returns><see langword="true"/> when a character is a control character, <c>U+2028</c>, or
+    /// <c>U+2029</c>.</returns>
     private static bool _HasControlCharacter(string text)
     {
         for (int index = 0; index < text.Length; index++)
         {
-            if (char.IsControl(text[index]))
+            char c = text[index];
+            if (char.IsControl(c) || c is '\u2028' or '\u2029')
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>Counts Unicode scalar values in <paramref name="text"/> so supplementary characters count as
+    /// one.</summary>
+    /// <param name="text">The text to measure.</param>
+    /// <returns>The number of Unicode scalar values.</returns>
+    private static int _CountRunes(string text)
+    {
+        int count = 0;
+        foreach (Rune _ in text.EnumerateRunes())
+        {
+            count++;
+        }
+
+        return count;
     }
 
     /// <summary>Tells whether a text is made of the characters of a key name.</summary>

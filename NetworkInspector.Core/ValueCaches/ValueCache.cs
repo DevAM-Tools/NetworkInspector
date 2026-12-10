@@ -1500,20 +1500,19 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// declaration.</summary>
     private static bool[] _BuildLazyContainerDemand(Stack stack, ValueCacheSeries[] columns)
     {
-        HashSet<ProtocolId> owners = [];
-        bool wantsError = false;
-        foreach (ValueCacheSeries column in columns)
-        {
-            FieldInfo info = stack.Fields.Span[column.FieldId.Value];
-            owners.Add(info.ProtocolId);
-            wantsError |= column.FieldId == stack.PacketErrorFieldId;
-        }
-
         bool[] demand = new bool[stack.FieldCount];
-        foreach (FieldInfo container in stack.Fields.Span)
+        ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
+        for (int i = 0; i < fields.Length; i++)
         {
-            demand[container.Id.Value] = wantsError || !container.HasProtocolLocalLazyOutput || owners.Contains(
-                container.ProtocolId);
+            FieldId containerId = fields[i].Id;
+            for (int c = 0; c < columns.Length; c++)
+            {
+                if (FieldWatch.CanLazyProduce(stack, containerId, columns[c].FieldId))
+                {
+                    demand[containerId.Value] = true;
+                    break;
+                }
+            }
         }
 
         return demand;

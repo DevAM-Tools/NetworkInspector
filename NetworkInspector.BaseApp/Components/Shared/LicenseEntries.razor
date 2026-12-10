@@ -37,7 +37,10 @@
         @foreach (LicenseGroup group in _Shown)
         {
             <section class="ni-license-group" role="rowgroup" data-license-group="@group.Id" aria-label="@group.Title" @key="group.Id">
-                <h3 class="ni-license-group-title">@group.Title</h3>
+                <h3 class="ni-license-group-title">
+                    <span>@group.Title</span>
+                    <span class="ni-license-group-count">@DisplayFormat.Count(group.Lines.Count)</span>
+                </h3>
                 @foreach (LicenseLine line in group.Lines)
                 {
                     bool open = _Open.Contains(line.Key);
@@ -55,11 +58,11 @@
                             </span>
                             @if (line.PackageId is { } packageId)
                             {
-                                <span class="ni-license-name" role="cell" data-field="name" data-tip="@packageId">@line.Name</span>
+                                <span class="ni-license-name" role="cell" data-field="name" data-tip="@packageId">@_BreakableName(line.Name)</span>
                             }
                             else
                             {
-                                <span class="ni-license-name" role="cell" data-field="name" data-tip-overflow>@line.Name</span>
+                                <span class="ni-license-name" role="cell" data-field="name" data-tip-overflow>@_BreakableName(line.Name)</span>
                             }
                             <span class="ni-license-version" role="cell" data-field="version" data-label="@_T.LicenseColumn("version")"
                                   data-tip-overflow>@line.Version</span>
@@ -93,6 +96,24 @@
 </div>
 
 @code {
+    /// <summary>Renders a name with word-break opportunities (<c>&lt;wbr&gt;</c>) right after interior dots so package
+    /// names wrap cleanly after a dot before wrapping inside a word while keeping exact copy/paste text.</summary>
+    /// <param name="name">The shown name.</param>
+    /// <returns>The name fragment.</returns>
+    private static RenderFragment _BreakableName(string name) => __builder =>
+    {
+        IReadOnlyList<string> parts = BreakableNameParts(name);
+        for (int index = 0; index < parts.Count; index++)
+        {
+            if (index > 0)
+            {
+                <wbr />
+            }
+
+            @parts[index]
+        }
+    };
+
     /// <summary>The opened part of a line: what requires the entry, labelled, then the license text as paragraphs wrapped to the width;
     /// the line above shows its other values in full meanwhile.</summary>
     /// <param name="line">The opened line.</param>

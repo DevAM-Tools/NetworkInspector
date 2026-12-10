@@ -56,11 +56,29 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
             return true;
         }
 
+        byte[] rawBytes;
+        try
+        {
+            rawBytes = File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            overrides = null;
+            problem = string.Concat(path, ": ", exception.Message);
+            return false;
+        }
+
+        if (!_TryValidateStrictJson(path, rawBytes, out problem))
+        {
+            overrides = null;
+            return false;
+        }
+
         LicenseOverridesDocument? document;
         try
         {
-            using FileStream stream = File.OpenRead(path);
-            document = JsonSerializer.Deserialize(stream, LicenseOverridesJsonContext.Default.LicenseOverridesDocument);
+            document = JsonSerializer.Deserialize(
+                rawBytes, LicenseOverridesJsonContext.Default.LicenseOverridesDocument);
         }
         catch (JsonException exception)
         {
@@ -98,6 +116,108 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
         return null;
     }
 
+    /// <summary>Rejects UTF-8 BOM, duplicate object keys, non-integer <c>formatVersion</c>, and depth above
+    /// 8.</summary>
+    /// <param name="path">The file path for diagnostics.</param>
+    /// <param name="json">The raw UTF-8 JSON bytes.</param>
+    /// <param name="problem">The diagnostic when validation fails.</param>
+    /// <returns><see langword="true"/> when strict wire-level JSON rules hold.</returns>
+    private static bool _TryValidateStrictJson(string path, ReadOnlySpan<byte> json,
+        [NotNullWhen(false)] out string? problem)
+    {
+        if (json.Length >= 3 && json[0] == 0xEF && json[1] == 0xBB && json[2] == 0xBF)
+        {
+            problem = string.Concat(path, ": not valid JSON: a UTF-8 byte order mark is not allowed.");
+            return false;
+        }
+
+        JsonReaderOptions options = new()
+        {
+            MaxDepth = 8,
+            CommentHandling = JsonCommentHandling.Disallow,
+            AllowTrailingCommas = false,
+        };
+        Stack<HashSet<string>> objectKeys = new();
+        bool checkRootFormatVersion = false;
+        try
+        {
+            Utf8JsonReader reader = new(json, options);
+            while (reader.Read())
+            {
+                if (checkRootFormatVersion)
+                {
+                    checkRootFormatVersion = false;
+                    if (reader.TokenType == JsonTokenType.Number && !_IsIntegerToken(reader.ValueSpan))
+                    {
+                        problem = string.Concat(path, ": not valid JSON: formatVersion must be an integer.");
+                        return false;
+                    }
+                }
+
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.StartObject:
+                        objectKeys.Push(new HashSet<string>(StringComparer.Ordinal));
+                        break;
+                    case JsonTokenType.EndObject:
+                        _ = objectKeys.Pop();
+                        break;
+                    case JsonTokenType.PropertyName:
+                        string propertyName = reader.GetString() ?? string.Empty;
+                        if (!objectKeys.Peek().Add(propertyName))
+                        {
+                            problem = string.Concat(path, ": not valid JSON: duplicate property '", propertyName, "'.");
+                            return false;
+                        }
+
+                        if (objectKeys.Count == 1 && propertyName == "formatVersion")
+                        {
+                            checkRootFormatVersion = true;
+                        }
+
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            problem = string.Concat(path, ": not valid JSON: ", exception.Message);
+            return false;
+        }
+
+        problem = null;
+        return true;
+    }
+
+    /// <summary>Whether a raw JSON number token represents an integer without fractional or exponent parts.</summary>
+    private static bool _IsIntegerToken(ReadOnlySpan<byte> token)
+    {
+        if (token.IsEmpty)
+        {
+            return false;
+        }
+
+        int start = token[0] == (byte)'-'
+            ? 1
+            : 0;
+        if (start == token.Length)
+        {
+            return false;
+        }
+
+        for (int index = start; index < token.Length; index++)
+        {
+            if (token[index] is < (byte)'0' or > (byte)'9')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The first problem of a document: version, empty name or version, a name and version stated
     /// twice.</summary>
     /// <param name="path">The file, for the message.</param>
@@ -123,9 +243,20 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
                 return string.Create(CultureInfo.InvariantCulture, $"{path}: override {index} is null.");
             }
 
-            if (string.IsNullOrEmpty(item.Name) || string.IsNullOrEmpty(item.Version))
+            if (string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrWhiteSpace(item.Version))
             {
                 return string.Concat(path, ": an override needs a name and a version.");
+            }
+
+            if (_IsBlank(item.License) || _IsBlank(item.Holder) || _IsBlank(item.TextFile) || _IsBlank(item.Link))
+            {
+                return string.Concat(path, ": override for ", item.Name, " ", item.Version, " has a blank value.");
+            }
+
+            if (item.License is null && item.Holder is null && item.TextFile is null && item.Link is null)
+            {
+                return string.Concat(path, ": override for ", item.Name, " ", item.Version,
+                    " must state at least one fact.");
             }
 
             if (!seen.Add(string.Concat(item.Name.ToUpperInvariant(), "\n", item.Version)))
@@ -136,4 +267,9 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
 
         return null;
     }
+
+    /// <summary>Whether an optional override string was provided as empty or whitespace only.</summary>
+    /// <param name="value">The optional override string.</param>
+    /// <returns><see langword="true"/> when non-null and whitespace only.</returns>
+    private static bool _IsBlank(string? value) => value is not null && string.IsNullOrWhiteSpace(value);
 }

@@ -32,7 +32,8 @@ namespace NetworkInspector.Sources;
 /// <para><b>Memory:</b> two <see cref="int"/> fields per gate; one 40-byte <see cref="ReaderSlot"/> per reading
 /// thread.</para>
 /// <para><b>Thread-safety:</b> all members are thread-safe. <see cref="TryEnter"/>/<see cref="Exit"/> pairs run on one
-/// thread in LIFO order.</para>
+/// thread in LIFO order. Sync: <c>NetworkInspector.Sources.Live/NetworkInspector.Sources.Live.csproj</c> (link-compiled
+/// into <c>NetworkInspector.Sources.Live</c>).</para>
 /// </remarks>
 internal sealed class ReaderGate
 {
@@ -74,7 +75,7 @@ internal sealed class ReaderGate
         // not wait for a section that never began.
         if (_Closed != 0)
         {
-            slot.Clear();
+            slot.Clear(this);
             token = default;
             return false;
         }
@@ -91,14 +92,18 @@ internal sealed class ReaderGate
         if (token.IsOverflow)
         {
             // Pop the per-thread record first, then release the shared counter that Close waits on.
-            ReaderSlot.PopOverflow(this);
-            _ = Interlocked.Decrement(ref _OverflowReaders);
+            if (ReaderSlot.PopOverflow(this))
+            {
+                _ = Interlocked.Decrement(ref _OverflowReaders);
+            }
+
             return;
         }
 
         // A volatile store has release semantics: every read of the protected resource in the section completes
-        // before Close can see the slot empty, so no fence is needed on the exit side.
-        ReaderSlot.Current.Clear();
+        // before Close can see the slot empty, so no fence is needed on the exit side. Verify gate identity so a bad
+        // or out-of-order exit never clears a foreign active gate's slot.
+        ReaderSlot.Current.Clear(this);
     }
 
     /// <summary>
@@ -149,7 +154,16 @@ internal sealed class ReaderGate
             return false;
         }
 
-        ReaderSlot.PushOverflow(this);
+        try
+        {
+            ReaderSlot.PushOverflow(this);
+        }
+        catch
+        {
+            _ = Interlocked.Decrement(ref _OverflowReaders);
+            throw;
+        }
+
         token = new ReaderGateToken(isOverflow: true);
         return true;
     }

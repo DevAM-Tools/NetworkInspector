@@ -7,9 +7,11 @@ namespace NetworkInspector.Settings;
 /// Central manager for application settings.
 ///
 /// Provides thread-safe registration, access, persistence, and change notification.
-/// Supports JSON-based persistence via <see cref="Load"/> and <see cref="Save"/>.
-/// When no storage path is set, both <see cref="Load"/> and <see cref="Save"/>
-/// throw <see cref="PersistenceSettingsException"/>; file-system failures, including access denials, throw it as well.
+/// Supports JSON-based persistence via <see cref="Load"/> and <see cref="Save"/> through an
+/// <see cref="ISettingsStore"/> (<see cref="FileSettingsStore"/> for path constructors, or any custom/in-memory store).
+/// When no persistence store is configured (<see cref="Store"/> is <see langword="null"/>), both <see cref="Load"/>
+/// and <see cref="Save"/> throw <see cref="PersistenceSettingsException"/>; store I/O failures, including access
+/// denials, throw it as well.
 /// <para>
 /// Uses one short <see cref="System.Threading.Lock"/> for the registries; JSON conversion and file work run outside it.
 /// </para>
@@ -182,6 +184,10 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     private volatile int _OwnLimitsRegistered;
 
+    /// <summary>The persistence store backing this manager, or <see langword="null"/> for a non-persisting
+    /// manager.</summary>
+    private readonly ISettingsStore? _Store;
+
     #endregion
 
     /// <summary>
@@ -192,7 +198,40 @@ public sealed partial class SettingsManager : IDisposable
     /// default of <see cref="SettingsLimits"/>.
     /// </summary>
     public SettingsManager()
-        : this(SettingsLimitValues.Default, null, null)
+        : this(SettingsLimitValues.Default, null, null, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a new settings manager backed by a pluggable <see cref="ISettingsStore"/> using the default limits of
+    /// <see cref="SettingsLimits"/>.
+    /// </summary>
+    /// <param name="store">The persistence backend.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="store"/> is <see langword="null"/>.</exception>
+    public SettingsManager(ISettingsStore store)
+        : this(store, SettingsLimitValues.Default)
+    {
+    }
+
+    /// <summary>
+    /// Creates a new settings manager backed by a pluggable <see cref="ISettingsStore"/> and explicit starting values
+    /// for <see cref="SettingsLimits"/>.
+    /// </summary>
+    /// <param name="store">The persistence backend.</param>
+    /// <param name="limits">
+    /// The starting values of the limits of <see cref="SettingsLimits"/>. Start from
+    /// <see cref="SettingsLimitValues.Default"/> and adjust with <c>with</c>.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="store"/> or <paramref name="limits"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="limits"/> is outside its allowed
+    /// range.</exception>
+    public SettingsManager(ISettingsStore store, SettingsLimitValues limits)
+        : this(
+            limits,
+            _RequireStore(store).StorageLabel,
+            (store as FileSettingsStore)?.Layout,
+            store)
     {
     }
 
@@ -212,6 +251,16 @@ public sealed partial class SettingsManager : IDisposable
     public SettingsManager(string storagePath, SettingsStorageLayout layout)
         : this(_RequireStoragePath(storagePath), layout, SettingsLimitValues.Default)
     {
+    }
+
+    /// <summary>Checks the store argument of the store constructors.</summary>
+    /// <param name="store">The store argument.</param>
+    /// <returns><paramref name="store"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="store"/> is <see langword="null"/>.</exception>
+    private static ISettingsStore _RequireStore(ISettingsStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        return store;
     }
 
     /// <summary>
@@ -254,19 +303,28 @@ public sealed partial class SettingsManager : IDisposable
     /// is the only way to remove a limit.
     /// </exception>
     public SettingsManager(string? storagePath, SettingsStorageLayout layout, SettingsLimitValues limits)
-        : this(limits, storagePath, _RequireLayout(layout))
+        : this(
+            limits,
+            storagePath,
+            _RequireLayout(layout),
+            storagePath is null
+                ? null
+                : new FileSettingsStore(storagePath, layout))
     {
     }
 
     /// <summary>
-    /// The one constructor that sets the fields. A manager without a storage path may have no layout; a manager with
-    /// one has
-    /// both (the public constructors guarantee it).
+    /// The one constructor that sets the fields.
     /// </summary>
     /// <param name="limits">The limit values; checked here.</param>
-    /// <param name="storagePath">Directory for JSON persistence, or <see langword="null"/>.</param>
-    /// <param name="layout">The layout, or <see langword="null"/> for the in-memory manager.</param>
-    private SettingsManager(SettingsLimitValues limits, string? storagePath, SettingsStorageLayout? layout)
+    /// <param name="storagePath">Directory or store label for diagnostics, or <see langword="null"/>.</param>
+    /// <param name="layout">The filesystem layout, or <see langword="null"/> for non-filesystem managers.</param>
+    /// <param name="store">The persistence store, or <see langword="null"/> when this manager does not persist.</param>
+    private SettingsManager(
+        SettingsLimitValues limits,
+        string? storagePath,
+        SettingsStorageLayout? layout,
+        ISettingsStore? store)
     {
         ArgumentNullException.ThrowIfNull(limits);
 
@@ -275,6 +333,7 @@ public sealed partial class SettingsManager : IDisposable
         limits.Validate();
         StoragePath = storagePath;
         Layout = layout;
+        _Store = store;
         _StartLimits = limits;
 
         // One live holder per limit, created here so that the loader enforces through it from the first file on. The
@@ -337,25 +396,19 @@ public sealed partial class SettingsManager : IDisposable
     /// <summary>Alias for <see cref="ReadOnly"/>.</summary>
     public ReadOnlySettingsManagerView AsReadOnlyView() => new(this);
 
-    /// <summary>Gets the storage path, or null if no storage path is configured.</summary>
+    /// <summary>Gets the storage path or store label, or <see langword="null"/> if none is configured.</summary>
     public string? StoragePath { get; }
 
     /// <summary>
     /// The file names this manager uses in its storage folder (lock file, ownership manifest, reserved folders);
-    /// <see langword="null"/>
-    /// for the in-memory manager, which has no storage path and never touches a file.
+    /// <see langword="null"/> for managers without a filesystem layout.
     /// </summary>
     public SettingsStorageLayout? Layout { get; }
 
     /// <summary>
-    /// The layout for a member that writes or reads the storage folder.
-    /// Invariant: every constructor that sets <see cref="StoragePath"/> also sets <see cref="Layout"/>, and each
-    /// persisting member
-    /// returns "No storage path configured" before it reads this property, so the exception cannot be reached through a
-    /// public member.
+    /// The persistence backend backing this manager, or <see langword="null"/> when this manager does not persist.
     /// </summary>
-    private SettingsStorageLayout _PersistLayout => Layout
-        ?? throw new InvalidOperationException("The manager has no storage layout.");
+    public ISettingsStore? Store => _Store;
 
     /// <summary>
     /// The values of the limits of <see cref="SettingsLimits"/> this manager works with now: the largest file, the
@@ -667,6 +720,7 @@ public sealed partial class SettingsManager : IDisposable
     {
         defaults?.Validate();
         _ThrowIfDisposed();
+        _ThrowIfLoading();
         SettingsLimitValues basis = defaults ?? _StartLimits;
         LimitValue[] starts =
         [
@@ -1379,21 +1433,22 @@ public sealed partial class SettingsManager : IDisposable
     /// Each entry describes one skipped setting or skipped group file.
     /// </returns>
     /// <exception cref="PersistenceSettingsException">
-    /// Thrown when no storage path is configured or on I/O, access, or JSON errors.
+    /// Thrown when no persistence store is configured (<see cref="Store"/> is <see langword="null"/>) or on I/O,
+    /// access, or JSON errors.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when another <see cref="Load"/> is already in progress.
     /// </exception>
     public IReadOnlyList<SettingsLoadWarning> Load()
     {
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
 
         _ThrowIfDisposed();
 
-        // Claim the load before observing the folder, so an overlapping call cannot clear its coverage.
+        // Claim the load before observing the store, so an overlapping call cannot clear its coverage.
         List<SettingsLoadWarning> warnings = [];
         lock (_Lock)
         {
@@ -1410,44 +1465,54 @@ public sealed partial class SettingsManager : IDisposable
         bool complete = false;
         try
         {
-            if (!Directory.Exists(StoragePath))
+            IReadOnlyList<string> groupFiles = _Store.ListGroupFiles();
+            if (groupFiles.Count == 0)
             {
                 complete = true;
                 return [];
             }
 
             // The file of the own limits first: a stored limit then bounds every other file of this load. Only a
-            // manager that
-            // registered its own limits reads it first; for every other manager it is an ordinary group file below.
+            // manager that registered its own limits reads it first; for every other manager it is an ordinary group
+            // file below.
             string ownFileName = SettingsLimits.Group + ".json";
-            string ownPath = Path.Combine(StoragePath, ownFileName);
-            bool ownFileFirst = _OwnLimitsRegistered != 0 && File.Exists(ownPath);
+            string? actualOwnFileName = null;
+            if (_OwnLimitsRegistered != 0)
+            {
+                foreach (string candidate in groupFiles)
+                {
+                    if (string.Equals(candidate, ownFileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        actualOwnFileName = candidate;
+                        break;
+                    }
+                }
+            }
+
             int filesRead = 0;
-            if (ownFileFirst)
+            if (actualOwnFileName is not null)
             {
                 filesRead++;
-                if (_LoadGroupFile(ownPath, warnings))
+                if (_LoadGroupFile(actualOwnFileName, warnings))
                 {
-                    readable.Add(ownFileName);
+                    readable.Add(actualOwnFileName);
                 }
-                seen.Add(ownFileName);
+                seen.Add(actualOwnFileName);
             }
 
             // Each group file is independent: a bad file produces a warning and is skipped, only I/O errors abort the
             // load.
-            foreach (string filePath in Directory.EnumerateFiles(StoragePath, "*.json"))
+            foreach (string fileName in groupFiles)
             {
-                string fileName = Path.GetFileName(filePath);
-                if (ownFileFirst && string.Equals(fileName, ownFileName, StringComparison.OrdinalIgnoreCase))
+                if (actualOwnFileName is not null
+                    && string.Equals(fileName, actualOwnFileName, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
                 // The ceiling is read once per file, so a value loaded from the own file applies at once. Security: the
-                // number of
-                // files multiplies the size limit, so it is bounded too; the files after the limit stay unread and
-                // unseen, so a
-                // later Save does not treat them as its own.
+                // number of files multiplies the size limit, so it is bounded too; the files after the limit stay
+                // unread and unseen, so a later Save does not treat them as its own.
                 LimitValue fileLimit = _LiveMaxGroupFiles.Value;
                 if (++filesRead > fileLimit.Ceiling)
                 {
@@ -1462,7 +1527,7 @@ public sealed partial class SettingsManager : IDisposable
                     return warnings;
                 }
 
-                if (_LoadGroupFile(filePath, warnings))
+                if (_LoadGroupFile(fileName, warnings))
                 {
                     readable.Add(fileName);
                 }
@@ -1520,15 +1585,17 @@ public sealed partial class SettingsManager : IDisposable
     /// <summary>
     /// Loads a single group file and appends any encountered warnings to <paramref name="warnings"/>.
     /// </summary>
-    /// <param name="filePath">The group file; the group is its name without extension (<c>default</c> is the default
-    /// group).</param>
+    /// <param name="fileName">The plain group file name; the group is its name without extension (<c>default</c> is the
+    /// default group).</param>
     /// <param name="warnings">Receives one warning per skipped file or value.</param>
     /// <exception cref="PersistenceSettingsException">The file cannot be read for a reason other than that it
     /// vanished.</exception>
     /// <returns>Whether the manager read the group and processed its keys.</returns>
-    private bool _LoadGroupFile(string filePath, List<SettingsLoadWarning> warnings)
+    private bool _LoadGroupFile(string fileName, List<SettingsLoadWarning> warnings)
     {
-        string groupName = Path.GetFileNameWithoutExtension(filePath);
+        string groupName = Path.GetFileNameWithoutExtension(fileName);
+        string fileLabel = SettingsFileAccess.SafeFileLabel(fileName);
+        byte[]? payload = null;
         try
         {
             // The stem of the default group maps to the empty-string group.
@@ -1541,7 +1608,6 @@ public sealed partial class SettingsManager : IDisposable
 
             // Validate the group name derived from the file name.
             // Non-default group names must be lowercase dot-separated identifiers.
-            string fileLabel = SettingsFileAccess.SafeFileLabel(filePath);
             if (!SettingNames.IsValidGroupName(groupName))
             {
                 warnings.Add(new SettingsLoadWarning(
@@ -1554,49 +1620,27 @@ public sealed partial class SettingsManager : IDisposable
                 return false;
             }
 
-            // Size cap on the reported length first, then on the bytes actually read: the file can grow between the
-            // length check and the parse, and a non-regular file reports no useful length. The cheap length check
-            // avoids
-            // starting a parse of an obviously oversized file. The file is parsed into a complete JsonNode tree (not
-            // streamed)
-            // because unknown keys must be kept verbatim as orphans; that is why the size and depth caps matter. This
-            // happens before the manager lock is taken so no file I/O runs under it.
-            JsonNode? root;
-            using (FileStream stream = SettingsFileAccess.OpenSharedRead(filePath))
+            // Read bounded bytes from the configured store outside the registry lock.
+            long maxBytes = _LiveMaxFileSize.Ceiling;
+            // Invariant: Load verifies _Store is non-null before calling _LoadGroupFile.
+            SettingsStoreReadResult readResult = _Store!.ReadGroupFile(fileName, maxBytes);
+            if (readResult.Kind == SettingsStoreReadKind.NotFound)
             {
-                // The ceiling is long.MaxValue when the limit is off, so the same code runs with and without a cap.
-                // Read from the
-                // live holder, once per file: a value that an earlier file (the own limits) changed applies from this
-                // file on.
-                long maxBytes = _LiveMaxFileSize.Ceiling;
-                if (stream.Length > maxBytes)
-                {
-                    warnings.Add(_OversizedGroupFileWarning(groupName, fileLabel));
-                    return false;
-                }
-
-                using BoundedReadStream bounded = new(stream, maxBytes);
-                try
-                {
-                    root = JsonNode.Parse(
-                        bounded,
-                        nodeOptions: null,
-                        documentOptions: new JsonDocumentOptions { MaxDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth
-                            .Value) });
-                }
-                catch (JsonException) when (bounded.Exceeded)
-                {
-                    // Cut at the cap: report the size, not the syntax error the cut produced.
-                    warnings.Add(_OversizedGroupFileWarning(groupName, fileLabel));
-                    return false;
-                }
-
-                if (bounded.Exceeded)
-                {
-                    warnings.Add(_OversizedGroupFileWarning(groupName, fileLabel));
-                    return false;
-                }
+                return false;
             }
+
+            if (readResult.Kind == SettingsStoreReadKind.TooLarge
+                || readResult.Bytes!.LongLength > maxBytes) // Invariant: Found always carries non-null Bytes.
+            {
+                warnings.Add(_OversizedGroupFileWarning(groupName, fileLabel));
+                return false;
+            }
+
+            payload = readResult.Bytes!; // Invariant: SettingsStoreReadKind.Found always carries non-null Bytes.
+            JsonNode? root = JsonNode.Parse(
+                payload,
+                nodeOptions: null,
+                documentOptions: new JsonDocumentOptions { MaxDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth.Value) });
             if (root is not JsonObject obj)
             {
                 // The file's root is not a JSON object — emit a diagnostic and skip.
@@ -1789,14 +1833,7 @@ public sealed partial class SettingsManager : IDisposable
         }
         catch (JsonException ex)
         {
-            warnings.Add(_SyntaxWarning(filePath, groupName, ex));
-            return false;
-        }
-        catch (FileNotFoundException)
-        {
-            // Another process deleted the file after the directory listing (a save that removes a stale group file does
-            // this at any
-            // time): a file that is gone has nothing to load. Every other I/O error still aborts the load below.
+            warnings.Add(_SyntaxWarning(fileLabel, groupName, payload ?? [], ex));
             return false;
         }
         catch (IOException ex)
@@ -1839,56 +1876,33 @@ public sealed partial class SettingsManager : IDisposable
             _LiveMaxJsonDepth.Value,
             SettingsLimits.ChangeHint(SettingsLimits.MaxJsonDepth));
 
-    /// <summary>
-    /// Whether a file that failed to parse nests deeper than the live depth limit. The parser reports a too deep file
-    /// as a plain
-    /// <see cref="JsonException"/> whose text is localized and names neither the cause nor the limit, so the failure
-    /// path counts
-    /// the nesting itself (<see cref="JsonDepthProbe"/>).
-    /// </summary>
-    /// <param name="filePath">The file that failed.</param>
-    /// <returns>
-    /// <see langword="true"/> when the nesting is deeper than <see cref="SettingsLimits.MaxJsonDepth"/> allows;
-    /// <see langword="false"/> also when the file cannot be read again (it vanished or is locked), because the caller
-    /// already has a
-    /// syntax failure to report.
-    /// </returns>
-    private bool _IsTooDeep(string filePath)
-    {
-        try
-        {
-            return JsonDepthProbe.FileExceeds(filePath, _LiveMaxFileSize.Ceiling, _LiveMaxJsonDepth.Value);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The probe is a diagnosis after a failure; a second read failure must not replace the first report.
-            return false;
-        }
-    }
-
     /// <summary>The warning for a group file that failed to parse: a too deep file names its limit, any other failure
     /// is a syntax error.</summary>
-    /// <param name="filePath">The file that failed.</param>
+    /// <param name="fileLabel">The safe file label.</param>
     /// <param name="groupName">The group of the file.</param>
+    /// <param name="payload">The raw UTF-8 payload bytes that failed to parse.</param>
     /// <param name="exception">The parser failure.</param>
     /// <returns>
     /// A warning of the kind <see cref="SettingsLoadWarningKind.JsonTooDeep"/> or
     /// <see cref="SettingsLoadWarningKind.InvalidGroupFileSyntax"/>.
     /// </returns>
-    private SettingsLoadWarning _SyntaxWarning(string filePath, string groupName, JsonException exception)
+    private SettingsLoadWarning _SyntaxWarning(
+        string fileLabel,
+        string groupName,
+        ReadOnlySpan<byte> payload,
+        JsonException exception)
     {
-        string label = SettingsFileAccess.SafeFileLabel(filePath);
-        if (_IsTooDeep(filePath))
+        if (JsonDepthProbe.Exceeds(payload, _LiveMaxJsonDepth.Value))
         {
             return new SettingsLoadWarning(SettingsLoadWarningKind.JsonTooDeep, groupName, string.Empty, _TooDeepText(
-                label) + " The file is skipped.");
+                fileLabel) + " The file is skipped.");
         }
 
         return new SettingsLoadWarning(
             SettingsLoadWarningKind.InvalidGroupFileSyntax,
             groupName,
             string.Empty,
-            Invariant($"Settings file '{SettingValidation.Quote(label)}' contains invalid JSON: ") +
+            Invariant($"Settings file '{SettingValidation.Quote(fileLabel)}' contains invalid JSON: ") +
             SettingValidation.QuoteMessage(exception.Message) + " The file is skipped.");
     }
 
@@ -1897,11 +1911,11 @@ public sealed partial class SettingsManager : IDisposable
     #region Saving the whole state
 
     /// <summary>
-    /// Saves the settings to JSON files in the storage path: one pretty-printed file per group.
+    /// Saves the settings to JSON files in the configured store: one pretty-printed file per group.
     /// <para>
     /// <b>Sparse:</b> ordinary defaults are omitted. An inherited limit preserves an explicit override equal to its
     /// displayed
-    /// default. A later default reaches folders without an override. Values loaded for settings that are not registered
+    /// default. A later default reaches stores without an override. Values loaded for settings that are not registered
     /// in this run
     /// (<see cref="Orphans"/>, for example the settings of a component that is not loaded) are written back unchanged,
     /// so saving
@@ -1918,14 +1932,12 @@ public sealed partial class SettingsManager : IDisposable
     /// <para>
     /// Stale cleanup deletes only group files that are listed in the previous save manifest <i>and</i> that this
     /// manager saw at
-    /// <see cref="Load"/> or wrote itself, never unrelated JSON in <see cref="StoragePath"/> and never a group file
-    /// that another
+    /// <see cref="Load"/> or wrote itself, never unrelated JSON in the store and never a group file that another
     /// manager or process created after <see cref="Load"/> (a manager that never called <see cref="Load"/> has seen
     /// nothing and
-    /// treats every listed file as its own). The save runs under the cross-process lock file of the folder
-    /// (<see cref="SettingsStorageLayout.LockFileName"/>), the
-    /// same lock <see cref="SaveChanged"/> uses; other processes that save at the same time wait for it (see
-    /// <see cref="SaveChanged"/>). Each file is replaced atomically (temporary file, then move).
+    /// treats every listed file as its own). The save runs under the exclusive write lock of the store, the
+    /// same lock <see cref="SaveChanged"/> uses; other writers wait for it (see <see cref="SaveChanged"/>). Each file
+    /// is replaced atomically.
     /// </para>
     /// <para>
     /// After an incomplete load, a full save protects existing groups that it did not read. Use a named merge to edit
@@ -1935,11 +1947,10 @@ public sealed partial class SettingsManager : IDisposable
     /// skips it; the
     /// file may still hold values the user wants back. A save that would overwrite or delete such a file throws
     /// instead, and the
-    /// folder stays as it was.
+    /// store stays as it was.
     /// </para>
     /// </summary>
-    /// <exception cref="PersistenceSettingsException">Thrown when no storage path is configured, when the folder lock
-    /// is not
+    /// <exception cref="PersistenceSettingsException">Thrown when no store is configured, when the write lock is not
     /// available within <see cref="SettingsLimitValues.FolderLockTimeout"/> (the message names the limit), when a file
     /// that the
     /// save would replace or delete cannot be read (nothing is written then), or on I/O, access, or JSON
@@ -1948,7 +1959,7 @@ public sealed partial class SettingsManager : IDisposable
     /// <exception cref="InvalidOperationException">The manager is loading when the save takes its snapshot.</exception>
     public void Save()
     {
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
@@ -1956,14 +1967,11 @@ public sealed partial class SettingsManager : IDisposable
         _ThrowIfDisposed();
         try
         {
-            // The folder lock serializes every writer of the folder across processes (Save and SaveChanged), so the
-            // sequence
-            // below (read manifest, preflight files, replace current groups, delete stale files, publish manifest)
-            // cannot interleave with another
-            // writer's. It is taken before the instance lock and is not held during Load, which only reads.
-            _CreateStorageFolder(StoragePath);
-            using FolderLock folderLock = FolderLock.Acquire(StoragePath, _PersistLayout.LockFileName,
-                _LiveFolderLockTimeout.Value);
+            // The store write lock serializes every writer (Save and SaveChanged), so the sequence below (read
+            // manifest, preflight files, replace current groups, delete stale files, publish manifest, clean temp
+            // files, commit) cannot interleave with another writer's. It is taken before the instance lock and is not
+            // held during Load, which only reads.
+            using ISettingsStoreLock storeLock = _Store.AcquireWriteLock(_LiveFolderLockTimeout.Value);
 
             // Capture applied values and orphan references in the same critical section as bulk apply.
             List<(string Group, string Name, SettingValue Value)> settings = [];
@@ -2007,8 +2015,7 @@ public sealed partial class SettingsManager : IDisposable
             }
 
             // Group the content by file name: non-default values and orphans only. A group object is created only when
-            // something is
-            // written, so a group whose orphans were all skipped gets no empty file.
+            // something is written, so a group whose orphans were all skipped gets no empty file.
             Dictionary<string, JsonObject> groups = [];
             foreach ((string group, string name, SettingValue stored) in settings)
             {
@@ -2028,78 +2035,64 @@ public sealed partial class SettingsManager : IDisposable
 
             // Remove stale group files this manager knows, never unrelated JSON and never what another process created
             // since Load.
-            // A file is deleted only when all three hold: the manifest lists it (it is a group file of ours, not
-            // foreign JSON),
-            // this manager saw it at Load or wrote it itself (or never loaded at all), and this save does not write it.
-            // The
-            // manifest is the allow-list that keeps an unrelated "notes.json" in the folder safe from the cleanup.
-            string manifestPath = Path.Combine(StoragePath, _PersistLayout.OwnedManifestFileName);
-            HashSet<string> previouslyOwned = _ReadOwnedGroupFiles(manifestPath);
+            HashSet<string> previouslyOwned = _ReadOwnedGroupFiles(storeLock);
             List<string> staleFiles = [];
-            foreach (string existingPath in Directory.EnumerateFiles(StoragePath, "*.json"))
+            foreach (string existingFileName in storeLock.ListGroupFiles())
             {
-                string existingFileName = Path.GetFileName(existingPath);
-                if (previouslyOwned.Contains(existingFileName) && (!known.HasLoaded || known.Files.Contains(
-                    existingFileName))
+                if (previouslyOwned.Contains(existingFileName)
+                    && (!known.HasLoaded || known.Files.Contains(existingFileName))
                     && (fullSaveCoverage is null || fullSaveCoverage.Contains(existingFileName))
                     && !currentGroupFiles.Contains(existingFileName))
                 {
-                    staleFiles.Add(existingPath);
+                    staleFiles.Add(existingFileName);
                 }
             }
 
             // Invariant: every file this save replaces or deletes can be read by this manager. Load only warns about a
-            // file it
-            // cannot read (too large, too deep, not valid JSON) and skips it, so the file may hold values the user
-            // wants back.
-            // _ReadGroupObject throws a JsonException for it, which fails the save before anything is written.
-            // Rejected: skipping
-            // the file silently, which would drop the new values of that group, and overwriting it, which would destroy
-            // its content.
-            // Cost: each of these files is parsed once more; a save is rare and the files are bounded by the size
-            // limit.
+            // file it cannot read (too large, too deep, not valid JSON) and skips it, so the file may hold values the
+            // user wants back. _ParseGroupObject throws a JsonException for it, failing the save before anything is
+            // written.
+            long maxBytes = _LiveMaxFileSize.Ceiling;
             foreach (string fileName in currentGroupFiles)
             {
-                string path = Path.Combine(StoragePath, fileName);
-                if (fullSaveCoverage is not null && !fullSaveCoverage.Contains(fileName) && File.Exists(path))
+                SettingsStoreReadResult existing = storeLock.ReadGroupFile(fileName, maxBytes);
+                if (fullSaveCoverage is not null
+                    && !fullSaveCoverage.Contains(fileName)
+                    && existing.Kind != SettingsStoreReadKind.NotFound)
                 {
                     throw new JsonException(Invariant(
                         $"Cannot replace '{fileName}': the last load did not read this group. Check load errors and {SettingsLimits.MaxGroupFiles.Key}."));
                 }
-                _ = _ReadGroupObject(path);
+
+                _ = _ParseGroupObject(fileName, existing);
             }
 
-            foreach (string stalePath in staleFiles)
+            foreach (string staleFileName in staleFiles)
             {
-                _ = _ReadGroupObject(stalePath);
+                SettingsStoreReadResult existing = storeLock.ReadGroupFile(staleFileName, maxBytes);
+                _ = _ParseGroupObject(staleFileName, existing);
             }
 
-            // Write each group atomically via temp file + replace: a reader sees the old file or the new one, never
-            // half of
-            // one (the temp file is not flushed to disk before the move, so this protects against concurrent readers
-            // and
-            // interrupted processes, not against power loss). The temp file lives in the same folder, so the move is a
-            // rename within one volume.
             foreach (KeyValuePair<string, JsonObject> group in groups)
             {
-                string filePath = Path.Combine(StoragePath, Invariant($"{group.Key}.json"));
-                string tempPath = SettingsFileAccess.NewTempPath(filePath);
-                _WriteGroupFile(tempPath, group.Value);
-                SettingsFileAccess.ReplaceFile(tempPath, filePath);
+                storeLock.WriteGroupFile(Invariant($"{group.Key}.json"), _SerializeGroupObject(group.Value));
             }
 
             HashSet<string> deleted = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string stalePath in staleFiles)
+            foreach (string staleFileName in staleFiles)
             {
-                File.Delete(stalePath);
-                deleted.Add(Path.GetFileName(stalePath));
+                storeLock.DeleteGroupFile(staleFileName);
+                deleted.Add(staleFileName);
             }
 
             // Keep the manifest entries of files that other managers own; add what this save wrote, drop what it
             // deleted.
             previouslyOwned.UnionWith(currentGroupFiles);
             previouslyOwned.ExceptWith(deleted);
-            _WriteOwnedGroupFiles(manifestPath, previouslyOwned);
+            storeLock.WriteOwnedManifest(_SerializeOwnedGroupFiles(previouslyOwned));
+            storeLock.CleanupTempFiles();
+            storeLock.Commit();
+
             _RecordKnownGroupFiles(loaded: false, currentGroupFiles, deleted);
             if (fullSaveCoverage is not null && currentGroupFiles.Any(file => !fullSaveCoverage.Contains(file)))
             {
@@ -2111,22 +2104,6 @@ public sealed partial class SettingsManager : IDisposable
                     {
                         _FullSaveCoverage = expanded;
                     }
-                }
-            }
-
-            // Clean up leftover temp files from interrupted saves. Security: only names of the form
-            // SettingsFileAccess.NewTempPath
-            // writes are deleted (a 32-digit id), because a user's own "notes.json.tmp" in this folder is not ours.
-            // Every writer
-            // of the folder holds the folder lock while it owns such a file, so none can be in flight now. Rejected:
-            // deleting every
-            // "*.tmp" (it removes foreign files). Residual risk: a foreign file that carries a 32-digit id in this
-            // exact form.
-            foreach (string tempFile in Directory.EnumerateFiles(StoragePath, "*.tmp"))
-            {
-                if (SettingsFileAccess.IsTempFileName(Path.GetFileName(tempFile)))
-                {
-                    File.Delete(tempFile);
                 }
             }
         }
@@ -2145,92 +2122,73 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Reads the owned-group manifest. Missing or oversized files yield an empty set
-    /// so unrelated JSON is never deleted.
-    /// A missing manifest starts a new ownership set. A size or I/O failure aborts the save before any group changes.
-    /// Entries must be plain <c>*.json</c> file names. Anything that looks like a path is
-    /// ignored, so a tampered manifest cannot make <see cref="Save"/> delete files outside the folder.
+    /// Reads the owned-group manifest from the locked store. Missing files yield an empty set so unrelated JSON is
+    /// never deleted; a size or I/O failure aborts the save before any group changes.
+    /// Entries must be plain <c>*.json</c> file names; path-like entries are ignored.
     /// </summary>
-    /// <param name="manifestPath">The manifest file; it need not exist.</param>
-    /// <returns>The file names the manifest lists, compared ignoring case; empty for a new folder.</returns>
-    private HashSet<string> _ReadOwnedGroupFiles(string manifestPath)
+    /// <param name="storeLock">The held store write lock.</param>
+    /// <returns>The file names the manifest lists, compared ignoring case; empty when no manifest exists.</returns>
+    private HashSet<string> _ReadOwnedGroupFiles(ISettingsStoreLock storeLock)
     {
         HashSet<string> owned = new(StringComparer.OrdinalIgnoreCase);
-
-        try
+        long maxBytes = _LiveMaxFileSize.Ceiling;
+        SettingsStoreReadResult readResult = storeLock.ReadOwnedManifest(maxBytes);
+        if (readResult.Kind == SettingsStoreReadKind.NotFound)
         {
-            using FileStream stream = SettingsFileAccess.OpenSharedRead(manifestPath);
-            long maxBytes = _LiveMaxFileSize.Ceiling;
-            if (stream.Length > maxBytes)
-            {
-                throw new JsonException(_OversizedText(Path.GetFileName(manifestPath)));
-            }
-
-            // The cap also holds for the bytes actually read; one overlong line cannot exhaust memory.
-            using BoundedReadStream bounded = new(stream, maxBytes);
-            using StreamReader reader = new(bounded, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            string? line;
-            while ((line = reader.ReadLine()) is not null)
-            {
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    continue;
-                }
-
-                // Manifest entries are file names only; reject anything that looks like a path.
-                string fileName = Path.GetFileName(line.Trim());
-                if (fileName.Length == 0
-                    || !string.Equals(fileName, line.Trim(), StringComparison.Ordinal)
-                    || !fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                owned.Add(fileName);
-            }
-
-            // A manifest that grew past the cap while it was read counts as oversized: nothing is deleted.
-            if (bounded is { Exceeded: true })
-            {
-                throw new JsonException(_OversizedText(Path.GetFileName(manifestPath)));
-            }
+            return owned;
         }
-        catch (FileNotFoundException)
+
+        if (readResult.Kind == SettingsStoreReadKind.TooLarge
+            || readResult.Bytes!.LongLength > maxBytes) // Invariant: Found always carries non-null Bytes.
         {
-            // A new folder has no recorded ownership. Other I/O failures must preserve the existing manifest.
+            // Invariant: callers verify _Store is non-null before reading the manifest.
+            throw new JsonException(_OversizedText(_Store!.ManifestLabel));
+        }
+
+        using MemoryStream stream = new(readResult.Bytes!, writable: false); // Invariant: Found carries non-null Bytes.
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            // Manifest entries are file names only; reject anything that looks like a path.
+            string trimmed = line.Trim();
+            string fileName = Path.GetFileName(trimmed);
+            if (fileName.Length == 0
+                || !string.Equals(fileName, trimmed, StringComparison.Ordinal)
+                || !fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            owned.Add(fileName);
         }
 
         return owned;
     }
 
     /// <summary>
-    /// Writes the owned-group manifest as one file name per line (UTF-8 with a byte-order mark, which the reader
+    /// Serializes the owned-group manifest as one file name per line (UTF-8 with a byte-order mark, which the reader
     /// detects).
-    /// The completed temporary file replaces the manifest atomically while the writer holds the folder lock.
     /// </summary>
-    /// <param name="manifestPath">The manifest file to create or replace.</param>
     /// <param name="currentGroupFiles">The group file names to list.</param>
-    /// <exception cref="IOException">The manifest cannot be written.</exception>
-    /// <exception cref="UnauthorizedAccessException">The folder refuses the write.</exception>
-    private static void _WriteOwnedGroupFiles(string manifestPath, HashSet<string> currentGroupFiles)
+    /// <returns>Encoded UTF-8 manifest bytes.</returns>
+    private static byte[] _SerializeOwnedGroupFiles(HashSet<string> currentGroupFiles)
     {
-        string temporary = SettingsFileAccess.NewTempPath(manifestPath);
-        try
+        using MemoryStream stream = new();
+        using (StreamWriter writer = new(stream, Encoding.UTF8, leaveOpen: true))
         {
-            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (StreamWriter writer = new(stream, Encoding.UTF8))
+            foreach (string fileName in currentGroupFiles)
             {
-                foreach (string fileName in currentGroupFiles)
-                {
-                    writer.WriteLine(fileName);
-                }
+                writer.WriteLine(fileName);
             }
-            SettingsFileAccess.ReplaceFile(temporary, manifestPath);
         }
-        finally
-        {
-            File.Delete(temporary);
-        }
+
+        return stream.ToArray();
     }
 
     #endregion

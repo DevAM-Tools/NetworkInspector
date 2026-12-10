@@ -44,7 +44,9 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     private ParseDemand? _ParseDemand;
     private FilterError? _Failure;
     private int _SampleRank;
-    private bool _FlankCommitted;
+    /// <summary>True before the first packet and after reset or commit so an initial <see cref="BeginPacket"/> or
+    /// pre-packet <see cref="TryReadMatch"/> never commits an uninitialized frame.</summary>
+    private bool _FlankCommitted = true;
 
     private FieldValueData _Sample;
     private PacketId _PacketId;
@@ -157,6 +159,7 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         }
 
         _ClearFrame();
+        _FlankCommitted = true;
         _Flank?.Reset();
     }
 
@@ -264,15 +267,13 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
 
     /// <summary>
     /// The watch a parse without field tree needs so that this observer sees every value the field-tree filter of the
-    /// same
-    /// expression sees: <see cref="FieldWatch.ForExtraction"/> over the observed fields (the observed fields plus every
-    /// field
-    /// of their owning protocols).
+    /// same expression sees: <see cref="FieldWatch.ForExtraction"/> over the observed fields.
     /// <para>
-    /// Tree lookups and extraction watches consider both the owning protocol and containers supplied by extensions
-    /// whose output is undeclared. A protocol-local container can stay closed when the expression asks only for fields
-    /// of another protocol. For example, an HTTP header filter can leave a JSON body's details unopened. Extra fields
-    /// delivered by the watch are ignored by <see cref="OnField"/>.
+    /// <see cref="FieldWatch.Accepts"/> matches strictly the observed field ids (no sibling callbacks), while
+    /// <see cref="FieldWatch"/> expands every lazy container that could produce an observed field (same protocol,
+    /// declared produced group, or undeclared extension container). A protocol-local container can stay closed when
+    /// the expression asks only for fields of another protocol. For example, an HTTP header filter can leave a JSON
+    /// body's details unopened.
     /// </para>
     /// <para>
     /// Built once on first read and kept. The field is filled on the compiling or first-reading thread; a filter

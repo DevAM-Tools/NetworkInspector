@@ -56,7 +56,7 @@ public sealed class EffectStore<TEffect> where TEffect : struct
         public int PacketId;
 
         /// <summary>Layer key of the inline (first) layer.</summary>
-        public int LayerKey;
+        public ulong LayerKey;
 
         /// <summary>Effect of the inline (first) layer.</summary>
         public TEffect Effect;
@@ -79,7 +79,7 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     private sealed class LayerNode
     {
         /// <summary>Layer key of this layer.</summary>
-        public int LayerKey;
+        public ulong LayerKey;
 
         /// <summary>Effect of this layer.</summary>
         public TEffect Effect;
@@ -164,7 +164,7 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     /// <paramref name="packetId"/> is less than the tail packet id, or a concurrent writer called
     /// <see cref="Record"/>.
     /// </exception>
-    public void Record(int packetId, int layerKey, in TEffect effect)
+    public void Record(int packetId, ulong layerKey, in TEffect effect)
     {
         Ids.ArrayIndexIdRange.ValidateIndexOrThrow(packetId, nameof(packetId));
 
@@ -238,7 +238,7 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     /// <param name="layerKey">Packed buffer-and-offset key from <see cref="MutField.TryGetEffectLayerKey"/>.</param>
     /// <param name="effect">Recorded payload when this method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when an entry in the sampled generation matches both keys.</returns>
-    public bool TryGet(int packetId, int layerKey, out TEffect effect)
+    public bool TryGet(int packetId, ulong layerKey, out TEffect effect)
     {
         // Locate the row. The key-extractor is a static lambda, so the compiler caches the delegate and a lookup
         // allocates nothing (replays run for every re-parse of every packet).
@@ -310,7 +310,7 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     /// <param name="tail">The tail row, by reference into the live slot.</param>
     /// <param name="layerKey">Key to look for.</param>
     /// <returns><see langword="true"/> when the inline layer or a chain node has the key.</returns>
-    private static bool _LayerKeyExists(ref Entry tail, int layerKey)
+    private static bool _LayerKeyExists(ref Entry tail, ulong layerKey)
     {
         if (tail.LayerKey == layerKey)
         {

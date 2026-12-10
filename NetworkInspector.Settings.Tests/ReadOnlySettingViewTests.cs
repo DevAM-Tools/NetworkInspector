@@ -8,7 +8,7 @@ namespace NetworkInspector.Settings.Tests;
 /// </summary>
 internal sealed class ReadOnlySettingViewTests
 {
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-READONLY-VIEW")]
     public async Task SettingAsReadOnlyViewForwardsMetadataAndValue()
     {
         Setting setting = Setting.Bool("test.flag", "Flag", "test", true, "desc");

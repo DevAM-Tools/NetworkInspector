@@ -19,8 +19,9 @@ namespace NetworkInspector.Sources;
 /// <c>finally</c>). A walker on an unlinked slot still follows its unchanged <see cref="_Next"/>.
 /// </para>
 /// <para><b>Thread-safety:</b> <see cref="_Gate"/> is written only by the owning thread and read by any thread; the
-/// list is
-/// written under a lock and read lock-free.</para>
+/// list is written under a lock and read lock-free. Sync:
+/// <c>NetworkInspector.Sources.Live/NetworkInspector.Sources.Live.csproj</c> (link-compiled into
+/// <c>NetworkInspector.Sources.Live</c>).</para>
 /// </remarks>
 internal sealed class ReaderSlot
 {
@@ -111,9 +112,16 @@ internal sealed class ReaderSlot
         return true;
     }
 
-    /// <summary>Ends the slot's section (release). Owning thread only.</summary>
+    /// <summary>Ends the slot's section (release) when it currently holds <paramref name="gate"/>. Owning thread
+    /// only.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Clear() => _Gate = null;
+    internal void Clear(ReaderGate gate)
+    {
+        if (ReferenceEquals(_Gate, gate))
+        {
+            _Gate = null;
+        }
+    }
 
     /// <summary>True when the calling thread is inside a section of <paramref name="gate"/> (slot or
     /// overflow).</summary>
@@ -155,11 +163,24 @@ internal sealed class ReaderSlot
     internal static void PushOverflow(ReaderGate gate) => (_Overflow ??= []).Add(gate);
 
     /// <summary>Removes the calling thread's newest overflow record of <paramref name="gate"/> (LIFO).</summary>
-    internal static void PopOverflow(ReaderGate gate)
+    /// <returns><see langword="true"/> when a matching overflow entry was removed; <see langword="false"/>
+    /// otherwise.</returns>
+    internal static bool PopOverflow(ReaderGate gate)
     {
-        List<ReaderGate> overflow = _Overflow!;
+        List<ReaderGate>? overflow = _Overflow;
+        if (overflow is null)
+        {
+            return false;
+        }
+
         int last = overflow.LastIndexOf(gate);
+        if (last < 0)
+        {
+            return false;
+        }
+
         overflow.RemoveAt(last);
+        return true;
     }
 
     /// <summary>True when <paramref name="thread"/> has a slot in the registry. Tests.</summary>

@@ -88,8 +88,9 @@ public sealed class LimitDefinition
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(texts);
 
-        // The key first: every later message names it. The default is checked against the range after the range itself
-        // is sound.
+        // The key first: every later message names it. Validate the unit contract before querying its suffixes or
+        // example, then check the range, default, and seven texts.
+        _CheckUnit(key, unit);
         _CheckKey(key, unit, legacyKey);
         _CheckRange(key, unit, minimum, maximum);
         _CheckDefault(key, defaultValue, minimum, maximum);
@@ -307,6 +308,14 @@ public sealed class LimitDefinition
             return false;
         }
 
+        // Guard against a custom ILimitUnit violating its non-negative contract so TryParseShape refuses cleanly
+        // instead of throwing from LimitValue.Of.
+        if (number < 0)
+        {
+            problem = string.Create(CultureInfo.InvariantCulture, $"unit returned a negative value ({number})");
+            return false;
+        }
+
         value = LimitValue.Of(number);
         return true;
     }
@@ -334,6 +343,70 @@ public sealed class LimitDefinition
     #endregion
 
     #region Declaration checks
+
+    /// <summary>Checks the contract outputs of <paramref name="unit"/> before using them.</summary>
+    /// <param name="key">The key, for messages.</param>
+    /// <param name="unit">The unit to check.</param>
+    /// <exception cref="ArgumentException">The unit reports a negative smallest minimum, an empty or control-character
+    /// example, or missing/invalid forbidden suffixes.</exception>
+    private static void _CheckUnit(string key, ILimitUnit unit)
+    {
+        if (unit.SmallestMinimum < 0)
+        {
+            throw _Invalid(key, nameof(unit), "the unit smallest minimum is negative");
+        }
+
+        if (string.IsNullOrWhiteSpace(unit.Example))
+        {
+            throw _Invalid(key, nameof(unit), "the unit example is missing or empty");
+        }
+
+        if (char.IsWhiteSpace(unit.Example[0]) || char.IsWhiteSpace(unit.Example[^1]))
+        {
+            throw _Invalid(key, nameof(unit), "the unit example has leading or trailing whitespace");
+        }
+
+        for (int index = 0; index < unit.Example.Length; index++)
+        {
+            char c = unit.Example[index];
+            if (char.IsControl(c) || c is '\u2028' or '\u2029')
+            {
+                throw _Invalid(key, nameof(unit), "the unit example contains a control character");
+            }
+        }
+
+        IReadOnlyList<string> suffixes = unit.ForbiddenKeySuffixes;
+        if (suffixes is null)
+        {
+            throw _Invalid(key, nameof(unit), "the unit forbidden key suffixes are missing");
+        }
+
+        for (int index = 0; index < suffixes.Count; index++)
+        {
+            string suffix = suffixes[index];
+            if (string.IsNullOrEmpty(suffix) || !_IsKeyText(suffix))
+            {
+                throw _Invalid(key, nameof(unit), "a unit forbidden key suffix is made of ASCII letters, digits, and _");
+            }
+        }
+    }
+
+    /// <summary>Tells whether <paramref name="text"/> uses only key characters (ASCII letters, digits, and
+    /// <c>_</c>).</summary>
+    /// <param name="text">The text to check.</param>
+    /// <returns><see langword="true"/> when every character is an ASCII letter, digit, or <c>_</c>.</returns>
+    private static bool _IsKeyText(string text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (!char.IsAsciiLetterOrDigit(text[index]) && text[index] != '_')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Checks the key: group and name present, group lower case, name without a word of its unit at the
     /// end.</summary>
@@ -491,7 +564,7 @@ public sealed class LimitDefinition
     private static void _CheckTexts(string key, LimitTexts texts)
     {
         _CheckText(key, nameof(texts.Title), texts.Title);
-        if (texts.Title.Length > _MaxTitleLength || texts.Title.EndsWith('.'))
+        if (_CountRunes(texts.Title) > _MaxTitleLength || texts.Title.EndsWith('.'))
         {
             string detail = string.Create(CultureInfo.InvariantCulture, $"the title has at most {_MaxTitleLength} characters and no final period");
             throw _Invalid(key, nameof(texts), nameof(texts.Title), detail);
@@ -541,11 +614,27 @@ public sealed class LimitDefinition
 
         for (int index = 0; index < text.Length; index++)
         {
-            if (char.IsControl(text[index]))
+            char c = text[index];
+            if (char.IsControl(c) || c is '\u2028' or '\u2029')
             {
                 throw _Invalid(key, _TextsParameter, field, "the text contains a control character");
             }
         }
+    }
+
+    /// <summary>Counts Unicode scalar values in <paramref name="text"/> so supplementary characters count as
+    /// one.</summary>
+    /// <param name="text">The text to measure.</param>
+    /// <returns>The number of Unicode scalar values.</returns>
+    private static int _CountRunes(string text)
+    {
+        int count = 0;
+        foreach (Rune _ in text.EnumerateRunes())
+        {
+            count++;
+        }
+
+        return count;
     }
 
     /// <summary>Creates the exception for a broken declaration whose field is a constructor parameter.</summary>

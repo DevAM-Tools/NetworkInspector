@@ -166,6 +166,7 @@ internal sealed class MutFieldDispatchKeyTypeTests
     /// key type the table has, and the key type of the method; none of them reads as <c>NotDispatched</c>.
     /// </summary>
     [Test]
+    [Property("Card", "TEST-FIELD-DISPATCH-FAULTS")]
     public async Task AWrongKeyTypeIsAnErrorThatNamesTheTableAndBothTypes()
     {
         ProbeProtocol probe = _Run();

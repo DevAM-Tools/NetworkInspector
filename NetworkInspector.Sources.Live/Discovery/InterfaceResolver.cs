@@ -55,7 +55,7 @@ internal static class InterfaceResolver
         match = null;
         string trimmed = selector.Trim();
         string shown = InterfaceSanitizer.SanitizeText(trimmed)
-            ?? trimmed;
+            ?? InterfaceSanitizer.InvalidFallback;
         error = new LiveCaptureError(LiveCaptureErrorCode.InterfaceNotFound, Invariant($"Capture interface '{shown}' was not found."));
         return false;
     }
@@ -163,7 +163,7 @@ internal static class InterfaceResolver
         }
 
         string shown = InterfaceSanitizer.SanitizeText(trimmed)
-            ?? trimmed;
+            ?? InterfaceSanitizer.InvalidFallback;
         error = new LiveCaptureError(LiveCaptureErrorCode.InterfaceNotFound, Invariant($"Capture interface '{shown}' was not found."));
         return false;
     }
@@ -208,7 +208,7 @@ internal static class InterfaceResolver
         if (hits is not null)
         {
             string shown = InterfaceSanitizer.SanitizeText(selector)
-                ?? selector;
+                ?? InterfaceSanitizer.InvalidFallback;
             string candidates = string.Join(", ", hits.ConvertAll(static item => item.Selector));
             error = new LiveCaptureError(
                 LiveCaptureErrorCode.AmbiguousInterface,

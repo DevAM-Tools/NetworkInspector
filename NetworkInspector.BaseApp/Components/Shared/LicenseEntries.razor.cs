@@ -60,10 +60,11 @@ internal readonly record struct LicenseCount(string License, int Count);
 /// version,
 /// license, copyright holder, and link. Where these columns fit the list is a table with one heading row and columns of
 /// one width
-/// for all entries; narrower, each entry is a card with the name in full as its title and the other values named below
-/// it in two
-/// lines (Styles/pages.css decides by a container query on the list, so the popup and About follow their own width). A
-/// cut value
+/// for all entries; narrower, each entry is a card with the name in full as its title, the link at the end of the
+/// name's line, and version, license, and copyright holder in full below the name wrapping without truncation (package
+/// names wrap after dots before breaking inside a word; Styles/pages.css decides by a container query on the list, so
+/// the popup and About follow their own width). A
+/// cut value in the table form
 /// shows in full as tooltip. The expander (Show details, Hide details) opens an entry in place: its line shows every
 /// value in full,
 /// and below it stand what requires it and the license text as paragraphs; an absent value shows <c>—</c>; a plugin
@@ -71,10 +72,8 @@ internal readonly record struct LicenseCount(string License, int Count);
 /// inventory shows <c>not stated</c>. With <see cref="Filter"/> a text box narrows the lines to those whose name,
 /// version, license,
 /// or holder holds the typed text, and says how many of all entries match, or that none does, with a tool that clears
-/// it. About
-/// shows it with the filter; the license popup shows it without, below its summary line (<see cref="SummaryOf"/>, built
-/// from the
-/// same <see cref="GroupsOf(BaseTexts, CoreComposition)"/>).
+/// it. Both About and the license popup show it with the filter, the popup below its summary line
+/// (<see cref="SummaryOf"/>, built from the same <see cref="GroupsOf(BaseTexts, CoreComposition)"/>).
 /// </summary>
 /// <remarks>
 /// <para>Reachable before and after acceptance: reading the inventory runs no plugin code (the scan read the metadata
@@ -138,8 +137,8 @@ public sealed partial class LicenseEntries : IDisposable
     /// Styles/pages.css (one track per column).</remarks>
     private static readonly string[] _Columns = ["name", "version", "license", "holder", "link"];
 
-    /// <summary>Whether the list shows the filter text box with its count; off by default. About sets it; the license
-    /// popup does not.</summary>
+    /// <summary>Whether the list shows the filter text box with its count; off by default. Both About and the license
+    /// popup enable it.</summary>
     [Parameter]
     public bool Filter { get; set; }
 
@@ -623,6 +622,35 @@ public sealed partial class LicenseEntries : IDisposable
     #endregion
 
     #region Display helpers
+
+    /// <summary>Splits a component name right after each interior dot so the markup can place <c>&lt;wbr&gt;</c>
+    /// break opportunities between dot-separated segments without altering text content or copy/paste.</summary>
+    /// <param name="name">The shown name.</param>
+    /// <returns>One or more contiguous segments whose concatenation equals <paramref name="name"/>; a name without an
+    /// interior dot returns a single-element list.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    internal static IReadOnlyList<string> BreakableNameParts(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        int dot = name.IndexOf('.', StringComparison.Ordinal);
+        if (dot < 0 || dot + 1 >= name.Length)
+        {
+            return [name];
+        }
+
+        List<string> parts = [];
+        int start = 0;
+        while (dot >= 0 && dot + 1 < name.Length)
+        {
+            int end = dot + 1;
+            parts.Add(name[start..end]);
+            start = end;
+            dot = name.IndexOf('.', start);
+        }
+
+        parts.Add(name[start..]);
+        return parts;
+    }
 
     /// <summary>The address of a link that may become an anchor: an absolute http or https address.</summary>
     /// <param name="link">The link of an entry, or null.</param>

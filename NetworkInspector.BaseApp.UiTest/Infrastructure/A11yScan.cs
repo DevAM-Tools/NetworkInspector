@@ -47,6 +47,26 @@ internal static class A11yScan
         return problems;
     }
 
+    /// <summary>No interactive control is nested inside another interactive ancestor
+    /// (<c>nested-interactive</c>).</summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The violations.</returns>
+    public static async Task<IReadOnlyList<string>> NestedInteractiveAsync(IPage page) =>
+        await page.EvaluateAsync<string[]>("""
+            () => {
+              const interactive = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=option], [role=checkbox], [role=menuitem], [role=tab], [tabindex]:not([tabindex="-1"])';
+              const problems = [];
+              for (const el of document.querySelectorAll(interactive)) {
+                if (!el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) || el.closest('[inert]')) continue;
+                const parent = el.parentElement?.closest(interactive);
+                if (parent) {
+                  problems.push(`Nested interactive <${el.tagName.toLowerCase()}> inside <${parent.tagName.toLowerCase()} role="${parent.getAttribute('role') || ''}">.`);
+                }
+              }
+              return problems;
+            }
+            """);
+
     /// <summary>Every button without text has an aria-label and a tooltip, and its icon is hidden from assistive
     /// technology.</summary>
     /// <param name="page">The page.</param>

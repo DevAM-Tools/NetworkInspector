@@ -98,6 +98,7 @@ internal sealed class MutFieldTests
     private static readonly HeuristicProtocolTableId _DanglingHeuristicTableId = new(50_000);
 
     [Test]
+    [Property("Card", "TEST-FIELD-WRITE-TREE")]
     public async Task MutField_Parse_ExercisesBuilderApis()
     {
         (Stack? stack, MutFieldExerciseProtocol proto, ProtocolId protoId) = _BuildStack();
@@ -960,6 +961,7 @@ internal sealed class MutFieldTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-DISPATCH-TABLES")]
     public async Task MutField_TryCallNextProtocol_AllTables_MultiMatch_DispatchesAll()
     {
         using SettingsManager settingsManager = new();
@@ -1267,6 +1269,7 @@ internal sealed class MutFieldTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-WRITE-GUARDS")]
     public async Task InsertAfterRootErrorsKeepTheirOrderAgainstSkipMode()
     {
         (Stack stack, InsertScriptProtocol protocol, ProtocolId id) = _BuildInsertStack();

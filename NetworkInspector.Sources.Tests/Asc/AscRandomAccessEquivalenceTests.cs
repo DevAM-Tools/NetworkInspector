@@ -52,6 +52,7 @@ internal sealed class AscRandomAccessEquivalenceTests
     #region Identical
 
     [Test]
+    [Property("Card", "TEST-SOURCES-ASC-FILE")]
     [MethodDataSource(nameof(Corpus))]
     public async Task FrameByIdEqualsSequentialReadForBothBackends(string name, string text)
     {
@@ -313,22 +314,30 @@ internal sealed class AscRandomAccessEquivalenceTests
     }
 
     [Test]
-    public async Task AbsoluteIndexStoresOnlyClocksThatDidNotFold()
+    [Property("Card", "TEST-SOURCES-ASC-TIME")]
+    public async Task AbsoluteIndexOmitsUnfoldedOverridesAndRelativeIndexTracksInvalidClock()
     {
-        // Arrange: frame 1 did not fold, so its clock is the running clock of an earlier line.
-        AscFrameIndex index = new(relativeClock: false);
-        index.Add(0, new AscTimestamp(1, 0), folded: true);
-        index.Add(40, new AscTimestamp(1, 0), folded: false);
-        index.Complete();
+        // Arrange: frame 1 did not fold in absolute mode -> must not allocate a clock override and TryGetClock fails.
+        AscFrameIndex absIndex = new(relativeClock: false);
+        absIndex.Add(0, new AscTimestamp(1, 0), folded: true);
+        absIndex.Add(40, new AscTimestamp(1, 0), folded: false);
+        absIndex.Complete();
 
-        // Act
-        bool firstFolded = index.TryGetClock(0, "2.500000 1 123 Rx d 0"u8, out AscTimestamp first);
-        bool secondStored = index.TryGetClock(1, "garbage"u8, out AscTimestamp second);
+        bool firstFolded = absIndex.TryGetClock(0, "2.500000 1 123 Rx d 0"u8, out AscTimestamp first);
+        bool secondFolded = absIndex.TryGetClock(1, "garbage"u8, out _);
 
-        // Assert: frame 0 re-folds its own line; frame 1 returns the stored override.
         await Assert.That(firstFolded && first == new AscTimestamp(2, 500_000_000)).IsTrue();
-        await Assert.That(secondStored && second == new AscTimestamp(1, 0)).IsTrue();
-        await Assert.That(index.UsedBytes).IsLessThan(2_000L);
+        await Assert.That(secondFolded).IsFalse();
+
+        // Relative mode: an unfolded frame records an explicit invalid sentinel so TryGetClock returns false.
+        AscFrameIndex relIndex = new(relativeClock: true);
+        relIndex.Add(0, new AscTimestamp(1, 0), folded: true);
+        relIndex.Add(40, default, folded: false);
+        relIndex.Complete();
+
+        await Assert.That(relIndex.TryGetClock(0, [], out AscTimestamp rel0)
+            && rel0 == new AscTimestamp(1, 0)).IsTrue();
+        await Assert.That(relIndex.TryGetClock(1, [], out _)).IsFalse();
     }
 
     #endregion

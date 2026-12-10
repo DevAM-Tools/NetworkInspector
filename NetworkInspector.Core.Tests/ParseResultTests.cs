@@ -7,6 +7,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class ParseResultTests
 {
     [Test]
+    [Property("Card", "TEST-STACK-RESULT-STATES")]
     public async Task NotDispatched_IsSuccessFalse_IsErrorFalse_IsNotDispatchedTrue()
     {
         ParseResult result = ParseResult.NotDispatched;

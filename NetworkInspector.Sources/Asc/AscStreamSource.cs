@@ -170,6 +170,8 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     private volatile int _ReadFrameCount;
     private readonly SaturatingVolatileCounter _SkippedFrameCount = new();
     private readonly SaturatingVolatileCounter _ErrorCount = new();
+    private long _ReportedSkipEvents;
+    private bool _ReportLimitSummaryEmitted;
 
     #endregion
 
@@ -184,7 +186,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     {
         _Slabs = FrameSlabAllocator.CreateOrNull(options.FrameSlabSize);
         _Stream = stream;
-        UiName = uiName;
+        UiName = options.UiName ?? uiName;
         _LeaveOpen = leaveOpen;
         ErrorTolerance = options.ErrorTolerance;
         _TimestampTimeZone = options.TimestampTimeZone;
@@ -388,6 +390,15 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
                 break;
             }
 
+            if (lineOffset == 0
+                && lineBytes.Length >= 3
+                && lineBytes[0] == 0xEF
+                && lineBytes[1] == 0xBB
+                && lineBytes[2] == 0xBF)
+            {
+                lineBytes = lineBytes[3..];
+            }
+
             ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(lineBytes);
 
             if (_Header.TryParseLine(trimmed))
@@ -520,6 +531,15 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             {
                 _Exhausted = true;
                 return null;
+            }
+
+            if (lineOffset == 0
+                && lineBytes.Length >= 3
+                && lineBytes[0] == 0xEF
+                && lineBytes[1] == 0xBB
+                && lineBytes[2] == 0xBF)
+            {
+                lineBytes = lineBytes[3..];
             }
 
             ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(lineBytes);
@@ -730,7 +750,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             return null;
         }
 
-        int frameId = _FrameIndex++;
+        int frameId = _FrameIndex;
         ParseResult<Frame> result = Frame.Create(
             frameId,
             new Timestamp(absoluteNanos),
@@ -741,6 +761,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
 
         if (result.IsSuccess)
         {
+            _FrameIndex++;
             Interlocked.Increment(ref _ReadFrameCount);
             return result.Value;
         }
@@ -770,10 +791,23 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
         _SkippedFrameCount.Increment();
         _ErrorCount.Increment();
 
-        // Always signal the error so subscribers can log the first offending line
-        // regardless of the tolerance mode. In strict mode the source additionally
-        // sets _Exhausted so the next NextFrame() call returns null.
-        FrameSkipped?.Invoke(this, error);
+        LimitValue reportLimit = _ReaderOptions.MaxReportedSkips;
+        if (_ReportedSkipEvents < reportLimit.Ceiling)
+        {
+            _ReportedSkipEvents++;
+            FrameSkipped?.Invoke(this, error);
+        }
+        else if (!_ReportLimitSummaryEmitted)
+        {
+            _ReportLimitSummaryEmitted = true;
+            FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs
+            {
+                FrameIndex = error.FrameIndex,
+                FileOffset = error.FileOffset,
+                Kind = FrameReadErrorKind.Other,
+                Message = AscReadProblems.ReportLimitMessage(reportLimit),
+            });
+        }
 
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {

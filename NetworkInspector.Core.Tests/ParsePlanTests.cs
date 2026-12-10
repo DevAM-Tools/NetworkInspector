@@ -124,6 +124,7 @@ internal sealed class ParsePlanTests
     #region Conflicts
 
     [Test]
+    [Property("Card", "TEST-STACK-PLAN-ERRORS")]
     public async Task TwoDifferentCachesTwoDifferentIndexesAndAForeignCacheAreRefused()
     {
         (Stack stack, ProbeProtocol probe) = _Probe();
@@ -268,6 +269,7 @@ internal sealed class ParsePlanTests
     #region Description
 
     [Test]
+    [Property("Card", "TEST-STACK-PLAN-COMBINE")]
     public async Task ToStringDescribesEachShapeInOneLine()
     {
         (Stack stack, ProbeProtocol probe) = _Probe();

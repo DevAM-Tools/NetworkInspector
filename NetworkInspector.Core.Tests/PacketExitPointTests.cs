@@ -315,9 +315,11 @@ internal sealed class PacketExitPointTests
 
         packet.MaterializeAll();
 
+        // Nested lazy container creation inside a populator is refused cleanly and records a packet error.
         await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
+        await Assert.That(packet.ErrorCount).IsEqualTo(1);
         await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
-            9); // materialize: false — current materialized count only
+            8); // materialize: false — root + 5 packet fields + outer + packet.error
     }
 
     [Test]
@@ -1426,11 +1428,12 @@ internal sealed class PacketExitPointTests
         }
 
         await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-        await Assert.That(leaves).IsEqualTo(2);
+        await Assert.That(packet.ErrorCount).IsEqualTo(2);
+        await Assert.That(leaves).IsEqualTo(0);
     }
 
     [Test]
-    public async Task MaterializeAll_PostSealNestedAppendLazy_FillsChildrenUnderParallelReaders()
+    public async Task MaterializeAll_PostSealNestedAppendLazy_IsRefusedCleanlyUnderParallelReaders()
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
@@ -1474,10 +1477,12 @@ internal sealed class PacketExitPointTests
         }
 
         await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-        await Assert.That(leaves).IsEqualTo(7);
+        await Assert.That(packet.ErrorCount).IsEqualTo(7);
+        await Assert.That(leaves).IsEqualTo(0);
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-LAZY-FAULT")]
     public async Task MaterializeAll_PopulatorThrowsAfterAppend_ReturnsWithoutHang()
     {
         using SettingsManager settingsManager = new();
@@ -1870,10 +1875,11 @@ internal sealed class PacketExitPointTests
             packet = parsed;
         }
 
-        await Assert.That(proto.DeepestCallback).IsEqualTo(127);
+        await Assert.That(proto.DeepestCallback).IsEqualTo(0);
         await Assert.That(proto.SiblingCallbacks).IsEqualTo(1);
         await Assert.That(packet.ErrorCount).IsEqualTo(1);
-        await Assert.That(cache.GetSeries<string>(stack.PacketErrorFieldId)[0].Value).Contains("packet.maxLazyDepth");
+        await Assert.That(cache.GetSeries<string>(stack.PacketErrorFieldId)[0].Value)
+            .Contains("Nested lazy containers are not allowed");
         await Assert.That(packet.IsFinalized).IsTrue();
         await Assert.That(packet.HasFieldTree).IsFalse();
     }

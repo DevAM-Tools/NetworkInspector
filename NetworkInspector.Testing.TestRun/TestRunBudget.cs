@@ -35,8 +35,14 @@ public static class TestRunBudget
     /// <remarks>Never disposed on purpose: the lock must last until the process exits, also after a crash.</remarks>
     private static System.IO.FileStream? _Slot;
 
+    /// <summary>Signalled once <see cref="TakeModuleSlotAsync"/> acquired a module slot.</summary>
+    private static readonly System.Threading.ManualResetEventSlim _SlotAcquired = new(initialState: false);
+
     /// <summary>Whether this test process holds its module slot (taken by <see cref="TakeModuleSlotAsync"/>).</summary>
     public static bool HoldsSlot => System.Threading.Volatile.Read(ref _Slot) is not null;
+
+    /// <summary>Blocks a dedicated background thread until this process holds its module slot.</summary>
+    internal static void WaitForSlot() => _SlotAcquired.Wait();
 
     /// <summary>Takes one of <see cref="ModuleLimit"/> slots before the first test runs; waits while every slot is held
     /// by another
@@ -58,6 +64,8 @@ public static class TestRunBudget
         {
             await System.Threading.Tasks.Task.Delay(500, cancellationToken);
         }
+
+        _SlotAcquired.Set();
     }
 
     /// <summary>Takes the first free slot of <paramref name="slots"/> in <paramref name="folder"/>.</summary>
@@ -130,6 +138,18 @@ public static class TestRunBudget
         }
     }
 
+    /// <summary>The parallel test limit of one non-host test module: <c>max(2, UsableProcessors(processors) /
+    /// ModuleLimit)</c>, so <see cref="ModuleLimit"/> concurrent modules never oversubscribe the usable
+    /// processors.</summary>
+    /// <param name="processors">Logical processors; at least 1.</param>
+    /// <returns>The limit, at least 2.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="processors"/> is not positive.</exception>
+    public static int ModuleParallelLimit(int processors)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processors);
+        return Math.Max(2, TestRunPriority.UsableProcessors(processors) / ModuleLimit);
+    }
+
     /// <summary>See <see cref="HostLimit"/>.</summary>
     /// <param name="processors">Logical processors.</param>
     /// <param name="memoryBytes">Memory in bytes.</param>
@@ -161,4 +181,12 @@ public sealed record ProcessTestLimit : global::TUnit.Core.Interfaces.IParallelL
 {
     /// <inheritdoc/>
     public int Limit => TestRunBudget.ProcessLimit;
+}
+
+/// <summary>The parallel limit of a non-host test module so concurrent modules share the usable processors without
+/// oversubscription. Immutable.</summary>
+public sealed record ModuleTestLimit : global::TUnit.Core.Interfaces.IParallelLimit
+{
+    /// <inheritdoc/>
+    public int Limit { get; } = TestRunBudget.ModuleParallelLimit(Environment.ProcessorCount);
 }

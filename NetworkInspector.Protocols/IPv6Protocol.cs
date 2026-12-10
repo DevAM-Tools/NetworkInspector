@@ -549,7 +549,7 @@ public sealed partial class IPv6Protocol : IProtocol
         // outer layer's recorded defragmentation outcome. Data that is not a slice of the packet's buffers cannot be
         // keyed, so it is rejected up front.
         Packet packet = parentField.Packet;
-        if (!parentField.TryGetEffectLayerKey(data, out int layerKey))
+        if (!parentField.TryGetEffectLayerKey(data, out ulong layerKey))
         {
             return ParseError.Custom(ProtocolName, "Parse data is not a slice of this packet's buffers.");
         }
@@ -597,7 +597,7 @@ public sealed partial class IPv6Protocol : IProtocol
         in MutField parentField,
         ReadOnlyMemory<byte> data,
         in ParseContext context,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         if (data.Length < IPv6Header.HeaderSize)

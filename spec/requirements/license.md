@@ -97,6 +97,18 @@ plugins. The base determines and reports licenses; it judges none.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/LicensePopup.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/LicensePopup.razor.cs) `LicensePopup`, [`NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs) `LicenseEntries.SummaryOf`
+- **REQ-LICENSE-POPUP-FILL** — The license popup shall fill the whole window on a phone (below 744 layout px) and the
+    window less a narrow margin on larger windows, so its list shows cards on a phone and the About table on wide
+    windows; on a phone the popup header shall scroll with the list while Accept stays pinned at the bottom, and the
+    popup shall provide the same text filter as About so entries can be searched before acceptance (narrows
+    REQ-LICENSE-POPUP-ACCEPT, REQ-LICENSE-POPUP-SUMMARY).
+  - **Done when:** At 390 × 844 and 320 × 568 the popup fills the viewport with no outer margin, scrolling moves the
+    header while Accept stays in view, and typing `avalonia` narrows the popup list; at 1440 × 900 and 3840 × 2160 the
+    popup fills the window less its narrow margin, shows the aligned table, and caps opened license text to reading
+    width.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/LicensePopup.razor`](../../NetworkInspector.BaseApp/Components/Shell/LicensePopup.razor) `LicensePopup`, [`NetworkInspector.BaseApp/Styles/overlays.css`](../../NetworkInspector.BaseApp/Styles/overlays.css) `.ni-license-popup`
 - **REQ-LICENSE-LIST** — About shall list every inventory entry grouped by application, components, runtime, assets,
     and plugins (a plugin's dependencies under it); each entry shall show its name, version, license, copyright holder,
     and link, and open on demand to required by and the license text wrapped to the width; where these columns fit, the
@@ -112,6 +124,17 @@ plugins. The base determines and reports licenses; it judges none.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor.cs) `LicenseEntries`
+- **REQ-LICENSE-CARD-FULL** — In the card form of the license list, each card shall show its link at the end of the
+    name's line, and its version, license, and copyright holder in full below the name; text shall wrap to the width and
+    never be cut, each line shall be only as high as its text, and a package name shall wrap after a dot before wrapping
+    inside a word (narrows REQ-LICENSE-LIST).
+  - **Done when:** At 390 × 844 and 320 × 568, in the popup and on About, every card places its link at the end of the
+    name's line and displays version, license, and copyright holder in full without ellipsis or clipping, a dotted
+    package name wraps after a dot rather than mid-word, each fact line is only as tall as its text, and the page does
+    not scroll sideways.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor`](../../NetworkInspector.BaseApp/Components/Shared/LicenseEntries.razor) `LicenseEntries`, [`NetworkInspector.BaseApp/Styles/pages.css`](../../NetworkInspector.BaseApp/Styles/pages.css) `.ni-license-line`
 - **REQ-LICENSE-INVENTORY-BROKEN** — The system shall keep the gate closed and refuse every acceptance when the
     application's own inventory is missing or unreadable, with one Error naming the problem.
   - **Done when:** A test application with a damaged embedded inventory starts; the popup shows the problem, Accept is
@@ -127,19 +150,17 @@ plugins. The base determines and reports licenses; it judges none.
     each opening in place to holder, link, required by, and the license text wrapped to the width; a text field shall
     narrow the list and say how many entries match; an empty value shows as `—`; a long value wraps without widening the
     page; the inventory hash shows once; the address and the page id `licenses` open About at this part.
-  - **State:** retired · **Replaced by:** REQ-LICENSE-LIST · **Why:** owner feedback at Gate B (2026-11-25): names were cut on a phone, the wide line had no headings, and the holder showed only when opened
+  - **State:** retired · **Replaced by:** REQ-LICENSE-LIST · **Why:** names were cut on a narrow viewport, the wide line had no headings, and the holder showed only when opened
 - **REQ-LICENSE-POPUP** — The system shall show, in every window until acceptance, a license popup above everything
     that lists every entry, scrolls, starts with focus on Decline, and offers Accept and Decline; Decline closes it in that
     window only and shows a notice with a way to read the licenses and to reopen the popup.
-  - **State:** retired · **Replaced by:** REQ-LICENSE-POPUP-ACCEPT · **Why:** owner feedback at Gate B (2026-11-25): one button is enough; who does not accept closes the tab or stops the program
+  - **State:** retired · **Replaced by:** REQ-LICENSE-POPUP-ACCEPT · **Why:** one button is enough; closing the tab or stopping the program refuses acceptance
 - **REQ-LICENSE-PAGE** — The system shall offer the base page Licenses, reachable before and after acceptance, listing
     every entry grouped by application, components, runtime, assets, and plugins, with each license text readable.
-  - **State:** retired · **Replaced by:** REQ-LICENSE-PAGE-TABLE · **Why:** the owner found the fields unlabelled and the
-    layout breaking on odd or empty values.
+  - **State:** retired · **Replaced by:** REQ-LICENSE-PAGE-TABLE · **Why:** fields were unlabelled and the layout broke on odd or empty values
 - **REQ-LICENSE-PAGE-TABLE** — The system shall offer the base page Licenses, reachable before and after acceptance,
     listing every entry grouped by application, components, runtime, assets, and plugins, as a table with the column
     headers Name, Version, License, Holder, Link, and Required by that turns into one labelled card per entry where the
     columns do not fit; an empty value shows as `—`, a long value wraps without widening the page, each license text is
     readable and wrapped to the width, and the inventory hash shows once.
-  - **State:** retired · **Replaced by:** REQ-LICENSE-COMPONENTS · **Why:** the owner bundles program information and
-    licenses on About (2026-11-20); the table of 44 entries took about 3,000 px.
+  - **State:** retired · **Replaced by:** REQ-LICENSE-COMPONENTS · **Why:** program information and licenses belong together on About; the table of 44 entries took about 3,000 px

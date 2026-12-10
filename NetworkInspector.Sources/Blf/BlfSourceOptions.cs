@@ -24,6 +24,13 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     private readonly Limit? _LiveMaxChannelNameLength;
     private readonly Limit? _LiveMaxReportedSkips;
 
+    private readonly bool _HasExplicitMaxPreloadSize;
+    private readonly bool _HasExplicitMaxContainerSize;
+    private readonly bool _HasExplicitContainerCacheSize;
+    private readonly bool _HasExplicitMaxParallelDecompressions;
+    private readonly bool _HasExplicitMaxChannelNameLength;
+    private readonly bool _HasExplicitMaxReportedSkips;
+
     /// <summary>Binds the reader to live limits. A missing holder uses the value configured on these options.</summary>
     public Func<LimitDefinition, Limit?> LiveLimits
     {
@@ -114,14 +121,16 @@ public sealed class BlfSourceOptions : IFileSourceOptions
         get => (int)Math.Min(int.MaxValue, ContainerCacheSize.Ceiling);
         init
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            _ContainerCacheSize = LimitValue.Of(value);
+            _ContainerCacheSize = LimitOptionValue.Check(
+                BlfSource.ContainerCacheSizeLimit, LimitValue.Of(value), nameof(CacheBudget));
+            _HasExplicitContainerCacheSize = true;
         }
     }
 
     internal int MaxObjectSize => (int)BlfSource.MaxObjectSizeFor(MaxContainerSize);
     private readonly bool _LegacySize;
-    internal bool ThrowsOnContainerLimit => _LegacySize && _LiveMaxContainerSize is null;
+    internal bool ThrowsOnContainerLimit =>
+        _LegacySize && (_HasExplicitMaxContainerSize || _LiveMaxContainerSize is null);
 
     /// <summary>Legacy size limit in bytes. Zero disables the check.</summary>
     public long MaxUncompressedContainerSize
@@ -136,8 +145,10 @@ public sealed class BlfSourceOptions : IFileSourceOptions
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, Array.MaxLength);
             _LegacySize = true;
             _MaxContainerSize = value == 0 ? LimitValue.Off : LimitValue.Of(value);
+            _HasExplicitMaxContainerSize = true;
         }
     }
 
@@ -147,28 +158,31 @@ public sealed class BlfSourceOptions : IFileSourceOptions
         get => (int)Math.Min(int.MaxValue, MaxParallelDecompressions.Ceiling);
         init
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
-            _MaxParallelDecompressions = LimitValue.Of(value);
+            _MaxParallelDecompressions = LimitOptionValue.Check(
+                BlfSource.MaxParallelDecompressionsLimit, LimitValue.Of(value), nameof(MaxDecompressionConcurrency));
+            _HasExplicitMaxParallelDecompressions = true;
         }
     }
 
     #region Limits
 
-    /// <summary>Backing field of <see cref="MaxPreloadSize"/>; validated by the <c>init</c> accessor.</summary>
-    private readonly long? _LegacyPreloadBudget = PreloadDecision.DefaultMaxPreloadSize;
-
     /// <summary>Legacy preload budget. Null disables preloading.</summary>
     public long? PreloadBudget
     {
-        get => _LegacyPreloadBudget;
+        get => MaxPreloadSize.IsOff
+            ? long.MaxValue
+            : MaxPreloadSize.Ceiling == 0
+                ? null
+                : MaxPreloadSize.Ceiling;
         init
         {
             if (value.HasValue)
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(value.Value);
             }
-            _LegacyPreloadBudget = value;
+
             _MaxPreloadSize = LimitValue.Of(Math.Min(value ?? 0, Array.MaxLength));
+            _HasExplicitMaxPreloadSize = true;
         }
     }
 
@@ -181,19 +195,21 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     /// access); a larger file is memory-mapped, which avoids pinning a large LOH allocation at the cost of additional
     /// I/O
     /// syscalls. A file larger than <see cref="Array.MaxLength"/> is memory-mapped whatever the value
-    /// (<c>PreloadDecision.ShouldPreload</c>). <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/>
+    /// (<c>PreloadDecision.ShouldPreload</c>). <c>0</c> disables preloading; <see cref="LimitValue.Off"/>
     /// preloads every
     /// file that fits one array. Not used by <see cref="BlfStreamSource"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxPreloadSize
     {
-        get => _LiveMaxPreloadSize?.Value
-            ?? _MaxPreloadSize;
+        get => _HasExplicitMaxPreloadSize
+            ? _MaxPreloadSize
+            : _LiveMaxPreloadSize?.Value
+                ?? _MaxPreloadSize;
         init
         {
             _MaxPreloadSize = LimitOptionValue.Check(BlfSource.MaxPreloadSizeLimit, value, nameof(MaxPreloadSize));
-            _LegacyPreloadBudget = value.Ceiling;
+            _HasExplicitMaxPreloadSize = true;
         }
     }
 
@@ -213,10 +229,17 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxContainerSize
     {
-        get => _LiveMaxContainerSize?.Value
-            ?? _MaxContainerSize;
-        init => _MaxContainerSize = LimitOptionValue.Check(BlfSource.MaxContainerSizeLimit, value, nameof(
-            MaxContainerSize));
+        get => _HasExplicitMaxContainerSize
+            ? _MaxContainerSize
+            : _LiveMaxContainerSize?.Value
+                ?? _MaxContainerSize;
+        init
+        {
+            _MaxContainerSize = LimitOptionValue.Check(BlfSource.MaxContainerSizeLimit, value, nameof(
+                MaxContainerSize));
+            _LegacySize = false;
+            _HasExplicitMaxContainerSize = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="ContainerCacheSize"/>; validated by the <c>init</c> accessor.</summary>
@@ -224,19 +247,23 @@ public sealed class BlfSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// Byte budget of the 2Q cache of decompressed containers for random access (limit
-    /// <see cref="BlfSource.ContainerCacheSizeLimit"/>, <c>blf.containerCacheSize</c>, default 32 MiB). <c>0</c> keeps
-    /// no
-    /// container (and no per-thread memo); <see cref="LimitValue.Off"/> keeps containers up to the largest weight of
-    /// the cache
-    /// type, about 2 GiB. Not used by <see cref="BlfStreamSource"/>.
+    /// <see cref="BlfSource.ContainerCacheSizeLimit"/>, <c>blf.containerCacheSize</c>, default 32 MiB, range 0 to 64
+    /// GiB). <c>0</c> keeps no container (and no per-thread memo); <see cref="LimitValue.Off"/> keeps containers up to
+    /// the cache capacity. Not used by <see cref="BlfStreamSource"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue ContainerCacheSize
     {
-        get => _LiveContainerCacheSize?.Value
-            ?? _ContainerCacheSize;
-        init => _ContainerCacheSize = LimitOptionValue.Check(BlfSource.ContainerCacheSizeLimit, value, nameof(
-            ContainerCacheSize));
+        get => _HasExplicitContainerCacheSize
+            ? _ContainerCacheSize
+            : _LiveContainerCacheSize?.Value
+                ?? _ContainerCacheSize;
+        init
+        {
+            _ContainerCacheSize = LimitOptionValue.Check(BlfSource.ContainerCacheSizeLimit, value, nameof(
+                ContainerCacheSize));
+            _HasExplicitContainerCacheSize = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxParallelDecompressions"/>; validated by the <c>init</c>
@@ -256,10 +283,16 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxParallelDecompressions
     {
-        get => _LiveMaxParallelDecompressions?.Value
-            ?? _MaxParallelDecompressions;
-        init => _MaxParallelDecompressions =
-            LimitOptionValue.Check(BlfSource.MaxParallelDecompressionsLimit, value, nameof(MaxParallelDecompressions));
+        get => _HasExplicitMaxParallelDecompressions
+            ? _MaxParallelDecompressions
+            : _LiveMaxParallelDecompressions?.Value
+                ?? _MaxParallelDecompressions;
+        init
+        {
+            _MaxParallelDecompressions = LimitOptionValue.Check(
+                BlfSource.MaxParallelDecompressionsLimit, value, nameof(MaxParallelDecompressions));
+            _HasExplicitMaxParallelDecompressions = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxChannelNameLength"/>; validated by the <c>init</c> accessor.</summary>
@@ -276,10 +309,16 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxChannelNameLength
     {
-        get => _LiveMaxChannelNameLength?.Value
-            ?? _MaxChannelNameLength;
-        init => _MaxChannelNameLength = LimitOptionValue.Check(BlfSource.MaxChannelNameLengthLimit, value, nameof(
-            MaxChannelNameLength));
+        get => _HasExplicitMaxChannelNameLength
+            ? _MaxChannelNameLength
+            : _LiveMaxChannelNameLength?.Value
+                ?? _MaxChannelNameLength;
+        init
+        {
+            _MaxChannelNameLength = LimitOptionValue.Check(BlfSource.MaxChannelNameLengthLimit, value, nameof(
+                MaxChannelNameLength));
+            _HasExplicitMaxChannelNameLength = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxReportedSkips"/>; validated by the <c>init</c> accessor.</summary>
@@ -295,10 +334,16 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxReportedSkips
     {
-        get => _LiveMaxReportedSkips?.Value
-            ?? _MaxReportedSkips;
-        init => _MaxReportedSkips = LimitOptionValue.Check(BlfSource.MaxReportedSkipsLimit, value, nameof(
-            MaxReportedSkips));
+        get => _HasExplicitMaxReportedSkips
+            ? _MaxReportedSkips
+            : _LiveMaxReportedSkips?.Value
+                ?? _MaxReportedSkips;
+        init
+        {
+            _MaxReportedSkips = LimitOptionValue.Check(BlfSource.MaxReportedSkipsLimit, value, nameof(
+                MaxReportedSkips));
+            _HasExplicitMaxReportedSkips = true;
+        }
     }
 
     #endregion

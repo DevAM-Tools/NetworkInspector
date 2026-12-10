@@ -100,6 +100,11 @@ internal sealed class SystemOsNetworkInterfaceProvider : IOsNetworkInterfaceProv
             for (int i = 0; i < unicast.Count; i++)
             {
                 IPAddress ip = unicast[i].Address;
+                if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && ip.ScopeId != 0)
+                {
+                    ip = new IPAddress(ip.GetAddressBytes());
+                }
+
                 addresses.Add(Invariant($"{ip}"));
             }
 

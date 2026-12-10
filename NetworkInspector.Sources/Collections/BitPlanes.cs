@@ -10,8 +10,9 @@ namespace NetworkInspector.Sources.Collections;
 /// </summary>
 /// <remarks>
 /// Stateless; all members are thread-safe. Sums are modulo 2^64 by design: the callers store wrap-around deltas and
-/// rely
-/// on unchecked arithmetic to read every <see cref="long"/> back exactly.
+/// rely on unchecked arithmetic to read every <see cref="long"/> back exactly. Sync:
+/// <c>NetworkInspector.Sessions/NetworkInspector.Sessions.csproj</c> (link-compiled into
+/// <c>NetworkInspector.Sessions</c>).
 /// </remarks>
 internal static class BitPlanes
 {
@@ -91,7 +92,7 @@ internal static class BitPlanes
         ulong sum = 0;
         for (int bit = 0; bit < planes.Length; bit++)
         {
-            sum += unchecked((ulong)BitOperations.PopCount(planes[bit] & laneMask) << bit);
+            sum = unchecked(sum + ((ulong)BitOperations.PopCount(planes[bit] & laneMask) << bit));
         }
 
         return sum;
@@ -110,8 +111,8 @@ internal static class BitPlanes
         for (int bit = 0; bit < planes.Length; bit++)
         {
             ulong plane = planes[bit];
-            sumA += unchecked((ulong)BitOperations.PopCount(plane & maskA) << bit);
-            second += unchecked((ulong)BitOperations.PopCount(plane & maskB) << bit);
+            sumA = unchecked(sumA + ((ulong)BitOperations.PopCount(plane & maskA) << bit));
+            second = unchecked(second + ((ulong)BitOperations.PopCount(plane & maskB) << bit));
         }
 
         sumB = second;

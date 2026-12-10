@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Objects;
@@ -712,6 +712,21 @@ internal static class CanParser
                     return false;
                 }
 
+                // Mirror _TryParseNestedClassicOrFdFromCanXl's length validation for nested classic non-RTR frames so
+                // truncated nested classic frames are rejected during scanning rather than indexed as ghost frames.
+                uint xlFlags = BinaryPrimitives.ReadUInt32LittleEndian(payload[48..]);
+                if ((xlFlags & BlfConstants.BlfCanXlFlagXlf) == 0
+                    && (xlFlags & BlfConstants.BlfCanXlFlagFdf) == 0
+                    && (xlFlags & BlfConstants.BlfCanXlFlagRemoteFrame) == 0)
+                {
+                    int nestedClassicLen = Math.Min(
+                        (int)BinaryPrimitives.ReadUInt16LittleEndian(payload[20..]), _CanMaxDataLength);
+                    if (payload.Length < BlfConstants.CanXlChannelFrameHeaderSize + nestedClassicLen)
+                    {
+                        return false;
+                    }
+                }
+
                 channel = payload[0];
                 return true;
 
@@ -904,15 +919,21 @@ internal static class CanParser
             return true;
         }
 
-        if ((flags & BlfConstants.BlfCanXlFlagRemoteFrame) != 0)
+        // Preserve the requested length in byte 4 for RTR frames (matching Type 1/100/101), while omitting data bytes.
+        bool isRemote = (flags & BlfConstants.BlfCanXlFlagRemoteFrame) != 0;
+        byte requestedLen = (byte)Math.Min(actualDataLen, _CanMaxDataLength);
+        if (isRemote)
         {
             socketCanId |= BlfConstants.SocketCanRtr;
             actualDataLen = 0;
         }
+        else
+        {
+            actualDataLen = requestedLen;
+        }
 
         // Same captured-length rule as Type 1: 8 plus the data bytes. A declared length
         // that overruns the payload is a failure, not a zero-padded 16-byte buffer.
-        actualDataLen = Math.Min(actualDataLen, _CanMaxDataLength);
         if (payload.Length < BlfConstants.CanXlChannelFrameHeaderSize + actualDataLen)
         {
             frame = default;
@@ -923,7 +944,7 @@ internal static class CanParser
         Memory<byte> buffer = FrameSlabAllocator.RentZeroed(slabs, 8 + actualDataLen);
         Span<byte> classic = buffer.Span;
         BinaryPrimitives.WriteUInt32BigEndian(classic, socketCanId);
-        classic[BlfConstants.SocketCanLenOffset] = (byte)actualDataLen;
+        classic[BlfConstants.SocketCanLenOffset] = requestedLen;
         if (actualDataLen > 0)
         {
             payload.Slice(BlfConstants.CanXlChannelFrameHeaderSize, actualDataLen).CopyTo(classic[8..]);

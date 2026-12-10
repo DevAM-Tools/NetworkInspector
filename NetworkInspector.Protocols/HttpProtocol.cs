@@ -412,7 +412,7 @@ public sealed partial class HttpProtocol : IProtocol
 
         bool tracked = TcpProtocol.TryGetCurrentStream(parentField.Packet.Id, out uint stream, out bool forward,
             out bool replay);
-        if (tracked && parentField.TryGetEffectLayerKey(data, out int key))
+        if (tracked && parentField.TryGetEffectLayerKey(data, out ulong key))
         {
             int packetId = parentField.Packet.Id.Value;
             bool upgraded = replay ? _WebSocketUnits.TryGet(packetId, key, out _) : _UpgradedStreams.Contains(stream);

@@ -18,18 +18,35 @@ internal static class InterfaceSanitizer
 
     #region Sanitization and selector helpers
 
+    /// <summary>Fallback placeholder substituted when an untrusted string consists solely of control or bidi
+    /// characters.</summary>
+    internal const string InvalidFallback = "<invalid>";
+
+    /// <summary>Returns <see langword="true"/> when <paramref name="ch"/> is a Unicode control character,
+    /// line/paragraph separator (<c>U+2028</c>/<c>U+2029</c>), or directional formatting control.</summary>
+    /// <param name="ch">UTF-16 code unit to inspect.</param>
+    /// <returns><see langword="true"/> when <paramref name="ch"/> must be replaced before display.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool _IsUnsafeDisplayChar(char ch) =>
+        char.IsControl(ch)
+        || ch is '\u2028' or '\u2029' or '\u061C' or '\u200E' or '\u200F'
+        || (ch >= '\u202A' && ch <= '\u202E')
+        || (ch >= '\u2066' && ch <= '\u2069');
+
     /// <summary>
-    /// Replaces all Unicode control characters (including CR, LF, tab, and ANSI ESC) with single spaces so untrusted
-    /// driver metadata stays single-line and satisfies <see cref="NameValidation.IsValidUiName"/>.
+    /// Replaces all Unicode control characters (including CR, LF, tab, ANSI ESC), <c>U+2028</c>/<c>U+2029</c>, and
+    /// directional formatting controls with single spaces so untrusted driver metadata stays single-line and satisfies
+    /// <see cref="NameValidation.IsValidUiName"/>.
     /// </summary>
     /// <param name="raw">Untrusted raw text from OS or native capture metadata.</param>
     /// <returns>Sanitized single-line text, or <see langword="null"/> when empty or whitespace-only.</returns>
     internal static string? SanitizeText(string? raw)
     {
-        // Security: Threat = terminal escape injection (ANSI ESC / CRLF spoofing) and invalid FrameInterfaceRegistry
-        // names from hostile USB/virtual adapter descriptions. Mitigation = replace every char.IsControl character
-        // with a space and reject whitespace-only strings. Rejected alternative = passing raw driver strings directly.
-        // Residual risk = non-control printable Unicode characters remain visible as intended for localized NIC names.
+        // Security: Threat = terminal escape injection (ANSI ESC / CRLF spoofing) and bidi spoofing from hostile
+        // USB/virtual adapter descriptions. Mitigation = replace every control, line/paragraph separator, and bidi
+        // formatting character with a space and reject whitespace-only strings. Rejected alternative = passing raw
+        // driver strings directly. Residual risk = non-control printable Unicode characters remain visible for
+        // localized NIC names.
         if (string.IsNullOrWhiteSpace(raw))
         {
             return null;
@@ -38,7 +55,7 @@ internal static class InterfaceSanitizer
         bool needsReplacement = false;
         for (int i = 0; i < raw.Length; i++)
         {
-            if (char.IsControl(raw[i]))
+            if (_IsUnsafeDisplayChar(raw[i]))
             {
                 needsReplacement = true;
                 break;
@@ -58,7 +75,7 @@ internal static class InterfaceSanitizer
             for (int i = 0; i < source.Length; i++)
             {
                 char ch = source[i];
-                span[i] = char.IsControl(ch)
+                span[i] = _IsUnsafeDisplayChar(ch)
                     ? ' '
                     : ch;
             }
@@ -132,7 +149,7 @@ internal static class InterfaceSanitizer
 
         string? sanitized = SanitizeText(deviceName);
         return sanitized
-            ?? deviceName;
+            ?? InvalidFallback;
     }
 
     /// <summary>

@@ -39,6 +39,7 @@ internal sealed class FragmentReassemblerTests
         reassembler.Add(new IntKey(key), offset, more, data, contributor);
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-STOR-AT")]
     public async Task ReplacementAtCapacityChargesOnlyNewBytes()
     {
         FragmentReassembler<IntKey> owner = new(FragmentReassemblyOptions.IPv4 with { MaxBufferedBytes = 16 });
@@ -137,6 +138,7 @@ internal sealed class FragmentReassemblerTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-PEND-ABOVE")]
     public async Task EvictedCountIncrementsWhenCapacityReached()
     {
         FragmentReassembler<IntKey> d = _Ipv4();
@@ -171,6 +173,7 @@ internal sealed class FragmentReassemblerTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-FRAG-DISCARDS")]
     public async Task OversizeNonTerminalIsRefusedWithoutCreatingBuffer()
     {
         FragmentReassembler<IntKey> d = _Ipv4();
@@ -242,6 +245,7 @@ internal sealed class FragmentReassemblerTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-FRAG-OVERLAP")]
     public async Task Ipv6OverlapDiscardsTheDatagram()
     {
         FragmentReassembler<IntKey> d = new(FragmentReassemblyOptions.IPv6);

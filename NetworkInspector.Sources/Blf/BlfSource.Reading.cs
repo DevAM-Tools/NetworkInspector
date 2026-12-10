@@ -98,8 +98,23 @@ public sealed partial class BlfSource
 
         lock (_ContainerCacheLock)
         {
-            _CurrentCache.Put(containerFileOffset, decoded);
+            _PutIntoCacheIfEligible(containerFileOffset, decoded);
         }
+    }
+
+    /// <summary>
+    /// Inserts <paramref name="decoded"/> into <see cref="_CurrentCache"/> only when its byte size fits within
+    /// <see cref="BlfSourceOptions.ContainerCacheSize"/>. Caller holds <see cref="_ContainerCacheLock"/>.
+    /// </summary>
+    private void _PutIntoCacheIfEligible(long containerFileOffset, byte[] decoded)
+    {
+        LimitValue budget = _Options.ContainerCacheSize;
+        if (!budget.IsOff && decoded.Length > budget.Value)
+        {
+            return;
+        }
+
+        _CurrentCache.Put(containerFileOffset, decoded);
     }
 
     /// <summary>
@@ -192,14 +207,14 @@ public sealed partial class BlfSource
         if (location.ObjectOffset >= 0)
         {
             // The container of the previous id of this call is reused without any lookup; another one is fetched.
-            byte[] containerData = state.ContainerData is { } held && state.ContainerOffset == location.ContainerOffset
+            byte[]? containerData = state.ContainerData is { } held && state.ContainerOffset == location.ContainerOffset
                 ? held
                 : _GetContainerDataMemoized(location.ContainerOffset, cancellationToken);
             state.ContainerOffset = location.ContainerOffset;
-            state.ContainerData = containerData.Length == 0
-                ? null
-                : containerData;
-            if (containerData.Length == 0 || location.ObjectOffset > containerData.Length)
+            state.ContainerData = containerData is { Length: > 0 }
+                ? containerData
+                : null;
+            if (containerData is null || containerData.Length == 0 || location.ObjectOffset > containerData.Length)
             {
                 return null;
             }
@@ -209,7 +224,7 @@ public sealed partial class BlfSource
                 .Length)
             {
                 byte[]? stitched = _TryMaterializeSpanningObject(
-                    location.ContainerOffset, location.ObjectOffset, location.ObjectLength,
+                    location.ContainerOffset, containerData, location.ObjectOffset, location.ObjectLength,
                     frameIndex, randomAccess: true, reportErrors: false, cancellationToken);
                 if (stitched is null)
                 {
@@ -364,10 +379,10 @@ public sealed partial class BlfSource
         if (location.ObjectOffset >= 0)
         {
             // Container object: get decompressed container data
-            byte[] containerData = _GetContainerData(location.ContainerOffset, frameIndex, cancellationToken);
-            if (containerData.Length == 0)
+            byte[]? containerData = _GetContainerData(location.ContainerOffset, frameIndex, cancellationToken);
+            if (containerData is null || containerData.Length == 0)
             {
-                // Error already reported in _GetContainerData
+                // Error already reported in _GetContainerData (or container is empty)
                 return null;
             }
 
@@ -387,7 +402,7 @@ public sealed partial class BlfSource
                 .Length)
             {
                 byte[]? stitched = _TryMaterializeSpanningObject(
-                    location.ContainerOffset, location.ObjectOffset, location.ObjectLength,
+                    location.ContainerOffset, containerData, location.ObjectOffset, location.ObjectLength,
                     frameIndex, randomAccess: false, reportErrors: true, cancellationToken);
                 if (stitched is null)
                 {
@@ -481,39 +496,52 @@ public sealed partial class BlfSource
     /// way, until that thread's next lookup of another container (or <see cref="Dispose"/> on the same thread); with
     /// <see cref="BlfSourceOptions.CacheBudget"/> 0 nothing is retained, so no memo is used.
     /// </remarks>
-    private byte[] _GetContainerDataMemoized(long containerFileOffset, CancellationToken cancellationToken)
+    private byte[]? _GetContainerDataMemoized(long containerFileOffset, CancellationToken cancellationToken)
     {
-        if (_Options.CacheBudget == 0)
+        LimitValue cacheBudget = _Options.ContainerCacheSize;
+        if (!cacheBudget.IsOff && cacheBudget.Value == 0)
         {
             return _TryGetContainerData(containerFileOffset, cancellationToken);
         }
 
         ContainerMemo? memo = _Memo;
-        if (memo is not null && memo.Owner == _MemoOwner && memo.Offset == containerFileOffset && memo
-            .Data is { } memoized)
+        if (memo is not null
+            && memo.Owner == _MemoOwner
+            && memo.Offset == containerFileOffset
+            && memo.Data is not null
+            && memo.Data.TryGetTarget(out byte[]? memoized))
         {
             return memoized;
         }
 
-        byte[] data = _TryGetContainerData(containerFileOffset, cancellationToken);
-        if (data.Length != 0)
+        byte[]? data = _TryGetContainerData(containerFileOffset, cancellationToken);
+        if (data is { Length: > 0 } && (cacheBudget.IsOff || data.Length <= cacheBudget.Value))
         {
             memo ??= _Memo = new();
             memo.Owner = _MemoOwner;
             memo.Offset = containerFileOffset;
-            memo.Data = data;
+            if (memo.Data is null)
+            {
+                memo.Data = new WeakReference<byte[]>(data);
+            }
+            else
+            {
+                memo.Data.SetTarget(data);
+            }
         }
 
         return data;
     }
 
-    /// <summary>The last container one thread read by id: source id, container file offset, decompressed
-    /// bytes.</summary>
+    /// <summary>
+    /// The last container one thread read by id: source id, container file offset, and a weak reference to the
+    /// decompressed bytes so the per-thread memo never pins containers past cache eviction or <see cref="Dispose"/>.
+    /// </summary>
     private sealed class ContainerMemo
     {
         public long Owner;
         public long Offset;
-        public byte[]? Data;
+        public WeakReference<byte[]>? Data;
     }
 
     /// <summary>
@@ -544,7 +572,7 @@ public sealed partial class BlfSource
     /// time across all container offsets. Waiting threads do not hold a semaphore slot.
     /// </para>
     /// </remarks>
-    private byte[] _TryGetContainerData(long containerFileOffset, CancellationToken cancellationToken = default)
+    private byte[]? _TryGetContainerData(long containerFileOffset, CancellationToken cancellationToken = default)
     {
         ContainerDecompressionWork work;
         bool isWinner;
@@ -593,9 +621,9 @@ public sealed partial class BlfSource
             }
 
             // Winner failed. The failure was already counted by the winner thread.
-            // Return [] without double-counting; the caller will treat a missing container
+            // Return null without double-counting; the caller will treat a missing container
             // the same way it would treat any other decompression failure.
-            return [];
+            return null;
         }
 
         // Winner path: read headers, acquire semaphore, decompress.
@@ -676,7 +704,7 @@ public sealed partial class BlfSource
 
         if (decompressed is null)
         {
-            return [];
+            return null;
         }
 
         return decompressed;
@@ -700,7 +728,7 @@ public sealed partial class BlfSource
     /// this path waits and then calls <see cref="_HandleSkip"/> if the other thread failed.
     /// </para>
     /// </remarks>
-    private byte[] _GetContainerData(long containerFileOffset, int frameIndex, CancellationToken cancellationToken =
+    private byte[]? _GetContainerData(long containerFileOffset, int frameIndex, CancellationToken cancellationToken =
         default)
     {
         // Sequential fast path: the scanner just decoded this container; no lock, no second inflate.
@@ -766,7 +794,7 @@ public sealed partial class BlfSource
                         ? "OutOfMemoryException"
                         : work.Error?.Message ?? "unknown error"),
             });
-            return [];
+            return null;
         }
 
         // Winner path: read headers, acquire semaphore, decompress.
@@ -854,7 +882,7 @@ public sealed partial class BlfSource
 
         if (decompressed is null)
         {
-            return [];
+            return null;
         }
 
         return _HoldSequentialContainer(containerFileOffset, decompressed);
@@ -884,7 +912,7 @@ public sealed partial class BlfSource
                 {
                     // Hand the bytes over first: if the cache refuses them, the waiters still get the result.
                     work.Result = decompressed;
-                    _CurrentCache.Put(containerFileOffset, decompressed);
+                    _PutIntoCacheIfEligible(containerFileOffset, decompressed);
                 }
                 else
                 {
@@ -928,6 +956,7 @@ public sealed partial class BlfSource
     /// </remarks>
     private byte[]? _TryMaterializeSpanningObject(
         long firstContainerOffset,
+        byte[] firstContainerData,
         int objectOffset,
         int objectLength,
         int frameIndex,
@@ -951,19 +980,24 @@ public sealed partial class BlfSource
             return null;
         }
 
-        byte[] result = new byte[objectLength];
+        // Every byte up to objectLength is overwritten before the array is returned; on early failure the array is
+        // discarded unexposed.
+        byte[] result = GC.AllocateUninitializedArray<byte>(objectLength);
         int filled = 0;
         long containerOffset = firstContainerOffset;
         int skipInContainer = objectOffset;
+        byte[]? currentDecoded = firstContainerData;
 
         while (filled < objectLength)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            byte[] decoded = randomAccess
-                ? _TryGetContainerData(containerOffset, cancellationToken)
-                : _GetContainerData(containerOffset, frameIndex, cancellationToken);
-            if (decoded.Length == 0)
+            byte[]? decoded = currentDecoded
+                ?? (randomAccess
+                    ? _TryGetContainerData(containerOffset, cancellationToken)
+                    : _GetContainerData(containerOffset, frameIndex, cancellationToken));
+            currentDecoded = null;
+            if (decoded is null)
             {
                 return null;
             }
@@ -984,10 +1018,14 @@ public sealed partial class BlfSource
                 return null;
             }
 
-            ReadOnlySpan<byte> slice = decoded.AsSpan(skipInContainer);
-            int copy = Math.Min(slice.Length, objectLength - filled);
-            slice[..copy].CopyTo(result.AsSpan(filled));
-            filled += copy;
+            if (decoded.Length > skipInContainer)
+            {
+                ReadOnlySpan<byte> slice = decoded.AsSpan(skipInContainer);
+                int copy = Math.Min(slice.Length, objectLength - filled);
+                slice[..copy].CopyTo(result.AsSpan(filled));
+                filled += copy;
+            }
+
             skipInContainer = 0;
 
             if (filled >= objectLength)
@@ -1194,14 +1232,23 @@ public sealed partial class BlfSource
             return false;
         }
 
-        if (fullObjectData.Length <= containerPayloadOffset)
+        if (fullObjectData.Length < containerPayloadOffset)
         {
             errorKind = FrameReadErrorKind.CorruptedBlock;
             errorMessage = Invariant($"Container at offset {containerFileOffset} has no payload data.");
             return false;
         }
 
-        payloadData = fullObjectData[containerPayloadOffset..];
+        if (fullObjectData.Length == containerPayloadOffset && containerHeader.UncompressedSize > 0)
+        {
+            errorKind = FrameReadErrorKind.CorruptedBlock;
+            errorMessage = Invariant($"Container at offset {containerFileOffset} has no payload data.");
+            return false;
+        }
+
+        payloadData = fullObjectData.Length > containerPayloadOffset
+            ? fullObjectData[containerPayloadOffset..]
+            : ReadOnlySpan<byte>.Empty;
         compressionMethod = containerHeader.CompressionMethod;
         uncompressedSize = containerHeader.UncompressedSize;
         errorKind = FrameReadErrorKind.Other;

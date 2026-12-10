@@ -27,27 +27,6 @@ internal static class PreloadDecision
 
     #region Public API
 
-
-    /// <summary>
-    /// Returns true when a file of <paramref name="fileSize"/> bytes is loaded into one array: the budget is set,
-    /// the file fits the budget, and it fits a .NET array (<see cref="Array.MaxLength"/>). A larger file uses the
-    /// mapped/disk backend even with <c>PreloadBudget = long.MaxValue</c> instead of failing in
-    /// <see cref="File.ReadAllBytes(string)"/>.
-    /// </summary>
-    /// <param name="fileSize">File size in bytes.</param>
-    /// <param name="preloadBudget">The <c>PreloadBudget</c> option; null means "never preload".</param>
-    /// <remarks>
-    /// The <see cref="Array.MaxLength"/> cap is a hard limit of the format of the in-memory path (one <c>byte[]</c>
-    /// holds
-    /// the file and offsets into it are <c>int</c>), not a tuning value: no budget can lift it. The budget itself is a
-    /// caller-chosen memory trade-off (see the options of each source). Callers pass the size of the file they hold
-    /// open.
-    /// </remarks>
-    internal static bool ShouldPreload(long fileSize, long? preloadBudget) =>
-        preloadBudget.HasValue && fileSize <= Math.Min(preloadBudget.Value, Array.MaxLength);
-
-
-
     /// <summary>
     /// Declares the <c>maxPreloadSize</c> limit of one source kind, with the range and the texts every kind shares.
     /// </summary>
@@ -95,7 +74,7 @@ internal static class PreloadDecision
     /// no limit hit: nothing is refused, so nothing is reported. Callers pass the size of the file they hold open.
     /// </remarks>
     internal static bool ShouldPreload(long fileSize, LimitValue maxPreloadSize) =>
-        fileSize <= Math.Min(maxPreloadSize.Ceiling, Array.MaxLength);
+        maxPreloadSize.Ceiling > 0 && fileSize <= Math.Min(maxPreloadSize.Ceiling, Array.MaxLength);
 
     #endregion
 }

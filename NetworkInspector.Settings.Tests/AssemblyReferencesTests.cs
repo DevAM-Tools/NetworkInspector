@@ -9,7 +9,7 @@ internal sealed class AssemblyReferencesTests
 {
     #region Referenced assemblies
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-STANDALONE")]
     public async Task TheSettingsAssemblyReferencesOnlyTheRuntimeTheInvariantStringHelperAndTheLimitsLibrary()
     {
         string[] names = [.. typeof(SettingsManager).Assembly.GetReferencedAssemblies().Select(reference => reference

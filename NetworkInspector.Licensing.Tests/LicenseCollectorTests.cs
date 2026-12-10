@@ -249,10 +249,11 @@ internal sealed class LicenseCollectorTests
     }
 
     [Test]
-    public async Task ACompoundExpressionHasNoStandardTextAndReportsTextUnknown()
+    public async Task ACompoundExpressionWithAnUnknownTemplateReportsTextUnknown()
     {
         using CollectorWorld world = new();
-        world.Package("Dual", "1.0.0", "<license type=\"expression\">MIT OR Apache-2.0</license><copyright>Copyright (c) Dual</copyright>")
+        world.Package("Dual", "1.0.0",
+            "<license type=\"expression\">MIT OR Custom-Unknown</license><copyright>Copyright (c) Dual</copyright>")
             .Direct("Dual");
 
         CollectorRun run = world.Run();
@@ -367,9 +368,10 @@ internal sealed class LicenseCollectorTests
     public async Task RuntimeEntriesOnlyForAnApplication()
     {
         using CollectorWorld world = new();
-        RuntimeFramework core = new("Microsoft.NETCore.App", "10.0");
+        RuntimeFrameworkArg core = new("Microsoft.NETCore.App", "10.0");
 
-        CollectorRun application = world.Run(LicenseEntryKind.Application, core, new RuntimeFramework("Microsoft.AspNetCore.App", "10.0"));
+        CollectorRun application = world.Run(LicenseEntryKind.Application, core,
+            new RuntimeFrameworkArg("Microsoft.AspNetCore.App", "10.0"));
         CollectorRun component = world.Run(LicenseEntryKind.Component, core);
 
         await Assert.That(_Names(application)).IsEquivalentTo(
@@ -383,7 +385,7 @@ internal sealed class LicenseCollectorTests
     public async Task AnIndependentFrameworkNeedsVersionSpecificFacts()
     {
         using CollectorWorld world = new();
-        RuntimeFramework framework = new("Example.Runtime", "2.7");
+        RuntimeFrameworkArg framework = new("Example.Runtime", "2.7");
         CollectorRun missing = world.Run(LicenseEntryKind.Application, framework);
         await Assert.That(missing.Errors).Contains("NILIC001");
         world.OverridesJson = """
@@ -453,6 +455,8 @@ internal sealed class LicenseCollectorTests
     public async Task AWrongHeaderOrAnUnknownLineKindIsReported()
     {
         using CollectorWorld world = new();
+        _ = world.Run();
+        string assets = Path.Join(world.Root, "app", "project.assets.json");
         string wrongHeader = Path.Join(world.Root, "wrong.tsv");
         File.WriteAllLines(wrongHeader, ["#ni-license-facts 2", "self\ta\tb\tc\td\te\tf\tg"]);
         string unknownKind = Path.Join(world.Root, "unknown.tsv");
@@ -460,19 +464,32 @@ internal sealed class LicenseCollectorTests
         string assetKind = Path.Join(world.Root, "assets-bad.tsv");
         File.WriteAllLines(assetKind, ["#ni-license-assets 1", "font\tx\ty\tz\tw\tv\tu"]);
 
-        bool header = FactsFiles.TryReadFacts(wrongHeader, out _, out string? headerProblem);
-        bool kind = FactsFiles.TryReadFacts(unknownKind, out _, out string? kindProblem);
-        bool asset = FactsFiles.TryReadAssets(assetKind, out _, out string? assetProblem);
-        bool missing = FactsFiles.TryReadFacts(Path.Join(world.Root, "none.tsv"), out _, out string? missingProblem);
+        using StringWriter badInputs = new();
+        int badExit = LicenseBuildCli.Run(
+            [
+                "collect", "--assets", assets, "--tfm", "net10.0", "--packages", world.Packages,
+                "--kind", "Component", "--self", wrongHeader, "--projects", unknownKind,
+                "--assets-list", assetKind, "--texts", CollectorWorld.Texts, "--out", world.Output,
+            ],
+            badInputs);
 
-        await Assert.That(header).IsFalse();
-        await Assert.That(headerProblem).IsEqualTo(wrongHeader + " line 1: the header is not '#ni-license-facts 1'.");
-        await Assert.That(kind).IsFalse();
-        await Assert.That(kindProblem).IsEqualTo(unknownKind + " line 2: unknown line kind 'bogus'.");
-        await Assert.That(asset).IsFalse();
-        await Assert.That(assetProblem).IsEqualTo(assetKind + " line 2: unknown line kind 'font'.");
-        await Assert.That(missing).IsFalse();
-        await Assert.That(missingProblem!).EndsWith("none.tsv: the file was not found.");
+        using StringWriter missingSelf = new();
+        int missingExit = LicenseBuildCli.Run(
+            [
+                "collect", "--assets", assets, "--tfm", "net10.0", "--packages", world.Packages,
+                "--kind", "Component", "--self", Path.Join(world.Root, "none.tsv"),
+                "--projects", Path.Join(world.Root, "projects.tsv"),
+                "--texts", CollectorWorld.Texts, "--out", world.Output,
+            ],
+            missingSelf);
+
+        await Assert.That(badExit).IsEqualTo(1);
+        await Assert.That(badInputs.ToString())
+            .Contains(wrongHeader + " line 1: the header is not '#ni-license-facts 1'.");
+        await Assert.That(badInputs.ToString()).Contains(unknownKind + " line 2: unknown line kind 'bogus'.");
+        await Assert.That(badInputs.ToString()).Contains(assetKind + " line 2: unknown line kind 'font'.");
+        await Assert.That(missingExit).IsEqualTo(1);
+        await Assert.That(missingSelf.ToString()).Contains("none.tsv: the file was not found.");
     }
 
     [Test]
@@ -501,45 +518,232 @@ internal sealed class LicenseCollectorTests
         _ = world.Run();
         string assets = Path.Join(world.Root, "app", "project.assets.json");
         File.WriteAllText(assets, """{"targets":{"net10.0":{}}}""");
-        CollectOptions options = new(assets, "net10.0", null, world.Packages, LicenseEntryKind.Component,
-            Path.Join(world.Root, "self.tsv"), Path.Join(world.Root, "projects.tsv"), null, null, CollectorWorld.Texts, [], world.Output);
         using StringWriter errors = new();
-        int exit = LicenseCollector.Run(options, errors);
+        int exit = LicenseBuildCli.Run(
+            [
+                "collect", "--assets", assets, "--tfm", "net10.0", "--packages", world.Packages,
+                "--kind", "Component", "--self", Path.Join(world.Root, "self.tsv"),
+                "--projects", Path.Join(world.Root, "projects.tsv"), "--texts", CollectorWorld.Texts,
+                "--out", world.Output,
+            ],
+            errors);
         await Assert.That(exit).IsEqualTo(1);
         await Assert.That(errors.ToString()).Contains(assets + ": unexpected content");
         await Assert.That(File.Exists(world.Output)).IsFalse();
     }
 
-    [Test]
-    public async Task ContainmentUsesTheLocationOfTheOpenFile()
+    [Test, Property("Card", "TEST-LICENSING-BUILD-CONFINEMENT")]
+    public async Task ContainmentAcceptsJunctionedPackagesRootAndRefusesEscapingJunction()
     {
         using CollectorWorld world = new();
-        string path = Path.Join(world.Root, "notice.txt");
-        File.WriteAllText(path, "notice");
-        using FileStream file = File.OpenRead(path);
-        await Assert.That(ConfinedFile.IsInside(file, world.Root)).IsTrue();
-        await Assert.That(ConfinedFile.IsInside(file, world.Packages)).IsFalse();
+        string linkedRoot = Path.Join(world.Root, "linked-packages");
+        try
+        {
+            await Assert.That(DirectoryLinkHelper.TryCreate(linkedRoot, world.Packages)).IsTrue();
+
+            world.Package("InsidePkg", "1.0.0", "<license type=\"file\">LICENSE.txt</license><copyright>C</copyright>")
+                .Direct("InsidePkg");
+            await File.WriteAllTextAsync(Path.Join(world.PackageFolder("InsidePkg", "1.0.0"), "LICENSE.txt"),
+                "Valid text inside junctioned root");
+            world.PackagesRootOverride = linkedRoot;
+
+            CollectorRun okRun = world.Run();
+
+            await Assert.That(okRun.ExitCode).IsEqualTo(0).Because(okRun.Errors);
+            await Assert.That(okRun.Inventory!.Entries.Single(static entry => entry.Name == "InsidePkg").Text)
+                .IsEqualTo("Valid text inside junctioned root");
+
+            // Now add a junctioned subfolder inside the package pointing outside the package folder.
+            string outside = Path.Join(world.Root, "secret-dir");
+            _ = Directory.CreateDirectory(outside);
+            await File.WriteAllTextAsync(Path.Join(outside, "secret.txt"), "top secret");
+            using CollectorWorld escapeWorld = new();
+            escapeWorld.Package("EscapePkg", "1.0.0",
+                "<license type=\"file\">sub/secret.txt</license><copyright>C</copyright>").Direct("EscapePkg");
+            string subLink = Path.Join(escapeWorld.PackageFolder("EscapePkg", "1.0.0"), "sub");
+            try
+            {
+                await Assert.That(DirectoryLinkHelper.TryCreate(subLink, outside)).IsTrue();
+
+                CollectorRun escapeRun = escapeWorld.Run();
+
+                await Assert.That(escapeRun.ExitCode).IsEqualTo(1);
+                await Assert.That(escapeRun.Errors).Contains("NILIC002");
+                await Assert.That(escapeRun.Errors).Contains("leaves its permitted folder.");
+            }
+            finally
+            {
+                if (Directory.Exists(subLink))
+                {
+                    Directory.Delete(subLink, recursive: false);
+                }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(linkedRoot))
+            {
+                Directory.Delete(linkedRoot, recursive: false);
+            }
+        }
     }
 
-    /// <summary>
-    /// On Windows the permitted folder may be spelled in another letter case than the file system stores (a Git Bash
-    /// working
-    /// directory gives <c>e:\</c>, the handle reports <c>E:\</c>); the file is still inside. Other systems compare
-    /// ordinally.
-    /// </summary>
-    /// <returns>A task that completes when all assertions pass.</returns>
     [Test]
-    public async Task ContainmentIgnoresLetterCaseOnWindowsOnly()
+    public async Task ContainmentAcceptsFlippedCaseRootOnWindows()
     {
         using CollectorWorld world = new();
-        string path = Path.Join(world.Root, "notice.txt");
-        File.WriteAllText(path, "notice");
-        using FileStream file = File.OpenRead(path);
-        string flipped = _FlipCase(world.Root);
+        world.Package("CasePkg", "1.0.0", "<license type=\"file\">LICENSE.txt</license><copyright>C</copyright>")
+            .Direct("CasePkg");
+        await File.WriteAllTextAsync(Path.Join(world.PackageFolder("CasePkg", "1.0.0"), "LICENSE.txt"),
+            "Package license text");
+        world.PackagesRootOverride = OperatingSystem.IsWindows()
+            ? _FlipCase(world.Packages)
+            : world.Packages;
 
-        bool inside = ConfinedFile.IsInside(file, flipped);
+        CollectorRun run = world.Run();
 
-        await Assert.That(inside).IsEqualTo(OperatingSystem.IsWindows());
+        await Assert.That(run.ExitCode).IsEqualTo(0).Because(run.Errors);
+        await Assert.That(run.Inventory!.Entries.Single(static entry => entry.Name == "CasePkg").Text)
+            .IsEqualTo("Package license text");
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-BUILD-CONFINEMENT")]
+    public async Task PackagePathEscapeIsRefused()
+    {
+        using CollectorWorld world = new();
+        string outside = Path.Join(world.Root, "outside-pkg");
+        _ = Directory.CreateDirectory(outside);
+        await File.WriteAllTextAsync(Path.Join(outside, "evil.nuspec"),
+            "<package><metadata><license type=\"expression\">MIT</license><copyright>C</copyright></metadata></package>");
+        world.Package("Evil", "1.0.0", string.Empty, packagePathOverride: "../outside-pkg").Direct("Evil");
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Errors).Contains("NILIC003");
+        await Assert.That(run.Errors).Contains("package folder of Evil 1.0.0 not found");
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-BUILD-CONFINEMENT")]
+    public async Task PackageInputsFileIsNotWrittenWhenCollectionFails()
+    {
+        using CollectorWorld world = new();
+        string inputsFile = Path.Join(world.Root, "obj", "package-inputs.txt");
+        world.PackageInputsFile = inputsFile;
+        world.Package("BadLink", "1.0.0", "<license type=\"file\">LICENSE.txt</license><copyright>C</copyright>")
+            .Direct("BadLink");
+        await File.WriteAllTextAsync(Path.Join(world.PackageFolder("BadLink", "1.0.0"), "LICENSE.txt"), "   \r\n\t  ");
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Errors).Contains("the text is empty.");
+        await Assert.That(File.Exists(inputsFile)).IsFalse();
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-BUILD-OVERRIDES")]
+    public async Task BlankAndNoOpOverridesAreRefused()
+    {
+        using CollectorWorld blankWorld = new();
+        blankWorld.OverridesJson = """
+            {"formatVersion":1,"overrides":[{"name":"Pkg","version":"1.0","license":"   ","holder":null,"textFile":null,"link":null}]}
+            """;
+        CollectorRun blankRun = blankWorld.Run();
+
+        using CollectorWorld noopWorld = new();
+        noopWorld.OverridesJson = """
+            {"formatVersion":1,"overrides":[{"name":"Pkg","version":"1.0","license":null,"holder":null,"textFile":null,"link":null}]}
+            """;
+        CollectorRun noopRun = noopWorld.Run();
+
+        await Assert.That(blankRun.ExitCode).IsEqualTo(1);
+        await Assert.That(blankRun.Errors).Contains("has a blank value.");
+        await Assert.That(noopRun.ExitCode).IsEqualTo(1);
+        await Assert.That(noopRun.Errors).Contains("must state at least one fact.");
+    }
+
+    [Test]
+    public async Task TransitiveDependencyOrderDoesNotChangeRequiredBy()
+    {
+        using CollectorWorld first = new();
+        first.Package("Root", "1.0.0", _Mit(), dependencies: ["Zeta", "Alpha"]).Direct("Root");
+        first.Package("Zeta", "1.0.0", _Mit(), dependencies: ["Shared"]).Package("Alpha", "1.0.0", _Mit(),
+            dependencies: ["Shared"]).Package("Shared", "1.0.0", _Mit());
+
+        using CollectorWorld second = new();
+        second.Package("Root", "1.0.0", _Mit(), dependencies: ["Alpha", "Zeta"]).Direct("Root");
+        second.Package("Alpha", "1.0.0", _Mit(), dependencies: ["Shared"]).Package("Zeta", "1.0.0", _Mit(),
+            dependencies: ["Shared"]).Package("Shared", "1.0.0", _Mit());
+
+        CollectorRun firstRun = first.Run();
+        CollectorRun secondRun = second.Run();
+
+        await Assert.That(firstRun.ExitCode).IsEqualTo(0).Because(firstRun.Errors);
+        await Assert.That(secondRun.ExitCode).IsEqualTo(0).Because(secondRun.Errors);
+        await Assert.That(firstRun.Inventory!.Entries)
+            .IsEquivalentTo(secondRun.Inventory!.Entries, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task UnsafePackageLinksAreOmitted()
+    {
+        using CollectorWorld world = new();
+        world.Package("Creds", "1.0.0",
+            "<license type=\"expression\">MIT</license><copyright>C</copyright><projectUrl>https://user:pass@example.org</projectUrl>")
+            .Direct("Creds");
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(0).Because(run.Errors);
+        await Assert.That(run.Inventory!.Entries.Single(static entry => entry.Name == "Creds").Link).IsNull();
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-BUILD-FACTS")]
+    public async Task AutoDiscoveryCombinesRootLicenseFilesExtractsHolderAndRejectsInvalidUtf8()
+    {
+        string realApache = await File.ReadAllTextAsync(Path.Join(CollectorWorld.Texts, "Apache-2.0.txt"));
+        using CollectorWorld world = new();
+        world.Package("AutoDual", "1.0.0", "<license type=\"expression\">MIT OR Apache-2.0</license>")
+            .Direct("AutoDual");
+        string pkgDir = world.PackageFolder("AutoDual", "1.0.0");
+        await File.WriteAllTextAsync(Path.Join(pkgDir, "LICENSE-MIT"),
+            "MIT License\n\nCopyright (c) Auto Corp\n\nPermission is granted.");
+        await File.WriteAllTextAsync(Path.Join(pkgDir, "LICENSE-APACHE"), realApache);
+
+        CollectorRun okRun = world.Run();
+
+        await Assert.That(okRun.ExitCode).IsEqualTo(0).Because(okRun.Errors);
+        LicenseEntry entry = okRun.Inventory!.Entries.Single(static item => item.Name == "AutoDual");
+        await Assert.That(entry.Holder).IsEqualTo("Copyright (c) Auto Corp");
+        await Assert.That(entry.Text).Contains("Apache License");
+        await Assert.That(entry.Text).Contains("\n\n---\n\nMIT License");
+
+        // Standalone Apache-2.0 text (with clause 4(c)) without copyright/authors must NOT fabricate clause 4(c) as
+        // holder; it must fail closed with NILIC001 holder unknown.
+        using CollectorWorld apacheOnly = new();
+        apacheOnly.Package("ApacheNoHolder", "1.0.0", "<license type=\"expression\">Apache-2.0</license>")
+            .Direct("ApacheNoHolder");
+        await File.WriteAllTextAsync(Path.Join(apacheOnly.PackageFolder("ApacheNoHolder", "1.0.0"), "LICENSE"),
+            realApache);
+
+        CollectorRun apacheRun = apacheOnly.Run();
+
+        await Assert.That(apacheRun.ExitCode).IsEqualTo(1);
+        await Assert.That(apacheRun.Errors).Contains("NILIC001");
+        await Assert.That(apacheRun.Errors).Contains("ApacheNoHolder 1.0.0: holder unknown.");
+
+        // Non-UTF-8 license file must fail closed with NILIC003.
+        using CollectorWorld badUtf8 = new();
+        badUtf8.Package("BadBytes", "1.0.0",
+            "<license type=\"file\">LICENSE.txt</license><copyright>C</copyright>").Direct("BadBytes");
+        await File.WriteAllBytesAsync(Path.Join(badUtf8.PackageFolder("BadBytes", "1.0.0"), "LICENSE.txt"),
+            [0xFF, 0xFE, 0x80, 0x81]);
+
+        CollectorRun badRun = badUtf8.Run();
+
+        await Assert.That(badRun.ExitCode).IsEqualTo(1);
+        await Assert.That(badRun.Errors).Contains("NILIC003");
+        await Assert.That(badRun.Errors).Contains("not valid UTF-8");
     }
 
     /// <summary>Swaps upper and lower case of every letter, so the result differs from <paramref name="text"/> in each
@@ -561,16 +765,23 @@ internal sealed class LicenseCollectorTests
     public async Task AMissingAssetsFileReportsNilic003()
     {
         using CollectorWorld world = new();
-        CollectOptions options = new(Path.Join(world.Root, "missing.json"), "net10.0", null, world.Packages, LicenseEntryKind.Component,
-            Path.Join(world.Root, "s.tsv"), Path.Join(world.Root, "p.tsv"), null, null, CollectorWorld.Texts, [], world.Output);
-        File.WriteAllLines(options.SelfFactsFile, ["#ni-license-facts 1"]);
-        File.WriteAllLines(options.ProjectFactsFile, ["#ni-license-facts 1"]);
+        string self = Path.Join(world.Root, "s.tsv");
+        string projects = Path.Join(world.Root, "p.tsv");
+        string missing = Path.Join(world.Root, "missing.json");
+        File.WriteAllLines(self, ["#ni-license-facts 1"]);
+        File.WriteAllLines(projects, ["#ni-license-facts 1"]);
         using StringWriter errors = new();
 
-        int exit = LicenseCollector.Run(options, errors);
+        int exit = LicenseBuildCli.Run(
+            [
+                "collect", "--assets", missing, "--tfm", "net10.0", "--packages", world.Packages,
+                "--kind", "Component", "--self", self, "--projects", projects,
+                "--texts", CollectorWorld.Texts, "--out", world.Output,
+            ],
+            errors);
 
         await Assert.That(exit).IsEqualTo(1);
-        await Assert.That(errors.ToString()).Contains("missing.json : error NILIC003: " + options.AssetsFile + ": the file was not found.");
+        await Assert.That(errors.ToString()).Contains("missing.json : error NILIC003: " + missing + ": the file was not found.");
     }
 
     [Test]
@@ -620,6 +831,108 @@ internal sealed class LicenseCollectorTests
         CollectorRun run = world.Run();
 
         await Assert.That(run.Errors).DoesNotContain(text + ": the text is larger than 16 MiB.");
+    }
+
+    #endregion
+
+    #region Companion notices and notices output
+
+    [Test]
+    public async Task CompanionNoticeAndThirdPartyFilesAreAppendedInOrdinalOrder()
+    {
+        using CollectorWorld world = new();
+        string inputsFile = Path.Join(world.Root, "obj", "inputs.txt");
+        world.PackageInputsFile = inputsFile;
+        world.Package("ApachePkg", "1.0.0",
+            "<license type=\"expression\">Apache-2.0</license><copyright>Copyright (c) Apache Org</copyright>")
+            .Direct("ApachePkg");
+        string folder = world.PackageFolder("ApachePkg", "1.0.0");
+        string noticePath = Path.Join(folder, "NOTICE");
+        string thirdPartyPath = Path.Join(folder, "THIRD-PARTY-NOTICES.txt");
+        string patentsPath = Path.Join(folder, "PATENTS.txt");
+        await File.WriteAllTextAsync(noticePath, "ApachePkg NOTICE attribution.");
+        await File.WriteAllTextAsync(thirdPartyPath, "Embedded C library notice.\fPage 2 notice.");
+        await File.WriteAllTextAsync(patentsPath, "Additional patent grant.");
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(0).Because(run.Errors);
+        LicenseEntry entry = run.Inventory!.Entries.Single(static item => item.Name == "ApachePkg");
+        await Assert.That(entry.Text).Contains("Copyright (c) Apache Org");
+        await Assert.That(entry.Text).DoesNotContain("[yyyy]");
+        int noticeIdx = entry.Text.IndexOf("ApachePkg NOTICE attribution.", StringComparison.Ordinal);
+        int patentsIdx = entry.Text.IndexOf("Additional patent grant.", StringComparison.Ordinal);
+        int thirdIdx = entry.Text.IndexOf("Embedded C library notice.\nPage 2 notice.", StringComparison.Ordinal);
+        await Assert.That(noticeIdx).IsGreaterThan(0);
+        await Assert.That(patentsIdx).IsGreaterThan(noticeIdx);
+        await Assert.That(thirdIdx).IsGreaterThan(patentsIdx);
+        string[] tracked = await File.ReadAllLinesAsync(inputsFile);
+        await Assert.That(tracked).Contains(noticePath);
+        await Assert.That(tracked).Contains(thirdPartyPath);
+        await Assert.That(tracked).Contains(patentsPath);
+    }
+
+    [Test]
+    public async Task ExplicitLicenseFileAlsoCollectsCompanionNoticesWithoutDuplication()
+    {
+        using CollectorWorld world = new();
+        world.Package("NativePkg", "1.0.0",
+            "<license type=\"file\">LICENSE.txt</license><copyright>Copyright (c) Native</copyright>")
+            .Package("NoticeOnly", "1.0.0",
+                "<license type=\"file\">NOTICE.txt</license><copyright>Copyright (c) NoticeOnly</copyright>")
+            .Direct("NativePkg")
+            .Direct("NoticeOnly");
+        string nativeFolder = world.PackageFolder("NativePkg", "1.0.0");
+        await File.WriteAllTextAsync(Path.Join(nativeFolder, "LICENSE.txt"), "Wrapper MIT text.");
+        await File.WriteAllTextAsync(Path.Join(nativeFolder, "ThirdPartyNotices.txt"), "Bundled native BSD text.");
+        string noticeFolder = world.PackageFolder("NoticeOnly", "1.0.0");
+        await File.WriteAllTextAsync(Path.Join(noticeFolder, "NOTICE.txt"), "Sole notice license.");
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(0).Because(run.Errors);
+        LicenseEntry native = run.Inventory!.Entries.Single(static item => item.Name == "NativePkg");
+        LicenseEntry sole = run.Inventory.Entries.Single(static item => item.Name == "NoticeOnly");
+        await Assert.That(native.Text).IsEqualTo("Wrapper MIT text.\n\n---\n\nBundled native BSD text.");
+        await Assert.That(sole.Text).IsEqualTo("Sole notice license.");
+    }
+
+    [Test]
+    public async Task InvalidUtf8InCompanionNoticeFailsClosedWithNilic003()
+    {
+        using CollectorWorld world = new();
+        world.Package("BadNotice", "1.0.0", _Mit()).Direct("BadNotice");
+        await File.WriteAllBytesAsync(Path.Join(world.PackageFolder("BadNotice", "1.0.0"), "NOTICE.txt"),
+            [0xFF, 0xFE, 0x41]);
+
+        CollectorRun run = world.Run();
+
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Errors).Contains("NILIC003");
+        await Assert.That(run.Errors).Contains("not valid UTF-8");
+    }
+
+    [Test]
+    public async Task NoticesOutputWritesDeterministicFileAndDeletesStaleOnFailure()
+    {
+        using CollectorWorld world = new();
+        string noticesPath = Path.Join(world.Root, "obj", LicenseInventory.NoticesFileName);
+        world.NoticesOutputFile = noticesPath;
+        world.Package("Good", "1.0.0", _Mit()).Direct("Good");
+
+        CollectorRun ok = world.Run();
+
+        await Assert.That(ok.ExitCode).IsEqualTo(0).Because(ok.Errors);
+        await Assert.That(File.Exists(noticesPath)).IsTrue();
+        string written = await File.ReadAllTextAsync(noticesPath);
+        await Assert.That(written).IsEqualTo(ok.Inventory!.FormatNoticesText());
+
+        world.Package("Broken", "1.0.0", "<license type=\"expression\">MIT</license>").Direct("Broken");
+        CollectorRun failed = world.Run();
+
+        await Assert.That(failed.ExitCode).IsEqualTo(1);
+        await Assert.That(File.Exists(noticesPath)).IsFalse();
+        await Assert.That(File.Exists(world.Output)).IsFalse();
     }
 
     #endregion

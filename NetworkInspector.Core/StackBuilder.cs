@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core;
@@ -637,6 +637,22 @@ public sealed class StackBuilder : IStackBuilder
         }
     }
 
+    /// <summary>Throws <see cref="ArgumentException"/> when a non-null description contains disallowed control
+    /// characters.</summary>
+    /// <param name="description">Optional description text to check.</param>
+    /// <param name="paramName">Parameter name reported in the exception.</param>
+    /// <exception cref="ArgumentException"><paramref name="description"/> contains a control character other than
+    /// <c>\n</c> or <c>\r</c>.</exception>
+    private static void _ValidateDescription(string? description, string paramName)
+    {
+        if (description is not null && !NameValidation.IsValidDescription(description))
+        {
+            throw new ArgumentException(
+                "Description must not contain control characters other than line breaks.",
+                paramName);
+        }
+    }
+
     #endregion
 
     #region Protocol Registration
@@ -653,6 +669,7 @@ public sealed class StackBuilder : IStackBuilder
         string name = protocol.Name;
         _ValidateName(name);
         _ValidateUiName(protocol.UiName);
+        _ValidateDescription(protocol.Description, nameof(protocol));
 
         // One name, one registration: protocols, fields and aliases share one namespace for conflicts, and the first
         // registration keeps the name. Rejected: three independent namespaces (the filter resolves protocol → field →
@@ -724,6 +741,34 @@ public sealed class StackBuilder : IStackBuilder
         field.HasProtocolLocalLazyOutput = true;
     }
 
+    /// <inheritdoc/>
+    public void DeclareLazyProducedGroups(FieldId containerId, params ReadOnlySpan<IndexGroupId> groups)
+    {
+        _ThrowIfBuilt();
+        FieldInfo field = GetField(containerId) ?? throw new ArgumentOutOfRangeException(nameof(containerId));
+        if (groups.IsEmpty)
+        {
+            throw new ArgumentException("At least one produced index group is required.", nameof(groups));
+        }
+
+        List<IndexGroupId> unique = new(groups.Length);
+        for (int i = 0; i < groups.Length; i++)
+        {
+            IndexGroupId groupId = groups[i];
+            if (!_IsValidIndex(groupId.Value, _NextIndexGroupId))
+            {
+                throw new ArgumentOutOfRangeException(nameof(groups));
+            }
+
+            if (!unique.Contains(groupId))
+            {
+                unique.Add(groupId);
+            }
+        }
+
+        field.LazyProducedGroups = unique.ToArray();
+    }
+
 
     /// <inheritdoc/>
     public FieldId RegisterField(
@@ -760,6 +805,7 @@ public sealed class StackBuilder : IStackBuilder
         // that has no group.
         _ValidateName(name);
         _ValidateUiName(uiName);
+        _ValidateDescription(description, nameof(description));
         if (indexGroup is not null)
         {
             _ValidateName(indexGroup);
@@ -796,15 +842,10 @@ public sealed class StackBuilder : IStackBuilder
             throw DuplicateNameRegistrationException.For(name, RegistrationHolderKind.Protocol);
         }
 
-        // Commit. The group is resolved (or created) before the FieldInfo exists, so the stored info is complete from
-        // the start
-        // and no subscriber below can observe a field without its group.
+        // Commit. Every field always belongs to a valid index group: an explicitly supplied shared group, or an
+        // automatically created/bound group named identically to the field itself.
         _GuardIndexAllocation(_Fields.Count, "field");
-        IndexGroupId? groupId = null;
-        if (indexGroup is not null)
-        {
-            groupId = GetOrCreateIndexGroup(indexGroup);
-        }
+        IndexGroupId groupId = GetOrCreateIndexGroup(indexGroup ?? name);
 
         FieldId id = new(_Fields.Count);
         FieldInfo info = new(id, protocolId, name, uiName, fieldType, description, groupId);
@@ -831,6 +872,7 @@ public sealed class StackBuilder : IStackBuilder
         // An alias shares the conflict namespace of protocols and fields (see RegisterProtocol); protocol tables keep
         // their own.
         _ValidateName(name);
+        _ValidateDescription(description, nameof(description));
         if (_FieldAliasGroupNameMap.ContainsKey(name))
         {
             throw DuplicateNameRegistrationException.For(name, RegistrationHolderKind.FieldAliasGroup);
@@ -957,6 +999,7 @@ public sealed class StackBuilder : IStackBuilder
         _ThrowIfBuilt();
         _ValidateName(name);
         _ValidateUiName(uiName);
+        _ValidateDescription(description, nameof(description));
         if (_ProtocolTableNameMap.ContainsKey(name))
         {
             throw DuplicateNameRegistrationException.For(name);
@@ -1110,6 +1153,7 @@ public sealed class StackBuilder : IStackBuilder
         ProtocolId protocolId, int priority = 0, string? description = null)
     {
         _ThrowIfBuilt();
+        _ValidateDescription(description, nameof(description));
         _ThrowIfUnknownProtocol(protocolId, "Post-parser");
         _GuardIndexAllocation(_PostParsers.Count, "post-parser");
         PostParserId id = new(_PostParsers.Count);
@@ -1143,6 +1187,7 @@ public sealed class StackBuilder : IStackBuilder
         _ThrowIfBuilt();
         _ValidateName(name);
         _ValidateUiName(uiName);
+        _ValidateDescription(description, nameof(description));
 
         // Same rule as RegisterField: ProtocolId.Invalid is the documented "no owner"; any other unknown id is refused.
         if (owningProtocolId != ProtocolId.Invalid)
@@ -1171,6 +1216,10 @@ public sealed class StackBuilder : IStackBuilder
     public void RegisterHeuristicParser(HeuristicProtocolTableId tableId, IHeuristicParser parser)
     {
         _ThrowIfBuilt();
+        ArgumentNullException.ThrowIfNull(parser);
+        _ValidateName(parser.Name);
+        _ValidateUiName(parser.UiName);
+        _ValidateDescription(parser.Description, nameof(parser));
         if (!_IsValidIndex(tableId.Value, _HeuristicTables.Count))
         {
             throw NotFoundRegistrationException.For(Invariant($"Heuristic table ID {tableId.Value} not found"));

@@ -37,11 +37,16 @@ internal static class LiteralParser
                 return _ParseInteger(token);
 
             case TokenKind.Float:
-                if (double.TryParse(token.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
+            {
+                string floatText = token.Text.Replace("_", string.Empty, StringComparison.Ordinal);
+                if (double.TryParse(floatText, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
+                    && double.IsFinite(d))
                 {
                     return FieldValueData.NewF64(d);
                 }
-                return FilterError.InvalidValue(Invariant($"Invalid number '{token.Text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid number '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
+            }
 
             case TokenKind.StringLiteral:
                 return FieldValueData.NewString(token.Text);
@@ -57,28 +62,31 @@ internal static class LiteralParser
                 {
                     return FieldValueData.NewMacAddress(mac);
                 }
-                return FilterError.InvalidValue(Invariant($"Invalid MAC address '{token.Text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid MAC address '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
 
             case TokenKind.Ipv4Address:
                 if (IPv4Address.TryParse(token.Text, out IPv4Address ipv4))
                 {
                     return FieldValueData.NewIPv4(ipv4);
                 }
-                return FilterError.InvalidValue(Invariant($"Invalid IPv4 address '{token.Text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid IPv4 address '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
 
             case TokenKind.Ipv6Address:
                 if (IPv6Address.TryParse(token.Text, out IPv6Address ipv6))
                 {
                     return FieldValueData.NewIPv6(ipv6);
                 }
-                return FilterError.InvalidValue(Invariant($"Invalid IPv6 address '{token.Text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid IPv6 address '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
 
             case TokenKind.HexBytes:
                 return _ParseHexBytes(token);
 
             default:
                 return FilterError.Syntax(
-                    Invariant($"Expected a literal value but found '{token.Text}'"),
+                    Invariant($"Expected a literal value but found '{FilterError.Quote(token.Text)}'"),
                     token.Position,
                     token.Length);
         }
@@ -116,7 +124,7 @@ internal static class LiteralParser
         if (token.Kind != TokenKind.Duration)
         {
             return FilterError.Syntax(
-                Invariant($"'within:' expects a duration such as 5s, 100ms or 10packets, but found '{token.Text}'"),
+                Invariant($"'within:' expects a duration such as 5s, 100ms or 10packets, but found '{FilterError.Quote(token.Text)}'"),
                 token.Position,
                 token.Length);
         }
@@ -130,31 +138,24 @@ internal static class LiteralParser
             suffixStart--;
         }
 
-        // The lexer accepts "_" digit separators in durations ("1_000ms") just like in integers. double.TryParse does
-        // not,
-        // so the separators are removed first; otherwise a duration the lexer accepted would fail here as an invalid
-        // amount.
+        // The lexer accepts "_" digit separators in durations ("1_000ms") just like in integers. Numeric parsers do
+        // not, so separators are removed first.
         string numberPart = text[..suffixStart].Replace("_", string.Empty, StringComparison.Ordinal);
         string suffix = text[suffixStart..];
 
-        // Parse the amount as a double so fractions work; a negative amount is rejected (the lexer never produces
-        // one, the check keeps this method correct on its own).
-        if (!double.TryParse(numberPart, NumberStyles.Float, CultureInfo.InvariantCulture, out double amount)
-            || amount < 0)
-        {
-            return FilterError.InvalidValue(Invariant($"Invalid window amount '{text}'"), token.Position, token.Length);
-        }
-
-        // Packet-count window: a whole number of packets, capped at the largest packet id so the (int) cast and the
-        // later "now id - reference id" distance cannot overflow.
+        // Packet-count window: parse strictly with exact 64-bit integer arithmetic so fractions and negatives fail
+        // cleanly, then cap at the largest packet id so "now id - reference id" distance cannot overflow.
         if (suffix is "packet" or "packets")
         {
-            if (amount != Math.Floor(amount))
+            if (numberPart.Contains('.', StringComparison.Ordinal)
+                || numberPart.StartsWith('-')
+                || !ulong.TryParse(numberPart, NumberStyles.None, CultureInfo.InvariantCulture, out ulong packetCount))
             {
-                return FilterError.InvalidValue(Invariant($"Invalid window amount '{text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid window amount '{FilterError.Quote(text)}'"), token.Position, token.Length);
             }
 
-            if (amount > ArrayIndexIdRange.MaxCount)
+            if (packetCount > (ulong)ArrayIndexIdRange.MaxCount)
             {
                 return FilterError.InvalidValue(
                     Invariant($"Packet window must not exceed {ArrayIndexIdRange.MaxCount.ToString(CultureInfo.InvariantCulture)}"),
@@ -162,40 +163,94 @@ internal static class LiteralParser
                     token.Length);
             }
 
-            return FlankWindow.FromPackets((int)amount);
+            return FlankWindow.FromPackets((int)packetCount);
         }
 
-        // Time window: convert to nanoseconds, the unit packet timestamps use.
-        double nanosPerUnit = suffix switch
+        // Time window: convert to nanoseconds using exact 64-bit integer arithmetic for whole numbers (avoiding 53-bit
+        // double precision loss above 2^53 ns) and exact 28-digit decimal arithmetic for fractional values.
+        long nanosPerUnit = suffix switch
         {
-            "ns" => 1d,
-            "us" => 1_000d,
-            "ms" => 1_000_000d,
-            "s" => 1_000_000_000d,
-            "m" => 60d * 1_000_000_000d,
-            "h" => 3_600d * 1_000_000_000d,
-            _ => -1d,
+            "ns" => 1L,
+            "us" => 1_000L,
+            "ms" => 1_000_000L,
+            "s" => 1_000_000_000L,
+            "m" => 60L * 1_000_000_000L,
+            "h" => 3_600L * 1_000_000_000L,
+            _ => -1L,
         };
 
         if (nanosPerUnit < 0)
         {
-            return FilterError.InvalidValue(Invariant($"Unknown duration unit '{suffix}'"), token.Position, token.Length);
+            return FilterError.InvalidValue(
+                Invariant($"Unknown duration unit '{FilterError.Quote(suffix)}'"), token.Position, token.Length);
         }
 
-        // A window beyond long.MaxValue nanoseconds (about 292 years) cannot be represented. Reject it instead of
-        // relying on the saturating double→long conversion, which would turn a typo into "never expires".
-        // long.MaxValue is not exactly representable as a double (it rounds up to 2^63), so ">=" also rejects
-        // products that would round onto the boundary.
-        double nanos = amount * nanosPerUnit;
-        if (nanos >= long.MaxValue)
+        if (numberPart.StartsWith('-'))
         {
             return FilterError.InvalidValue(
-                Invariant($"Window '{text}' exceeds the supported range of about 292 years"),
+                Invariant($"Invalid window amount '{FilterError.Quote(text)}'"), token.Position, token.Length);
+        }
+
+        if (!numberPart.Contains('.', StringComparison.Ordinal))
+        {
+            if (!ulong.TryParse(numberPart, NumberStyles.None, CultureInfo.InvariantCulture, out ulong whole))
+            {
+                // Distinguish overflow from syntax corruption: all-digit strings larger than ulong.MaxValue exceed
+                // the 292-year range.
+                bool allDigits = numberPart.Length > 0;
+                for (int i = 0; i < numberPart.Length && allDigits; i++)
+                {
+                    allDigits = char.IsAsciiDigit(numberPart[i]);
+                }
+
+                return allDigits
+                    ? FilterError.InvalidValue(
+                        Invariant($"Window '{FilterError.Quote(text)}' exceeds the supported range of about 292 years"),
+                        token.Position,
+                        token.Length)
+                    : FilterError.InvalidValue(
+                        Invariant($"Invalid window amount '{FilterError.Quote(text)}'"), token.Position, token.Length);
+            }
+
+            ulong maxWhole = ((ulong)long.MaxValue - 1UL) / (ulong)nanosPerUnit;
+            if (whole > maxWhole)
+            {
+                return FilterError.InvalidValue(
+                    Invariant($"Window '{FilterError.Quote(text)}' exceeds the supported range of about 292 years"),
+                    token.Position,
+                    token.Length);
+            }
+
+            return FlankWindow.FromNanoseconds((long)(whole * (ulong)nanosPerUnit));
+        }
+
+        if (!decimal.TryParse(numberPart, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+            out decimal amount) || amount < 0m)
+        {
+            return FilterError.InvalidValue(
+                Invariant($"Invalid window amount '{FilterError.Quote(text)}'"), token.Position, token.Length);
+        }
+
+        // Guard decimal multiplication against OverflowException before computing exact scaled nanoseconds.
+        decimal maxBeforeScale = ((decimal)long.MaxValue / nanosPerUnit) + 1m;
+        if (amount >= maxBeforeScale)
+        {
+            return FilterError.InvalidValue(
+                Invariant($"Window '{FilterError.Quote(text)}' exceeds the supported range of about 292 years"),
                 token.Position,
                 token.Length);
         }
 
-        return FlankWindow.FromNanoseconds((long)nanos);
+        decimal scaledNanos = decimal.Truncate(amount * nanosPerUnit);
+        if (scaledNanos >= long.MaxValue)
+        {
+            return FilterError.InvalidValue(
+                Invariant($"Window '{FilterError.Quote(text)}' exceeds the supported range of about 292 years"),
+                token.Position,
+                token.Length);
+        }
+
+        return FlankWindow.FromNanoseconds((long)scaledNanos);
     }
 
     #endregion
@@ -218,7 +273,8 @@ internal static class LiteralParser
                 return FieldValueData.NewI64(signed);
             }
 
-            return FilterError.InvalidValue(Invariant($"Invalid integer '{token.Text}'"), token.Position, token.Length);
+            return FilterError.InvalidValue(
+                Invariant($"Invalid integer '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
         }
 
         // Radix prefixes need at least one digit after them ("0x" alone falls through to the decimal parse and fails).
@@ -244,7 +300,8 @@ internal static class LiteralParser
         {
             return FieldValueData.NewU64(value);
         }
-        return FilterError.InvalidValue(Invariant($"Invalid integer '{token.Text}'"), token.Position, token.Length);
+        return FilterError.InvalidValue(
+            Invariant($"Invalid integer '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
     }
 
     /// <summary>
@@ -259,14 +316,18 @@ internal static class LiteralParser
             int digit = _HexValue(c);
             if (digit < 0 || digit >= radix)
             {
-                return FilterError.InvalidValue(Invariant($"Invalid integer '{token.Text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid integer '{FilterError.Quote(token.Text)}'"), token.Position, token.Length);
             }
 
             // Overflow guard: result * radix + digit <= ulong.MaxValue exactly when
             // result <= (ulong.MaxValue - digit) / radix (integer division). Checked before multiplying.
             if (result > (ulong.MaxValue - (ulong)digit) / (ulong)radix)
             {
-                return FilterError.InvalidValue(Invariant($"Integer '{token.Text}' does not fit in 64 bits"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Integer '{FilterError.Quote(token.Text)}' does not fit in 64 bits"),
+                    token.Position,
+                    token.Length);
             }
             result = (result * (ulong)radix) + (ulong)digit;
         }
@@ -299,13 +360,15 @@ internal static class LiteralParser
         {
             if (pos + 1 >= text.Length || written >= bytes.Length)
             {
-                return FilterError.InvalidValue(Invariant($"Invalid byte sequence '{text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid byte sequence '{FilterError.Quote(text)}'"), token.Position, token.Length);
             }
             int high = _HexValue(text[pos]);
             int low = _HexValue(text[pos + 1]);
             if (high < 0 || low < 0)
             {
-                return FilterError.InvalidValue(Invariant($"Invalid byte sequence '{text}'"), token.Position, token.Length);
+                return FilterError.InvalidValue(
+                    Invariant($"Invalid byte sequence '{FilterError.Quote(text)}'"), token.Position, token.Length);
             }
             bytes[written++] = (byte)((high << 4) | low);
             pos += 2;

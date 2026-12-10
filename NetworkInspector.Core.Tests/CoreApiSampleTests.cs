@@ -57,6 +57,7 @@ internal sealed class CoreApiSampleTests
     #endregion
 
     [Test]
+    [Property("Card", "TEST-STACK-AGENT-CALLS")]
     public async Task TheFieldTreeAnswersLookupsForOnePacket()
     {
         using Stack stack = _Stack();
@@ -94,6 +95,7 @@ internal sealed class CoreApiSampleTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-AGENT-CALLS")]
     public async Task TheValueCacheKeepsOneFieldOfManyPacketsAsAColumn()
     {
         using Stack stack = _Stack();
@@ -120,6 +122,7 @@ internal sealed class CoreApiSampleTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-AGENT-CALLS")]
     public async Task AFieldObserverSeesTheWatchedFieldsWhileTheParseRunsWithoutATree()
     {
         using Stack stack = _Stack();

@@ -47,8 +47,10 @@
             <label for="ni-settings-search" class="ni-visually-hidden">@_T.SearchSettings</label>
             <input id="ni-settings-search" type="search" class="ni-input" placeholder="@_T.SearchPlaceholder" data-test="settings-search"
                    @bind="_Search" @bind:event="oninput" @bind:after="_OnSearch" />
-            <IconButton Icon="@Icons.Expand" Label="@_T.ExpandAll" OnClick="_ExpandAll" />
-            <IconButton Icon="@Icons.Collapse" Label="@_T.CollapseAll" OnClick="_CollapseAll" />
+            <IconButton Icon="@Icons.Expand" Label="@_T.ExpandAll" Disabled="!_CanExpandAll"
+                        DisabledReason="@_ExpandAllDisabledReason" OnClick="_ExpandAll" />
+            <IconButton Icon="@Icons.Collapse" Label="@_T.CollapseAll" Disabled="!_CanCollapseAll"
+                        DisabledReason="@_CollapseAllDisabledReason" OnClick="_CollapseAll" />
         </div>
         @* The hint and the no-hit sentence render in the same batch as the groups, so their counts always match the rows shown. *@
         <p class="ni-settings-hint" role="status" data-test="settings-hint">@SettingsPageModel.Hint(_T, _Groups, _Searching)</p>
@@ -153,8 +155,10 @@
             <span class="ni-problem" role="alert">@_BarProblem</span>
         }
         <button type="button" class="ni-button" data-test="discard" aria-disabled="@(_Edited == 0 ? "true" : null)"
+                aria-description="@(_Edited == 0 ? _T.NothingEdited : null)"
                 data-tip="@(_Edited == 0 ? _T.NothingEdited : null)" @onclick="_DiscardAsync">@_T.Discard</button>
         <button type="button" class="ni-button ni-button-primary" data-test="apply" aria-disabled="@(_Edited == 0 ? "true" : null)"
+                aria-description="@(_Edited == 0 ? _T.NothingEdited : null)"
                 data-tip="@(_Edited == 0 ? _T.NothingEdited : null)" @onclick="_ApplyAsync">@_T.Apply</button>
     </div>
 </div>

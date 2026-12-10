@@ -83,10 +83,17 @@ public static class StorageNames
         }
 
         // Prefix: readable start of the name in lower case, so that names differing only in case share one storage
-        // name. The
+        // name. Never slice between the two code units of a UTF-16 surrogate pair at the 100-code-unit boundary. The
         // trailing spaces and dots are cut because Windows strips them from a file or folder name, which would silently
         // change the storage name the caller asked for.
-        string prefix = name[..Math.Min(name.Length, _MappedPrefixLength)].ToLowerInvariant().TrimEnd(' ', '.');
+        int prefixLength = Math.Min(name.Length, _MappedPrefixLength);
+        if (prefixLength == _MappedPrefixLength && name.Length > _MappedPrefixLength
+            && char.IsHighSurrogate(name[prefixLength - 1]))
+        {
+            prefixLength--;
+        }
+
+        string prefix = name[..prefixLength].ToLowerInvariant().TrimEnd(' ', '.');
 
         // Hash of the whole name in upper-invariant form, so that the case-insensitive uniqueness of names also holds
         // for the

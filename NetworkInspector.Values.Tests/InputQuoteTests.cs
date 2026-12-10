@@ -53,11 +53,27 @@ internal sealed class InputQuoteTests
     [Arguments("\u001b[2J", "\uFFFD[2J")]
     [Arguments("x\u007Fy", "x\uFFFDy")]
     [Arguments("x\u0085y", "x\uFFFDy")]
+    [Arguments("a\u2028b\u2029c", "a\uFFFDb\uFFFDc")]
+    [Arguments("a\u202Ab\u202Ec", "a\uFFFDb\uFFFDc")]
+    [Arguments("a\u2066b\u2069c", "a\uFFFDb\uFFFDc")]
+    [Arguments("a\uD800b", "a\uFFFDb")]
     public async Task OfReplacesEveryControlCharacter(string input, string expected)
     {
         string quoted = InputQuote.Of(input);
 
         await Assert.That(quoted).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task OfCountsRunesWithoutSplittingSurrogatePairs()
+    {
+        string exactlyThirtyTwo = new string('a', 31) + "\U0001F600";
+        string thirtyThree = exactlyThirtyTwo + "z";
+        string emojiAfterThirtyTwo = new string('a', 32) + "\U0001F600";
+
+        await Assert.That(InputQuote.Of(exactlyThirtyTwo)).IsEqualTo(exactlyThirtyTwo);
+        await Assert.That(InputQuote.Of(thirtyThree)).IsEqualTo(exactlyThirtyTwo + "…");
+        await Assert.That(InputQuote.Of(emojiAfterThirtyTwo)).IsEqualTo(new string('a', 32) + "…");
     }
 
     #endregion

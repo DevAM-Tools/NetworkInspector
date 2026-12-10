@@ -39,7 +39,17 @@ internal static class DltMap
     /// <returns>The platform-independent <see cref="LinkType"/> (falling back to <see cref="LinkType.Null"/> when
     /// negative).</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static LinkType ToLinkType(int dlt, int nativeMappedLinkType)
+    internal static LinkType ToLinkType(int dlt, int nativeMappedLinkType) =>
+        ToLinkType(dlt, nativeMappedLinkType, OperatingSystem.IsMacOS());
+
+    /// <summary>Translates a native <c>DLT_*</c> code into a <see cref="LinkType"/> for the specified OS.</summary>
+    /// <param name="dlt">Raw value returned by <c>pcap_datalink</c>.</param>
+    /// <param name="nativeMappedLinkType">Value returned by <c>pcap_dlt_to_linktype(dlt)</c>, or <c>-1</c>.</param>
+    /// <param name="isMacOs">Whether the host OS is macOS, where DLT 14 is <c>DLT_PPP_BSDOS</c> rather than
+    /// OpenBSD <c>DLT_RAW</c>.</param>
+    /// <returns>The platform-independent <see cref="LinkType"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static LinkType ToLinkType(int dlt, int nativeMappedLinkType, bool isMacOs)
     {
         if (nativeMappedLinkType >= 0)
         {
@@ -51,11 +61,12 @@ internal static class DltMap
             return LinkType.Null;
         }
 
-        return dlt switch
+        if (dlt == _DltRawStandard || (!isMacOs && dlt == _DltRawOpenBsd))
         {
-            _DltRawStandard or _DltRawOpenBsd => LinkType.Raw,
-            _ => (LinkType)dlt,
-        };
+            return LinkType.Raw;
+        }
+
+        return (LinkType)dlt;
     }
 
     #endregion

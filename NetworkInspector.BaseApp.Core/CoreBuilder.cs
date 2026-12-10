@@ -467,8 +467,13 @@ public sealed class CoreBuilder
         Texts.AttachMessages(hub);
         Status.AttachMessages(hub);
 
-        // Jobs: the manager raises its limit sentence once per life and reports every throwing Changed handler.
-        JobManager jobs = new(Time, Live(JobsLimits.EndedKept));
+        // Jobs: the manager enforces jobs.maxActive, jobs.maxQueued, and jobs.endedKept with base change hints.
+        JobManager jobs = new(
+            Time,
+            Live(JobsLimits.EndedKept),
+            Live(JobsLimits.MaxActive),
+            Live(JobsLimits.MaxQueued),
+            BaseAppLimits.ChangeHint);
         jobs.LimitHit += (_, sentence) => hub.Emit(MessageType.Warning, "jobs", sentence);
         jobs.HandlerFailed += (_, exception) => hub.Emit(MessageType.Error, "jobs",
             Invariant($"A handler of the job list failed: {SafeExceptionText.Message(exception)}"), exception);
@@ -517,12 +522,15 @@ public sealed class CoreBuilder
         BaseServices services = new(identity, _Options.Mode, hub, jobs, Texts, Status, Commands,
             new ReadPaging(Live(BaseAppLimits.AgentPageRows), Live(BaseAppLimits.AgentPageDataSize), BaseJson.Options),
             Live(BaseAppLimits.JobsTextLength), Live(BaseAppLimits.UiFilterPatternSize));
+        BoundedFileAccess fileAccess = new(Live(BaseAppLimits.UiFileListTimeout), Time);
+        Files.BindBounded(fileAccess);
         string? commandProblem = null;
         try
         {
             BaseCommandSet.RegisterCore(Commands, services, pluginsEnabled);
             Commands.Add(FileCommands.List, new FileListing(Live(BaseAppLimits.UiFileListEntries), services.Paging,
-                Files).ListAsync, BaseCommandSet.Owner);
+                Files, fileAccess).ListAsync, BaseCommandSet.Owner);
+            Commands.Add(FileCommands.Drives, new DriveListing(Files, fileAccess).ListAsync, BaseCommandSet.Owner);
         }
         catch (ArgumentException exception)
         {
@@ -715,6 +723,7 @@ public sealed class CoreBuilder
 
         PopupService popupService = new(UiState, Popups, Live(BaseAppLimits.UiPopupsOpen), Pages);
         popupService.Files = Files;
+        popupService.FileAccess = fileAccess;
         DashboardState dashboard = new(UiState, Widgets, Live(BaseAppLimits.UiWidgets), Live(BaseAppLimits
             .UiLayoutImportSize));
         DetailsSharesState details = new(UiState);

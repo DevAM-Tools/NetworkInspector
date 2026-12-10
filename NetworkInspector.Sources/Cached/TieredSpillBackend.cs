@@ -14,7 +14,8 @@ namespace NetworkInspector.Sources.Cached;
 /// never called.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> <see cref="Append"/> runs on the single writer thread; <see cref="TryGet"/> and
+/// <b>Thread-safety:</b> <see cref="Append"/> runs on the single writer thread;
+/// <see cref="TryGet(FrameId, FrameInterfaceRegistry, out bool, CancellationToken)"/> and
 /// <see cref="ReadRange"/> are safe from any number of concurrent reader threads. <see cref="_CacheLock"/> protects
 /// only
 /// in-memory <see cref="TwoQueueCache{TKey, TValue}"/> lookups and insertions (~30 ns) and is never held across disk
@@ -113,6 +114,9 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     /// <summary>Lock-free per-thread memo hits (Tier 1 diagnostic counter).</summary>
     private long _ThreadMemoHits;
 
+    /// <summary>Total spilled disk blocks rejected due to CRC32C verification failure.</summary>
+    private long _CorruptedBlocks;
+
     /// <summary>Latched true once the first block is spilled to disk.</summary>
     private volatile bool _IsSpilling;
 
@@ -134,12 +138,20 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     {
         ArgumentNullException.ThrowIfNull(options);
         _Options = options;
-        _BlockSize = options.SpillBlockSize;
         _MemoryCeilingBytes = options.MemoryBudget.Ceiling;
+        // Ensure the effective block size leaves at least 75% of MemoryBudget for the 2Q working set so a small
+        // MemoryBudget paired with a large SpillBlockSize never collapses the 2Q cache budget to 0.
+        int maxBlockForBudget = _MemoryCeilingBytes == long.MaxValue
+            ? CachedFrameSourceOptions.MaxSpillBlockSize
+            : (int)Math.Clamp(
+                _MemoryCeilingBytes / 4L,
+                CachedFrameSourceOptions.MinSpillBlockSize,
+                CachedFrameSourceOptions.MaxSpillBlockSize);
+        _BlockSize = Math.Min(options.SpillBlockSize, maxBlockForBudget);
         _Index = new CompactSpillIndex(_BlockSize);
 
         string spillDir = options.SpillDirectory
-            ?? Path.Combine(Path.GetTempPath(), "NetworkInspector.Spill");
+            ?? _DefaultSpillDirectory();
         _Storage = storageOverride
             ?? new FileSpillStorage(spillDir);
 
@@ -169,19 +181,10 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     public long TotalPayloadBytes => Volatile.Read(ref _TotalPayloadBytes);
 
     /// <inheritdoc/>
-    public long ResidentPayloadBytes
-    {
-        get
-        {
-            long activeBytes = Volatile.Read(ref _ActiveWriteOffset);
-            if (!_IsSpilling)
-            {
-                return Volatile.Read(ref _UnspilledRamBytes) + activeBytes;
-            }
-
-            return (Volatile.Read(ref _CachedWeightKiB) << 10) + activeBytes;
-        }
-    }
+    public long ResidentPayloadBytes =>
+        Volatile.Read(ref _UnspilledRamBytes)
+        + (Volatile.Read(ref _CachedWeightKiB) << 10)
+        + Volatile.Read(ref _ActiveWriteOffset);
 
     /// <inheritdoc/>
     public long SpilledBytes => Volatile.Read(ref _SpilledBytes);
@@ -194,6 +197,9 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
     /// <inheritdoc/>
     public long CacheMissCount => Volatile.Read(ref _CacheMisses);
+
+    /// <inheritdoc/>
+    public long CorruptedBlockCount => Volatile.Read(ref _CorruptedBlocks);
 
     /// <summary>Number of lock-free <see cref="SpillThreadMemo"/> hits (diagnostics and tests).</summary>
     internal long ThreadMemoHitCount => Volatile.Read(ref _ThreadMemoHits);
@@ -218,20 +224,20 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     {
         if (_Failure is not null)
         {
-            throw new InvalidOperationException(_Failure.Message, _Failure);
+            throw _CreateCappedException(_Failure);
         }
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    /// <c>cache.maxSpillSize</c> was exceeded, disk spill failed with an <see cref="IOException"/>, or frame IDs are
-    /// not dense.
+    /// <c>cache.maxSpillSize</c> was exceeded, disk spill failed with an <see cref="IOException"/> or
+    /// <see cref="UnauthorizedAccessException"/>, or frame IDs are not dense.
     /// </exception>
     public void Append(in Frame frame)
     {
         if (_Failure is not null)
         {
-            throw new InvalidOperationException(_Failure.Message, _Failure);
+            throw _CreateCappedException(_Failure);
         }
 
         if (!frame.Id.IsValid)
@@ -438,16 +444,23 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             Volatile.Write(ref _SpilledBytes, proposedSpilled);
             return fileOffset;
         }
-        catch (IOException ioEx)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             InvalidOperationException failure = new(
-                Invariant($"Frame cache disk spill failed: {ioEx.Message}"),
-                ioEx);
+                Invariant($"Frame cache disk spill failed: {ex.Message}"),
+                ex);
             _Failure = failure;
             _IsCapped = true;
             throw failure;
         }
     }
+
+    /// <summary>Creates a fresh <see cref="InvalidOperationException"/> preserving the original inner cause without
+    /// double-wrapping.</summary>
+    private static InvalidOperationException _CreateCappedException(Exception failure) =>
+        failure is InvalidOperationException inv
+            ? new InvalidOperationException(inv.Message, inv.InnerException)
+            : new InvalidOperationException(failure.Message, failure);
 
     /// <summary>
     /// Inserts <paramref name="blockBuffer"/> into <see cref="_BlockCache"/> unless its KiB weight exceeds
@@ -473,9 +486,18 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     #region Reader path
 
     /// <inheritdoc/>
-    public Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, CancellationToken cancellationToken)
+    public Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, CancellationToken cancellationToken) =>
+        TryGet(id, registry, out _, cancellationToken);
+
+    /// <inheritdoc/>
+    public Frame? TryGet(
+        FrameId id,
+        FrameInterfaceRegistry registry,
+        out bool corrupted,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        corrupted = false;
         if (!id.IsValid || Volatile.Read(ref _Disposed) != 0)
         {
             return null;
@@ -486,7 +508,7 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             return null;
         }
 
-        byte[]? blockBuffer = _ResolveBlockBuffer(blockIndex);
+        byte[]? blockBuffer = _ResolveBlockBuffer(blockIndex, out corrupted);
         if (blockBuffer is null)
         {
             return null;
@@ -562,7 +584,7 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
                         && blockIndex < prefetchedStartBlock + prefetchedCount)
                     {
                         cachedBlockBuffer = prefetchedBlocks[blockIndex - prefetchedStartBlock];
-                        if (cachedBlockBuffer is not null)
+                        if (cachedBlockBuffer is not null && cachedBlockBuffer.Length <= _BlockSize)
                         {
                             SpillThreadMemo.Remember(_OwnerId, blockIndex, cachedBlockBuffer);
                         }
@@ -612,14 +634,15 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     /// Resolves the buffer of <paramref name="blockIndex"/> through the 4-tier hierarchy:
     /// Tier 0/1 resident RAM block → Tier 1 thread memo → Tier 2 2Q cache → Tier 3 CRC32C-verified disk read.
     /// </summary>
-    private byte[]? _ResolveBlockBuffer(int blockIndex)
+    private byte[]? _ResolveBlockBuffer(int blockIndex, out bool corrupted)
     {
+        corrupted = false;
         if (_TryResolveFromMemoryOrCache(blockIndex, out byte[]? hitBuffer, out long fileOffset, out int byteLength))
         {
             return hitBuffer;
         }
 
-        return _ReadAndAdmitSingleBlock(blockIndex, fileOffset, byteLength);
+        return _ReadAndAdmitSingleBlock(blockIndex, fileOffset, byteLength, out corrupted);
     }
 
     /// <summary>
@@ -659,10 +682,10 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             while (endBlock < limitBlock)
             {
                 int candidate = endBlock + 1;
-                if (_TryResolveFromMemoryOrCache(candidate, out _, out long nextOffset, out int nextLength)
+                if (_IsBlockResidentOrCached(candidate, out long nextOffset, out int nextLength)
                     || nextOffset != expectedNextOffset
                     || nextLength < SpillBlockFormat.HeaderSize
-                    || totalBytes + nextLength > _MaxCoalescedReadBytes)
+                    || (long)totalBytes + nextLength > _MaxCoalescedReadBytes)
                 {
                     break;
                 }
@@ -675,7 +698,7 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
         if (endBlock == blockIndex)
         {
-            return _ReadAndAdmitSingleBlock(blockIndex, firstOffset, firstLength);
+            return _ReadAndAdmitSingleBlock(blockIndex, firstOffset, firstLength, out _);
         }
 
         int runCount = (endBlock - blockIndex) + 1;
@@ -705,13 +728,17 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
                     _AdmitSpilledBlockIfEligible(currentBlock, blockArray);
                     blocks[offsetIndex] = blockArray;
                 }
+                else
+                {
+                    _ = Interlocked.Increment(ref _CorruptedBlocks);
+                }
             }
 
             prefetchedBlocks = blocks;
             prefetchedStartBlock = blockIndex;
             prefetchedCount = runCount;
 
-            if (blocks[0] is not null)
+            if (blocks[0] is not null && blocks[0]!.Length <= _BlockSize)
             {
                 SpillThreadMemo.Remember(_OwnerId, blockIndex, blocks[0]!);
             }
@@ -721,6 +748,22 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         finally
         {
             ArrayPool<byte>.Shared.Return(scratch);
+        }
+    }
+
+    /// <summary>Side-effect-free probe checking whether <paramref name="blockIndex"/> is already in RAM, the thread
+    /// memo, or the 2Q cache so coalescing lookahead never double-counts hits or thrashes the thread memo.</summary>
+    private bool _IsBlockResidentOrCached(int blockIndex, out long fileOffset, out int byteLength)
+    {
+        _Index.ReadBlockLocation(blockIndex, out byte[]? ramBuffer, out fileOffset, out byteLength);
+        if (ramBuffer is not null || SpillThreadMemo.TryGet(_OwnerId, blockIndex, out _))
+        {
+            return true;
+        }
+
+        lock (_CacheLock)
+        {
+            return _BlockCache.TryGet(blockIndex, out _);
         }
     }
 
@@ -758,7 +801,11 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         if (cachedBuffer is not null)
         {
             _ = Interlocked.Increment(ref _CacheHits);
-            SpillThreadMemo.Remember(_OwnerId, blockIndex, cachedBuffer);
+            if (cachedBuffer.Length <= _BlockSize)
+            {
+                SpillThreadMemo.Remember(_OwnerId, blockIndex, cachedBuffer);
+            }
+
             buffer = cachedBuffer;
             return true;
         }
@@ -769,8 +816,9 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
     /// <summary>Reads, CRC32C-verifies, and admits one spilled block from disk outside
     /// <see cref="_CacheLock"/>.</summary>
-    private byte[]? _ReadAndAdmitSingleBlock(int blockIndex, long fileOffset, int byteLength)
+    private byte[]? _ReadAndAdmitSingleBlock(int blockIndex, long fileOffset, int byteLength, out bool corrupted)
     {
+        corrupted = false;
         if (fileOffset < 0 || byteLength < SpillBlockFormat.HeaderSize)
         {
             return null;
@@ -785,11 +833,17 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
         if (!SpillBlockFormat.TryVerifyBlock(diskBuffer))
         {
+            corrupted = true;
+            _ = Interlocked.Increment(ref _CorruptedBlocks);
             return null;
         }
 
         _AdmitSpilledBlockIfEligible(blockIndex, diskBuffer);
-        SpillThreadMemo.Remember(_OwnerId, blockIndex, diskBuffer);
+        if (diskBuffer.Length <= _BlockSize)
+        {
+            SpillThreadMemo.Remember(_OwnerId, blockIndex, diskBuffer);
+        }
+
         return diskBuffer;
     }
 
@@ -810,12 +864,39 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             return;
         }
 
+        SpillThreadMemo.ForgetOwner(_OwnerId);
         _Storage.Dispose();
         lock (_CacheLock)
         {
             _BlockCache.Clear();
             Volatile.Write(ref _CachedWeightKiB, 0);
         }
+    }
+
+    /// <summary>Computes the default temporary spill directory, scoped per user on Unix so shared <c>/tmp</c> cannot
+    /// be pre-created by another local user.</summary>
+    private static string _DefaultSpillDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.Combine(Path.GetTempPath(), "NetworkInspector.Spill");
+        }
+
+        string user = Environment.UserName;
+        StringBuilder safe = new(user.Length);
+        for (int i = 0; i < user.Length; i++)
+        {
+            char ch = user[i];
+            if (char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-')
+            {
+                _ = safe.Append(ch);
+            }
+        }
+
+        string suffix = safe.Length > 0
+            ? safe.ToString()
+            : Invariant($"pid-{Environment.ProcessId}");
+        return Path.Combine(Path.GetTempPath(), Invariant($"NetworkInspector.Spill.{suffix}"));
     }
 
     /// <summary>Weighs block arrays in rounded-up KiB units so <see cref="TwoQueueCache{TKey, TValue}"/> supports

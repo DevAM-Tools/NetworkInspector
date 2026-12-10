@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -88,6 +88,7 @@ internal sealed class Lz4CodecTests
     /// the original data exactly.
     /// </summary>
     [Test]
+    [Property("Card", "TEST-STACK-LZ4-ROUNDTRIP")]
     public async Task Roundtrip_AllZeros_RecoversOriginal()
     {
         byte[] input = new byte[64 * 1024]; // 64 KB of zeros
@@ -295,6 +296,7 @@ internal sealed class Lz4CodecTests
     [Arguments(5)]
     [Arguments(7)]
     [Arguments(13)]
+    [Property("Card", "TEST-STACK-LZ4-OVERLAP-RLE")]
     public async Task Decompress_LongOverlappingMatch_RepeatsThePeriod(int offset)
     {
         // Sequence 1: `offset` literals, offset `offset`, match length 100 (nibble 15 + extension 81).
@@ -348,6 +350,7 @@ internal sealed class Lz4CodecTests
     /// must cause <c>-1</c> to be returned.
     /// </summary>
     [Test]
+    [Property("Card", "TEST-STACK-LZ4-HOSTILE")]
     public async Task Decompress_ZeroOffset_ReturnsMinusOne()
     {
         // Token: 4 literals + match nibble=0 (matchLength=4), then offset=0 (illegal)

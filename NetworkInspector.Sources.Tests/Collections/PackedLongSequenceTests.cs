@@ -51,6 +51,7 @@ internal sealed class PackedLongSequenceTests
         await _AssertRoundTrip(_Generate(300, static i => 1_000 + (i % 2 == 0 ? 0 : 1) - (i / 7)));
 
     [Test]
+    [Property("Card", "TEST-SOURCES-PACKED-INDEX")]
     public async Task ExtremesAndWrapAroundDeltasRoundTrip()
     {
         long[] values = [long.MinValue, long.MaxValue, long.MinValue, 0, long.MaxValue, -1, 1, long.MinValue + 1, long
@@ -513,6 +514,7 @@ internal sealed class PackedLongSequenceTests
     }
 
     [Test]
+    [Property("Card", "TEST-SOURCES-INDEX-CONCURRENT")]
     public async Task CachedReadsWithNextDuringAppendsAreExact()
     {
         // Arrange: IMIX-like steps; one writer appends while four readers read random published pairs.

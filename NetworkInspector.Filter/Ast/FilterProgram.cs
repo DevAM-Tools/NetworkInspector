@@ -9,7 +9,12 @@ namespace NetworkInspector.Filter.Ast;
 /// different <see cref="IStack"/> without re-lexing.
 /// <para><b>Thread-safety:</b> immutable, so a program is shared by the original and every derived filter.</para>
 /// </summary>
-internal sealed class FilterProgram(string original, FilterNode root, FilterFeature features)
+internal sealed class FilterProgram(
+    string original,
+    FilterNode root,
+    FilterFeature features,
+    int maxDepth = 0,
+    int termCount = 0)
 {
     #region Properties
 
@@ -21,6 +26,12 @@ internal sealed class FilterProgram(string original, FilterNode root, FilterFeat
 
     /// <summary>Language features used anywhere in the tree.</summary>
     public FilterFeature Features { get; } = features;
+
+    /// <summary>Peak grammar nesting depth recorded while parsing this program.</summary>
+    public int MaxDepth { get; } = maxDepth;
+
+    /// <summary>Total predicate term count recorded while parsing this program.</summary>
+    public int TermCount { get; } = termCount;
 
     /// <summary>
     /// Whether evaluation carries state across packets (currently only <c>flank</c>). Stateful programs must see every

@@ -24,6 +24,7 @@ internal sealed class BlfStreamSourceTests
     // ========================================================================
 
     [Test]
+    [Property("Card", "TEST-SOURCES-BLF-STREAM")]
     public async Task SingleEthernetFrame_Parsed()
     {
         byte[] eth = TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [0xDE, 0xAD, 0xBE, 0xEF]);

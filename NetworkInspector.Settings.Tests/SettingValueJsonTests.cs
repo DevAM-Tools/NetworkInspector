@@ -46,7 +46,7 @@ internal sealed class SettingValueJsonTests
 
     #region Round trip
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-JSON-ROUNDTRIP")]
     public async Task EveryTypeRoundTripsThroughWriteAndRead()
     {
         foreach ((Setting setting, SettingValue value) in _Samples())

@@ -43,7 +43,7 @@ internal sealed class SettingsStorageLayoutTests
 
     #region Names of the files
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LAYOUT")]
     public async Task AManagerWritesTheLockAndTheManifestNamesOfItsLayoutAndNoOthers()
     {
         using SettingsTempFolder alpha = new();

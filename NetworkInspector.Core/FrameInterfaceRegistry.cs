@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core;
@@ -224,6 +224,13 @@ public sealed class FrameInterfaceRegistry
             throw new ArgumentException(
                 "Interface UI name must be non-empty and must not contain control characters.",
                 nameof(uiName));
+        }
+
+        if (description is not null && !NameValidation.IsValidDescription(description))
+        {
+            throw new ArgumentException(
+                "Interface description must not contain control characters other than line breaks.",
+                nameof(description));
         }
 
         // Interfaces must belong to a registered source — no orphan interfaces allowed

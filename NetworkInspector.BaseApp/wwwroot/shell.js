@@ -1788,6 +1788,28 @@ export function initReconnect(element) {
   });
 }
 
+/** Whether the primary pointer is coarse (touch). Sync: Components/Shell/ShellScript.cs (IsCoarsePointerAsync). */
+export function isCoarsePointer() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(pointer: coarse)').matches;
+}
+
+/** Keeps aria-disabled select controls focusable via Tab with their tooltip while preventing dropdown activation. */
+function initAriaDisabledSelects(root) {
+  root.addEventListener('mousedown', (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      event.target.focus();
+    }
+  }, true);
+  root.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.getAttribute('aria-disabled') === 'true'
+      && event.key !== 'Tab' && event.key !== 'Escape') {
+      event.preventDefault();
+    }
+  }, true);
+}
+
 /** Starts Blazor once with the reconnect options. */
 function startBlazor() {
   if (window.__niBlazorStarted || typeof Blazor === 'undefined') {
@@ -1808,6 +1830,7 @@ function startBlazor() {
 initTooltips(document);
 initMenuLinks(document);
 initDocument(document);
+initAriaDisabledSelects(document);
 initScale();
 initReconnect(document.getElementById('components-reconnect-modal'));
 startBlazor();

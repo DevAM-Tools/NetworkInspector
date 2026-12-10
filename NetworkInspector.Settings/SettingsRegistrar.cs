@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Settings;
@@ -136,6 +136,50 @@ public readonly ref struct SettingsRegistrar
         string? description = null, string? placeholder = null)
     {
         Setting setting = Setting.String(name, uiName, groupName, defaultValue, description, placeholder: placeholder);
+        return _Manager.RegisterSetting(setting);
+    }
+
+    /// <summary>Creates a single-path setting and registers it; the setting is bound to this manager.</summary>
+    /// <param name="name">The setting name, a dot-separated ASCII identifier such as <c>app.configFile</c>.</param>
+    /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
+    /// <param name="groupName">The group; lower case, or empty for the default group.</param>
+    /// <param name="defaultValue">The default path (empty for not set); must satisfy the path rules.</param>
+    /// <param name="kind">What the path names: existing file, new file, folder, or file or folder.</param>
+    /// <param name="filters">Optional file filters (<c>*.ext</c>); not allowed on folders.</param>
+    /// <param name="allowRelative">Whether relative paths are accepted; default <see langword="false"/>.</param>
+    /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown while the editor is empty, or
+    /// <see langword="null"/>.</param>
+    /// <returns>What happened to a stored value of this name, and the current value.</returns>
+    /// <seealso cref="Setting.Path"/>
+    public SettingRegistrationResult RegisterPathSetting(
+        string name, string uiName, string groupName, string defaultValue, SettingPathKind kind,
+        IReadOnlyList<string>? filters = null, bool allowRelative = false, string? description = null,
+        string? placeholder = null)
+    {
+        Setting setting = Setting.Path(name, uiName, groupName, defaultValue, kind, filters, allowRelative, description,
+            placeholder: placeholder);
+        return _Manager.RegisterSetting(setting);
+    }
+
+    /// <summary>Creates a path-list setting and registers it; the setting is bound to this manager.</summary>
+    /// <param name="name">The setting name, a dot-separated ASCII identifier such as <c>app.folders</c>.</param>
+    /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
+    /// <param name="groupName">The group; lower case, or empty for the default group.</param>
+    /// <param name="defaultValue">The default paths (copied); every entry must be fully qualified and unique.</param>
+    /// <param name="kind">What each entry names: existing file, new file, folder, or file or folder.</param>
+    /// <param name="filters">Optional file filters (<c>*.ext</c>); not allowed on folders.</param>
+    /// <param name="description">Optional help text, or <see langword="null"/>.</param>
+    /// <param name="placeholder">Optional one-line input hint shown in the list add field while empty, or
+    /// <see langword="null"/>.</param>
+    /// <returns>What happened to a stored value of this name, and the current value.</returns>
+    /// <seealso cref="Setting.PathArray"/>
+    public SettingRegistrationResult RegisterPathArraySetting(
+        string name, string uiName, string groupName, string[] defaultValue, SettingPathKind kind,
+        IReadOnlyList<string>? filters = null, string? description = null, string? placeholder = null)
+    {
+        Setting setting = Setting.PathArray(name, uiName, groupName, defaultValue, kind, filters, description,
+            placeholder: placeholder);
         return _Manager.RegisterSetting(setting);
     }
 

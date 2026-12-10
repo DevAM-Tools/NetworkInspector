@@ -9,7 +9,8 @@ namespace NetworkInspector.Sources.Pcapng.Format;
 /// IDB / SHB options, so a PCAPNG → PCAPNG copy keeps the interface metadata.
 /// </summary>
 /// <remarks>
-/// This file is link-compiled into the exporter assembly. <see cref="InterfaceOptions"/> is the single
+/// Sync: link-compiled into <c>NetworkInspector.Sources.Live/NetworkInspector.Sources.Live.csproj</c> and
+/// <c>NetworkInspector.Exporters/NetworkInspector.Exporters.csproj</c>. <see cref="InterfaceOptions"/> is the single
 /// table both sides use, so reader and writer cannot drift apart.
 /// </remarks>
 internal static class PcapInterfacePropertyKeys

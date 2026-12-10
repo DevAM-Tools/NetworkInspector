@@ -79,13 +79,16 @@
   min-width: 0;
 }
 
-/* A column: its share of the free width, never below its type's minimum; the inline padding keeps the widget's controls out from
-   under the neighbouring divider's hit area. It positions its widget popup box. */
+/* A column: its share of the free width, never below its type's minimum; scaling by --share-sum keeps the row's flex-grow sum at
+   100 (>= 1), so visible columns fill the full width even when their stored shares sum below 1 while --share keeps the raw value
+   that DashboardPage.razor.js reads and previews (a divider drag preserves the pair's sum, so --share-sum stays invariant). The
+   inline padding keeps the widget's controls out from under the neighbouring divider's hit area. It positions its widget popup box.
+   Sync: DashboardPage.razor.cs (_ColsStyle, --share-sum), DashboardView.VisibleShareSum. */
 .ni-widget {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: var(--share) 1 0;
+  flex: calc(var(--share) / var(--share-sum, 1) * 100) 1 0;
   min-width: var(--min);
   min-height: 0;
   padding-inline: calc((var(--target) - var(--divider)) / 2);
@@ -94,8 +97,9 @@
   background: var(--panel);
 }
 
-/* One column (phone, or one widget) takes the whole width whatever its minimum. */
+/* One column (phone, or one widget) takes the whole width whatever its share or minimum. */
 .ni-dash-cols[data-count="1"] .ni-widget {
+  flex: 1 1 0;
   min-width: 0;
 }
 

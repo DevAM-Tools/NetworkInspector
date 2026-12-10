@@ -54,6 +54,8 @@ internal sealed class TieredSpillBackendTests
     {
         public bool FailNextAppendWithDiskFull { get; set; }
 
+        public bool FailNextAppendWithUnauthorizedAccess { get; set; }
+
         public long? CorruptReadOffset { get; set; }
 
         public int ReadCallCount => Volatile.Read(ref _ReadCallCount);
@@ -71,6 +73,11 @@ internal sealed class TieredSpillBackendTests
             if (FailNextAppendWithDiskFull)
             {
                 throw new IOException("There is not enough space on the disk.");
+            }
+
+            if (FailNextAppendWithUnauthorizedAccess)
+            {
+                throw new UnauthorizedAccessException("Access denied to spill directory.");
             }
 
             return inner.AppendBlock(sealedBlock);
@@ -480,6 +487,116 @@ internal sealed class TieredSpillBackendTests
         await Assert.That(early).IsNotNull();
         await Assert.That(lastPublished).IsNotNull();
         await Assert.That(failed).IsNull();
+    }
+
+    /// <summary>Verifies <see cref="UnauthorizedAccessException"/> caps the backend without double-wrapping.</summary>
+    [Test]
+    public async Task UnauthorizedAccessCapsBackendWithoutDoubleWrapping()
+    {
+        (FrameInterfaceRegistry registry, FrameInterfaceId ifaceId) = _CreateRegistry();
+        string dir = TestRunTemp.CreateFolder("tiered-unauth").FullName;
+        CachedFrameSourceOptions options = new()
+        {
+            EnableDiskSpill = true,
+            SpillDirectory = dir,
+            SpillBlockSize = CachedFrameSourceOptions.MinSpillBlockSize,
+            MemoryBudget = LimitValue.Of(1L << 20),
+        };
+
+        using FileSpillStorage backingStorage = new(dir);
+        using FaultInjectingSpillStorage faultStorage = new(backingStorage);
+        using TieredSpillBackend backend = new(options, faultStorage);
+
+        for (int i = 0; i < 600; i++)
+        {
+            Frame frame = _MakeFrame(i, 1_000, ifaceId, registry);
+            backend.Append(in frame);
+        }
+
+        faultStorage.FailNextAppendWithUnauthorizedAccess = true;
+        InvalidOperationException? first = null;
+        int nextId = 600;
+        for (; nextId < 2_000; nextId++)
+        {
+            Frame frame = _MakeFrame(nextId, 1_000, ifaceId, registry);
+            try
+            {
+                backend.Append(in frame);
+            }
+            catch (InvalidOperationException ex)
+            {
+                first = ex;
+                break;
+            }
+        }
+
+        await Assert.That(first).IsNotNull();
+        await Assert.That(first!.InnerException is UnauthorizedAccessException).IsTrue();
+
+        InvalidOperationException? second = null;
+        try
+        {
+            Frame extra = _MakeFrame(nextId + 1, 1_000, ifaceId, registry);
+            backend.Append(in extra);
+        }
+        catch (InvalidOperationException ex)
+        {
+            second = ex;
+        }
+
+        await Assert.That(second).IsNotNull();
+        await Assert.That(second!.InnerException is UnauthorizedAccessException).IsTrue();
+        await Assert.That(second.Message).IsEqualTo(first.Message);
+    }
+
+    /// <summary>Verifies corrupted spill blocks set the corruption flag and increment the counter.</summary>
+    [Test]
+    public async Task CorruptedSpillBlockReportsCorruptionAndIncrementsCounter()
+    {
+        (FrameInterfaceRegistry registry, FrameInterfaceId ifaceId) = _CreateRegistry();
+        string dir = TestRunTemp.CreateFolder("tiered-corrupt-flag").FullName;
+        CachedFrameSourceOptions options = new()
+        {
+            EnableDiskSpill = true,
+            SpillDirectory = dir,
+            SpillBlockSize = CachedFrameSourceOptions.MinSpillBlockSize,
+            MemoryBudget = LimitValue.Of(1L << 20),
+        };
+
+        using FileSpillStorage backingStorage = new(dir);
+        using FaultInjectingSpillStorage faultStorage = new(backingStorage);
+        using TieredSpillBackend backend = new(options, faultStorage);
+
+        for (int i = 0; i < 1_600; i++)
+        {
+            Frame frame = _MakeFrame(i, 1_000, ifaceId, registry);
+            backend.Append(in frame);
+        }
+
+        await Assert.That(backend.IsSpillingToDisk).IsTrue();
+        faultStorage.CorruptReadOffset = 0;
+
+        Frame? result = backend.TryGet(0, registry, out bool corrupted, CancellationToken.None);
+        await Assert.That(result).IsNull();
+        await Assert.That(corrupted).IsTrue();
+        await Assert.That(backend.CorruptedBlockCount).IsEqualTo(1L);
+
+        Frame? missing = backend.TryGet(999_999, registry, out bool missingCorrupted, CancellationToken.None);
+        await Assert.That(missing).IsNull();
+        await Assert.That(missingCorrupted).IsFalse();
+    }
+
+    /// <summary>Verifies <see cref="InMemoryCacheBackend"/> rejects duplicate frame IDs.</summary>
+    [Test]
+    public async Task InMemoryCacheBackendRejectsDuplicateFrameId()
+    {
+        (FrameInterfaceRegistry registry, FrameInterfaceId ifaceId) = _CreateRegistry();
+        using InMemoryCacheBackend backend = new();
+        backend.Bind(registry);
+        Frame frame = _MakeFrame(0, 64, ifaceId, registry);
+        backend.Append(in frame);
+
+        await Assert.That(() => backend.Append(in frame)).Throws<InvalidOperationException>();
     }
 
     #endregion

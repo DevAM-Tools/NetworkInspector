@@ -16,6 +16,7 @@ internal sealed class AscFlexRayParserTests
     // ========================================================================
 
     [Test]
+    [Property("Card", "TEST-SOURCES-ASC-BUSES")]
     public async Task BasicHex_ParsedCorrectly()
     {
         bool ok = AscFlexRayParser.TryParse(
@@ -55,12 +56,15 @@ internal sealed class AscFlexRayParserTests
         await Assert.That(ok).IsTrue();
         await Assert.That(ch).IsEqualTo(2);
 
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out _);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(
+            frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.ChannelB).IsTrue();
         await Assert.That(fields.FrameId).IsEqualTo((ushort)0x10);
         await Assert.That(fields.Cycle).IsEqualTo((byte)2);
         await Assert.That(fields.HeaderCrc).IsEqualTo((ushort)(0xABCD & 0x7FF));
+        await Assert.That(payload.SequenceEqual(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF })).IsTrue();
     }
 
     // ========================================================================
@@ -77,10 +81,71 @@ internal sealed class AscFlexRayParserTests
 
         await Assert.That(ok).IsTrue();
 
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out _);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(
+            frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.FrameId).IsEqualTo((ushort)10);
         await Assert.That(fields.HeaderCrc).IsEqualTo((ushort)100);
+        await Assert.That(payload.SequenceEqual(new byte[] { 0x01, 0x02, 0x03, 0x04 })).IsTrue();
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-ASC-HEADER")]
+    public async Task AscHardening_Bom_Tabs_Dates_LinGarbage_CanIdBounds_MaxReportedSkips()
+    {
+        // 1. UTF-8 BOM + tab-separated header & data + UTF-8 German "Mär"
+        string ascText = "date\tMit Mär 15 10:30:00 2023\n"
+            + "base\thex\ttimestamps\tabsolute\n"
+            + "Begin Triggerblock\n"
+            + "0.100000\t1\t123\tRx\td\t2\tAA\tBB\n";
+        byte[] bomBytes = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(ascText)];
+        using AscSource bomSource = AscSource.FromData(bomBytes, "bom.asc");
+        SourceTestFixture.InitializeAndStartSource(bomSource);
+        Frame? bomFrame = bomSource.NextFrame();
+        await Assert.That(bomFrame).IsNotNull();
+        await Assert.That(bomFrame!.Value.Timestamp.AsNanos).IsGreaterThan(1_678_000_000_000_000_000L);
+
+        // 2. Explicit ISO offset date does not leak host local timezone; "Mrz" parses cleanly
+        long isoUtc = AscDateParser.TryParseToUnixNanos("2023-03-15T10:30:00+02:00", TimeZoneInfo.Utc);
+        long isoExpected = new DateTimeOffset(2023, 3, 15, 8, 30, 0, TimeSpan.Zero)
+            .ToUnixTimeMilliseconds() * 1_000_000L;
+        await Assert.That(isoUtc).IsEqualTo(isoExpected);
+        await Assert.That(AscDateParser.TryParseToUnixNanos("Mit Mrz 15 10:30:00 2023", TimeZoneInfo.Utc))
+            .IsGreaterThan(0L);
+
+        // 3. LIN trailing garbage on ID rejected; CAN out-of-range standard ID (> 0x7FF) rejected
+        await Assert.That(AscLinParser.TryParse("0.100000 Li 3Cgarbage Rx 2 01 02"u8, 16, out _, out _, out byte[] _))
+            .IsFalse();
+        await Assert.That(AscCanParser.TryParse("0.100000 1 800 Rx d 1 AA"u8, 16, out _, out _, out byte[] _))
+            .IsFalse();
+
+        // 4. asc.maxReportedSkips caps individual FrameSkipped events at N + 1 summary while counting all errors
+        StringBuilder badLines = new();
+        badLines.AppendLine("date Sun Nov 24 11:44:00 AM 2019");
+        badLines.AppendLine("base hex timestamps absolute");
+        for (int i = 0; i < 10; i++)
+        {
+            badLines.AppendLine(Invariant($"{(i + 1) * 0.1:F6} 1 800 Rx d 1 AA"));
+        }
+
+        AscSourceOptions skipOpts = new() { MaxReportedSkips = LimitValue.Of(3) };
+        using AscSource skipSource = AscSource.FromText(badLines.ToString(), "skips.asc", skipOpts);
+        List<FrameReadErrorEventArgs> events = [];
+        skipSource.FrameSkipped += (_, e) => events.Add(e);
+        SourceTestFixture.InitializeAndStartSource(skipSource);
+        while (skipSource.NextFrame() is not null)
+        {
+        }
+
+        await Assert.That(skipSource.SkippedFrameCount).IsEqualTo(10);
+        await Assert.That(events.Count).IsEqualTo(4); // 3 individual + 1 summary
+        await Assert.That(events[3].Message).Contains("asc.maxReportedSkips");
+
+        // 5. AscStreamSource honors options.UiName
+        using AscStreamSource namedStream = AscStreamSource.FromStream(
+            new MemoryStream(bomBytes), "default", options: new AscSourceOptions { UiName = "CustomAsc" });
+        await Assert.That(namedStream.UiName).IsEqualTo("CustomAsc");
     }
 
     // ========================================================================

@@ -60,7 +60,11 @@ public sealed class SettingsGuideTests : JourneyTest
     /// <returns>A task.</returns>
     private static async Task _ExpandAllAsync(IPage page)
     {
-        await page.Locator(".ni-settings-bar button[aria-label='Expand all']").ClickAsync();
+        if (await page.Locator(".ni-settings-group-head[aria-expanded='false']").CountAsync() > 0)
+        {
+            await page.Locator(".ni-settings-bar button[aria-label='Expand all']").ClickAsync();
+        }
+
         await Assertions.Expect(page.Locator(".ni-settings-group-head[aria-expanded='false']")).ToHaveCountAsync(0);
     }
 

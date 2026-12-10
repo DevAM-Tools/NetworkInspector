@@ -6,7 +6,7 @@ namespace NetworkInspector.Settings.Tests;
 /// <summary>Access to the stored values of settings that are not registered in the run.</summary>
 internal sealed class SettingsOrphansTests
 {
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-ORPHANS")]
     public async Task OrphansListTheLoadedValuesAsClonedJson()
     {
         using SettingsTempFolder folder = new();
@@ -27,7 +27,7 @@ internal sealed class SettingsOrphansTests
         await Assert.That(manager.OrphanedEntryCount).IsEqualTo(2);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-ORPHAN-SORTED")]
     public async Task ChangingAnOrphanWritesItAndARegistrationConsumesIt()
     {
         using SettingsTempFolder folder = new();

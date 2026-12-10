@@ -300,10 +300,12 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             return;
         }
 
-        // Clear the registry reference so the session can be GC'd after Dispose().
+        // Clear references and release the reusable read buffer (which may have grown up to the container limit).
+        _Exhausted = true;
         _Registry = null;
         _PendingContainer = null;
         _CarryOver = null;
+        _ReadBuffer = [];
         if (!_LeaveOpen)
         {
             // Wrapped so that a stream disposal failure does not prevent GC.SuppressFinalize from running.
@@ -478,6 +480,18 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         uint objectLength = blockHeader.ObjectLength;
         uint objectType = blockHeader.ObjectType;
 
+        if (headerSize < BlfConstants.BlockHeaderSize || objectLength == 0)
+        {
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex,
+                FileOffset = -1,
+                Kind = FrameReadErrorKind.MalformedHeader,
+                Message = Invariant($"Invalid BLF block header (headerSize={headerSize}, objectLength={objectLength}, type=0x{objectType:X}).")
+            });
+            return !_Exhausted;
+        }
+
         // object_length comes from the (untrusted) stream and decides how many bytes are buffered next. Skip rule as in
         // BlfBlockHeader.TryGetSkipDistance, so file and stream readers agree on object boundaries. The cap below is
         // the
@@ -513,7 +527,18 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         int bodySize = totalObjectSize - BlfConstants.BlockHeaderSize;
         if (bodySize <= 0)
         {
-            return true;
+            if (objectType == BlfConstants.ObjTypeLogContainer || BlfConstants.IsFrameProducingType(objectType))
+            {
+                _HandleSkip(new FrameReadErrorEventArgs
+                {
+                    FrameIndex = _FrameIndex,
+                    FileOffset = -1,
+                    Kind = FrameReadErrorKind.MalformedHeader,
+                    Message = Invariant($"BLF object of type 0x{objectType:X} has no body bytes.")
+                });
+            }
+
+            return !_Exhausted;
         }
 
         // Build a complete object buffer: block header + body
@@ -782,15 +807,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         if (!BlfObjectHeaderParser.TryParse(objectData, 0,
                 out BlfObjectInfo objInfo, out _))
         {
-            // AppText metadata header is corrupt — report as a non-frame skip so callers
-            // are aware that channel-name metadata was lost. This does not abort the stream.
-            _HandleSkip(new FrameReadErrorEventArgs
-            {
-                FrameIndex = _FrameIndex,
-                FileOffset = -1,
-                Kind = FrameReadErrorKind.MalformedHeader,
-                Message = "AppText object header could not be parsed; channel name metadata lost.",
-            });
+            // Ignore corrupt optional AppText metadata without aborting strict streams
+            // (matching BlfIncrementalScanner).
             return;
         }
 
@@ -957,6 +975,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     private bool _TryReadLobjBlockHeader(Span<byte> header16, CancellationToken cancellationToken)
     {
         ReadOnlySpan<byte> magic = BlfConstants.ObjectMagicBytes;
+        bool sawNonZeroGarbage = false;
         while (_MagicPrefix < magic.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -967,26 +986,59 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
                 {
                     _ReportTruncation("Truncated BLF object header.");
                 }
+                else if (sawNonZeroGarbage)
+                {
+                    _HandleSkip(new FrameReadErrorEventArgs
+                    {
+                        FrameIndex = _FrameIndex,
+                        FileOffset = -1,
+                        Kind = FrameReadErrorKind.CorruptedBlock,
+                        Message = "Corrupt non-zero trailing bytes before end of BLF stream.",
+                    });
+                }
+
                 _MagicPrefix = 0;
                 return false;
             }
+
             if (next == magic[_MagicPrefix])
             {
                 _MagicPrefix++;
             }
             else
             {
+                if (_MagicPrefix > 0 || next != 0)
+                {
+                    sawNonZeroGarbage = true;
+                }
+
                 _MagicPrefix = next == magic[0] ? 1 : 0;
             }
         }
 
         _MagicPrefix = 0;
+        if (sawNonZeroGarbage)
+        {
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex,
+                FileOffset = -1,
+                Kind = FrameReadErrorKind.CorruptedBlock,
+                Message = "Skipped corrupt non-zero bytes before next BLF object.",
+            });
+            if (_Exhausted)
+            {
+                return false;
+            }
+        }
+
         magic.CopyTo(header16);
         if (!_TryReadExact(header16[4..]))
         {
             _ReportTruncation("Truncated BLF object header.");
             return false;
         }
+
         return true;
     }
 

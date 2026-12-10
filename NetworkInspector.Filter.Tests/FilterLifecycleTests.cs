@@ -266,9 +266,11 @@ internal sealed class FilterLifecycleTests
     [Arguments("flank(ip.ttl, changed, within: 1s)", false)]
     [Arguments("udp && flank(udp.srcport, changed, within: 4packets)", false)]
     [Arguments("$udp { udp.srcport == 53 }", false)]
-    [Arguments("dns.qry.name matches \"^a\"", false)]
-    [Arguments("udp && !(dns.qry.name matches \"^a\")", false)]
-    public async Task CreatePrecheckObserverOnlyForStatelessUnscopedFiltersWithoutRegex(string expression,
+    [Arguments("dns.qry.name matches \"^a\"", true)]
+    [Arguments("udp && !(dns.qry.name matches \"^a\")", true)]
+    [Arguments("dns.qry.name matches \"(?=a)a\"", false)]
+    [Arguments("udp && !(dns.qry.name matches \"(a)\\\\1\")", false)]
+    public async Task CreatePrecheckObserverOnlyForStatelessUnscopedFiltersWithoutBacktrackingRegex(string expression,
         bool eligible)
     {
         using Stack stack = FilterTestHelper.BuildStack();

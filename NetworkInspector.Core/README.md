@@ -462,8 +462,8 @@ during stack construction with `RegisterPostParser(protocolId, priority)`.
   concurrently. A sealed packet is safe for concurrent reads. After the seal a lazy populator owns only its container: it appends
   under the container it receives and under fields it created, and it changes no value or text of an existing field. The rules of
   the field tree are in [`docs/concepts.md`](../docs/concepts.md#packet-field-model).
-- An ordinary group can contain a lazy field at any depth. All descendants of a lazy field are eager. A lazy insertion
-  below that field executes its callback before returning. `packet.maxLazyDepth` limits synchronous callback depth.
+- An ordinary group can contain a lazy container at any depth during eager parsing. All descendants of a lazy container are
+  eager: nested lazy container creation inside a lazy populator is refused and recorded as a packet error.
 - Hand off a sealed packet through synchronized publication. A materializing read may wait for another reader's callback;
   a non-materializing read can observe a prefix. Drain all readers before recycling a packet. Field-derived views carry
   their originating generation. [Field-tree lifetime and concurrency](../docs/concepts.md#packet-field-model)

@@ -55,7 +55,7 @@ internal sealed class SettingsProfilesTests
         await Assert.That(SettingsProfiles.Exists(folder.Path, TestLayout.Default, "can")).IsTrue();
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LAYOUT-ISOLATION")]
     public async Task TopLevelAndHiddenOrInvalidFoldersAreNeverListed()
     {
         using SettingsTempFolder folder = new();

@@ -16,9 +16,10 @@ internal sealed class DltMapTests
         await Assert.That(DltMap.ToLinkType(12, nativeMappedLinkType: 101)).IsEqualTo(LinkType.Raw);
         await Assert.That(DltMap.ToLinkType(1, nativeMappedLinkType: 1)).IsEqualTo(LinkType.Ethernet);
 
-        // Managed fallback handles OS-divergent DLT_RAW (12 and OpenBSD 14 -> LinkType.Raw 101).
-        await Assert.That(DltMap.ToLinkType(12, nativeMappedLinkType: -1)).IsEqualTo(LinkType.Raw);
-        await Assert.That(DltMap.ToLinkType(14, nativeMappedLinkType: -1)).IsEqualTo(LinkType.Raw);
+        // Managed fallback handles OS-divergent DLT_RAW (12 everywhere; 14 on non-macOS only, macOS preserves 14).
+        await Assert.That(DltMap.ToLinkType(12, nativeMappedLinkType: -1, isMacOs: false)).IsEqualTo(LinkType.Raw);
+        await Assert.That(DltMap.ToLinkType(14, nativeMappedLinkType: -1, isMacOs: false)).IsEqualTo(LinkType.Raw);
+        await Assert.That(DltMap.ToLinkType(14, nativeMappedLinkType: -1, isMacOs: true)).IsEqualTo((LinkType)14);
         await Assert.That(DltMap.ToLinkType(1, nativeMappedLinkType: -1)).IsEqualTo(LinkType.Ethernet);
         await Assert.That(DltMap.ToLinkType(276, nativeMappedLinkType: -1)).IsEqualTo(LinkType.LinuxSll2);
         await Assert.That(DltMap.ToLinkType(227, nativeMappedLinkType: -1)).IsEqualTo(LinkType.CanSocketcan);

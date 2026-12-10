@@ -280,6 +280,7 @@ internal sealed class ParseContextDispatchTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-CONTEXT-DISPATCH")]
     public async Task CallerProtocolId_IsParentId_WhenDispatchedViaTable()
     {
         (Stack stack, _, SpyProtocol child, ProtocolId parentId, _) = _BuildDispatchStack();

@@ -39,10 +39,11 @@ public sealed class LicenseTableTests : JourneyTest
     /// <summary>Allowed difference of a measured height, in CSS pixels (subpixel rounding).</summary>
     private const double _Tolerance = 0.5;
 
-    /// <summary>Whether a shown element inside the entry holds exactly the text (its own leaf) and fits its box: the
-    /// value shows in
-    /// full, wrapped where needed. Argument: the expected text.</summary>
-    private const string _ShownInFull = "(e, text) => [...e.querySelectorAll('*')].some(n => n.checkVisibility() && n.children.length === 0"
+    /// <summary>Whether a shown element inside the entry holds exactly the text (a leaf or text separated only by
+    /// <c>&lt;wbr&gt;</c> elements) and fits its box: the value shows in full, wrapped where needed. Argument: the
+    /// expected text.</summary>
+    private const string _ShownInFull = "(e, text) => [...e.querySelectorAll('*')].some(n => n.checkVisibility()"
+        + " && [...n.children].every(c => c.tagName === 'WBR')"
         + " && n.textContent.trim() === text && n.scrollWidth <= n.clientWidth + 1)";
 
     /// <summary>Whether the element shows its whole text: nothing cut sideways or below.</summary>
@@ -72,31 +73,89 @@ public sealed class LicenseTableTests : JourneyTest
         }
         """;
 
-    /// <summary>Checks every shown closed entry as a card: version, license, holder, and link stand below the name in
-    /// at most two more
-    /// lines, and the card is no taller than its name line plus two list rows. One finding per entry that fails.
-    /// Element: the list's
-    /// container; argument: the height of one list row in CSS pixels.</summary>
+    /// <summary>Checks every shown closed entry as a full-text card: the link stands at the end of the name's line,
+    /// version, license, and holder stand in full below the name with no truncation or ellipsis, and each fact line is
+    /// only as high as its wrapped text. One finding per entry that fails. Element: the list's container.</summary>
     private const string _CardsScript = """
-        (scope, row) => [...scope.querySelectorAll('[data-test=license-entry]')].filter(e => e.checkVisibility()).flatMap(e => {
+        (scope) => [...scope.querySelectorAll('[data-test=license-entry]')].filter(e => e.checkVisibility()).flatMap(e => {
           const line = e.querySelector(':scope > [role=row]');
-          const name = line.querySelector('[data-field=name]').getBoundingClientRect();
+          const nameEl = line.querySelector('[data-field=name]');
+          const linkEl = line.querySelector('[data-field=link]');
+          const name = nameEl.getBoundingClientRect();
           const findings = [];
-          const middles = [];
-          for (const field of ['version', 'license', 'holder', 'link']) {
+          if (!linkEl || !linkEl.checkVisibility()) {
+            findings.push(e.dataset.license + ': no link');
+          } else {
+            const link = linkEl.getBoundingClientRect();
+            if (link.left < name.right - 0.5) { findings.push(e.dataset.license + ': link not after name'); }
+            if (link.top > name.bottom + 0.5 || link.bottom < name.top - 0.5) {
+              findings.push(e.dataset.license + ': link not on name line');
+            }
+            if (linkEl.scrollWidth > linkEl.clientWidth + 1) {
+              findings.push(e.dataset.license + ': link truncated');
+            }
+          }
+
+          for (const field of ['version', 'license', 'holder']) {
             const cell = line.querySelector('[data-field=' + field + ']');
             if (!cell || !cell.checkVisibility()) { findings.push(e.dataset.license + ': no ' + field); continue; }
             const box = cell.getBoundingClientRect();
+            const style = getComputedStyle(cell);
             if (box.top < name.bottom - 0.5) { findings.push(e.dataset.license + ': ' + field + ' beside the name'); }
-            middles.push(box.top + box.height / 2);
+            if (cell.scrollWidth > cell.clientWidth + 1 || cell.scrollHeight > cell.clientHeight + 1) {
+              findings.push(e.dataset.license + ': ' + field + ' cut');
+            }
+            if (style.textOverflow === 'ellipsis' && style.overflowX === 'hidden') {
+              findings.push(e.dataset.license + ': ' + field + ' ellipsized');
+            }
+
+            const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) * 1.4);
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const textHeight = range.getBoundingClientRect().height;
+            const visualLines = Math.max(1, Math.round(textHeight / lineHeight));
+            if (box.height > (visualLines * lineHeight) + 6) {
+              findings.push(e.dataset.license + ': ' + field + ' height ' + box.height.toFixed(1)
+                + ' exceeds text height ' + (visualLines * lineHeight).toFixed(1));
+            }
           }
-          middles.sort((a, b) => a - b);
-          const lines = middles.filter((m, i) => i === 0 || m - middles[i - 1] > 2).length;
-          if (lines > 2) { findings.push(e.dataset.license + ': ' + lines + ' lines below the name'); }
-          const height = e.getBoundingClientRect().height;
-          if (height > Math.max(name.height, row) + 2 * row + 1) { findings.push(e.dataset.license + ': ' + height.toFixed(1) + ' px high'); }
+
           return findings;
         })
+        """;
+
+    /// <summary>Verifies that a wrapped dotted package name breaks right after a dot rather than splitting inside a
+    /// word before a dot opportunity. Element: the <c>[data-field=name]</c> element.</summary>
+    private const string _DotWrapScript = """
+        (el) => {
+          const text = el.textContent.trim();
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const chars = [];
+          let node;
+          while ((node = walker.nextNode())) {
+            for (let i = 0; i < node.nodeValue.length; i++) {
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getBoundingClientRect();
+              if (rect.width > 0 || rect.height > 0) {
+                chars.push({ ch: node.nodeValue[i], top: Math.round(rect.top) });
+              }
+            }
+          }
+
+          const lines = [];
+          for (const item of chars) {
+            const last = lines[lines.length - 1];
+            if (!last || Math.abs(item.top - last.top) > 4) {
+              lines.push({ top: item.top, text: item.ch });
+            } else {
+              last.text += item.ch;
+            }
+          }
+
+          return { text, lines: lines.map(l => l.text) };
+        }
         """;
 
     #endregion
@@ -236,7 +295,6 @@ public sealed class LicenseTableTests : JourneyTest
 
                 string at = Invariant($" {(popup ? "popup" : "About")} @ {width}×{height}");
                 await Assertions.Expect(LicenseHooks.Entries(scope).First).ToBeAttachedAsync();
-                double rowHeight = await Page.EvaluateAsync<double>(LicenseHooks.ListRowHeightScript);
 
                 // Avalonia.Controls.WebView: the name in full as the card's title.
                 ILocator name = LicenseHooks.Entry(scope, _WebView).First.Locator("[data-field=name]");
@@ -247,8 +305,8 @@ public sealed class LicenseTableTests : JourneyTest
                     findings.Add(Invariant($"{_WebView}: shows '{shownName}', whole {whole}{at}"));
                 }
 
-                // Every card: the other values named below the name in at most two more lines, no card taller.
-                findings.AddRange((await scope.EvaluateAsync<string[]>(_CardsScript, rowHeight)).Select(finding =>
+                // Every card: version, license, and holder stand below the name.
+                findings.AddRange((await scope.EvaluateAsync<string[]>(_CardsScript)).Select(finding =>
                     finding + at));
 
                 // The headings take no row of their own in the card form, and the page does not scroll sideways.
@@ -262,6 +320,183 @@ public sealed class LicenseTableTests : JourneyTest
                 {
                     findings.Add("page scrolls sideways" + at);
                 }
+            }
+        }
+
+        await Assert.That(findings).IsEmpty();
+    }
+
+    [Test, Property("Card", "TEST-LICENSE-CARD-FULL")]
+    public async Task CardsShowLinkOnNameLineFullFactsExactHeightAndDotWrap()
+    {
+        await using UiSample sample = await UiSample.StartAsync();
+        List<string> findings = [];
+        await Page.SetViewportSizeAsync(390, 844);
+        await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
+
+        foreach (bool popup in new[] { true, false })
+        {
+            if (!popup)
+            {
+                await Page.Locator("[data-test=license-accept]").ClickAsync();
+                await Assertions.Expect(Page.Locator("[data-test=license-popup]")).ToHaveCountAsync(0);
+            }
+
+            foreach ((int width, int height) in new[] { (390, 844), (320, 568) })
+            {
+                await Page.SetViewportSizeAsync(width, height);
+                ILocator scope = popup
+                    ? Page.Locator("[data-test=license-popup] [data-test=license-list]")
+                    : LicenseHooks.Part(Page);
+                if (!popup)
+                {
+                    await Pages.BasePages.ShowAsync(sample, Page, "about");
+                }
+
+                string at = Invariant($" {(popup ? "popup" : "About")} @ {width}×{height}");
+                await Assertions.Expect(LicenseHooks.Entries(scope).First).ToBeAttachedAsync();
+
+                // Every card: link at the end of the name's line, full unwrapped facts below, exact text height.
+                findings.AddRange((await scope.EvaluateAsync<string[]>(_CardsScript)).Select(finding =>
+                    finding + at));
+
+                // A long dotted package name wraps after a dot before breaking inside a word at the phone floor.
+                if (width == 320)
+                {
+                    ILocator dotted = LicenseHooks.Entry(scope, "Avalonia.Angle.Windows.Natives").First
+                        .Locator("[data-field=name]");
+                    JsonElement wrapped = await dotted.EvaluateAsync<JsonElement>(_DotWrapScript);
+                    string[] wrappedLines = [.. wrapped.GetProperty("lines").EnumerateArray()
+                        .Select(static line => line.GetString() ?? string.Empty)];
+                    if (wrappedLines.Length < 2 || !wrappedLines[0].EndsWith('.'))
+                    {
+                        findings.Add("dotted wrap did not break after dot: [" + string.Join(" | ", wrappedLines) + "]" + at);
+                    }
+                }
+            }
+        }
+
+        await Assert.That(findings).IsEmpty();
+    }
+
+    [Test, Property("Card", "TEST-LICENSE-POPUP-FILL")]
+    public async Task PopupFillsPhoneAndWideWindowScrollsHeaderFiltersAndBoundsWideText()
+    {
+        await using UiSample sample = await UiSample.StartAsync();
+        List<string> findings = [];
+
+        // Phone: full viewport without outer margin, header scrolls away while Accept stays pinned, and filter works.
+        foreach ((int width, int height) in new[] { (390, 844), (320, 568) })
+        {
+            await Page.SetViewportSizeAsync(width, height);
+            await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
+            ILocator popup = Page.Locator("[data-test=license-popup]");
+            ILocator accept = Page.Locator("[data-test=license-accept]");
+            await Assertions.Expect(popup).ToBeVisibleAsync();
+            string at = Invariant($" @ {width}×{height}");
+
+            double[] rect = await popup.EvaluateAsync<double[]>(
+                "p => { const r = p.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight]; }");
+            if (rect[0] > 0.5 || rect[1] > 0.5 || Math.Abs(rect[2] - rect[4]) > 1 || Math.Abs(rect[3] - rect[5]) > 1)
+            {
+                findings.Add(Invariant(
+                    $"phone popup did not fill viewport: {rect[0]:F1},{rect[1]:F1} "
+                    + $"{rect[2]:F1}×{rect[3]:F1} in {rect[4]:F1}×{rect[5]:F1}{at}"));
+            }
+
+            if (width == 390)
+            {
+                await ShotAsync(Page, "shell-390-license-popup");
+            }
+            else
+            {
+                await ShotAsync(Page, "shell-320-license-popup");
+            }
+
+            // Scrolling moves the header out of view while Accept remains pinned at the bottom.
+            await popup.EvaluateAsync("p => { p.scrollTop = 300; }");
+            double titleBottom = await Page.Locator("#ni-license-title")
+                .EvaluateAsync<double>("e => e.getBoundingClientRect().bottom");
+            if (titleBottom > 0)
+            {
+                findings.Add(Invariant($"phone popup header stayed fixed at bottom {titleBottom:F1}{at}"));
+            }
+
+            await Assertions.Expect(accept).ToBeInViewportAsync();
+            await popup.EvaluateAsync("p => { p.scrollTop = 0; }");
+
+            // Filtering works inside the popup before acceptance.
+            ILocator filter = popup.Locator("[data-test=license-filter]");
+            ILocator count = popup.Locator("[data-test=license-filter-count]");
+            await filter.FillAsync("avalonia");
+            await Assertions.Expect(count).ToBeVisibleAsync();
+            string matchText = (await count.InnerTextAsync()).Trim();
+            if (!matchText.Contains("entries match", StringComparison.Ordinal))
+            {
+                findings.Add("popup filter count unexpected: " + matchText + at);
+            }
+
+            await popup.Locator("[data-test=license-filter-clear]").ClickAsync();
+            await Assertions.Expect(count).ToHaveCountAsync(0);
+
+            if (!await Page.EvaluateAsync<bool>(LicenseHooks.PageFitsScript))
+            {
+                findings.Add("page scrolls sideways" + at);
+            }
+        }
+
+        // Notebook and 4K: popup fills window less narrow margin, renders aligned table, caps opened license text.
+        foreach ((int width, int height) in new[] { (1440, 900), (3840, 2160) })
+        {
+            await Page.SetViewportSizeAsync(width, height);
+            await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
+            ILocator popup = Page.Locator("[data-test=license-popup]");
+            ILocator popupList = popup.Locator("[data-test=license-list]");
+            await Assertions.Expect(popupList.Locator("[data-test=license-headrow]")).ToBeVisibleAsync();
+            string at = Invariant($" @ {width}×{height}");
+
+            double[] rect = await popup.EvaluateAsync<double[]>(
+                "p => { const r = p.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight]; }");
+            if (rect[0] < 6 || rect[0] > 28 || rect[1] < 6 || rect[1] > 28
+                || rect[2] < rect[4] - 56 || rect[3] < rect[5] - 56)
+            {
+                findings.Add(Invariant(
+                    $"wide popup did not fill window less margin: {rect[0]:F1},{rect[1]:F1} "
+                    + $"{rect[2]:F1}×{rect[3]:F1} in {rect[4]:F1}×{rect[5]:F1}{at}"));
+            }
+
+            findings.AddRange(await _TableFindingsAsync(popupList, "popup" + at));
+
+            // Opened license text stays bounded to reading width on wide monitors.
+            ILocator avalonia = LicenseHooks.AvaloniaMit(Page, popupList);
+            await LicenseHooks.OpenAsync(avalonia);
+            ILocator text = avalonia.Locator("[data-field=text]");
+            double[] textMeasure = await text.EvaluateAsync<double[]>(
+                "e => { const r = e.getBoundingClientRect(); return [r.width, e.scrollWidth, e.clientWidth]; }");
+            if (textMeasure[1] > textMeasure[2] + 1)
+            {
+                findings.Add("opened text overflows" + at);
+            }
+
+            if (width >= 1920 && textMeasure[0] > 900)
+            {
+                findings.Add(Invariant($"opened license text too wide ({textMeasure[0]:F1} px){at}"));
+            }
+
+            if (width == 1440)
+            {
+                await ShotAsync(Page, "shell-1440-license-popup");
+            }
+            else
+            {
+                await ShotAsync(Page, "shell-3840-license-popup");
+            }
+
+            await LicenseHooks.CloseAsync(avalonia);
+
+            if (!await Page.EvaluateAsync<bool>(LicenseHooks.PageFitsScript))
+            {
+                findings.Add("page scrolls sideways" + at);
             }
         }
 

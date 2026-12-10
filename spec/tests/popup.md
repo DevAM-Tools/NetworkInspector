@@ -245,3 +245,61 @@ browser, and agent file access.
 - **Layer:** integration
 - **Content:** On Windows with `access.networkPaths` off, agent commands (`rest`, `mcp`, `cli`, `replay`) targeting a UNC share or network drive fail with `NotAllowed` naming `access.networkPaths` even when `access.restrictAgentFiles` is off or lists a network folder, and pending `access.networkPaths` values do not open access. Catches agent file access bypassing the network-paths switch.
 - **State:** active · **Status:** ✅
+
+### TEST-POPUP-FILE-DRIVES
+
+- **Proves:** REQ-POPUP-FILE-DRIVES
+- **Class:** happy
+- **Layer:** UI
+- **Content:** On Windows (or against a Windows-mode fake probe with `C:\`, `D:\`, and a permitted UNC share `\\server\share`), the user steps up from `C:\` and from `\\server\share` into the drives view: the path input is empty with a localized drives placeholder and still accepts a typed full path, Choose and the filter control are disabled with localized reasons, selecting `D:\` opens `D:\`, picking `C:\` from the header drive switcher jumps straight to `C:\`, opening an unready/unreachable drive shows an error sentence while keeping the prior view, a failing startup drive enumeration still opens the start folder with a note and disabled switcher, and when zero drives are permitted an empty message appears. On Linux and macOS, the header drive switcher is not rendered and Up is disabled at `/`. Catches root navigation dead-ends, missing UNC step-up, startup drive-load failure crashes, and missing drive switching.
+- **Out:** network-drive filtering and agent restrictions (TEST-POPUP-FILE-DRIVES-NETWORK); slow-drive timeout and cancellation (TEST-POPUP-LIMIT-LIST-TIMEOUT).
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-FILE-DRIVES-NETWORK
+
+- **Proves:** REQ-POPUP-FILE-DRIVES
+- **Class:** trust-boundary
+- **Layer:** integration
+- **Content:** Against a fake `IFileProbe` exposing Fixed `C:\` (label `System`), unready Removable `E:\` (null label), `NoRootDirectory` `Q:\`, and Network `Z:\` drives, `files.drives` accepts `{}` and returns an unpaged array sorted by `path` with exact lowercase `kind` values (`fixed`, `removable`, `network`, `unknown`) and marks `label` as `[UntrustedText]` in agent JSON output (`untrusted` names `label`): while `access.networkPaths` is off, `Z:\` is omitted with zero share-label or folder probes; with `access.networkPaths` on and caller `NetworkPermission.Deny`, the file browser hides `Z:\`; with `access.networkPaths` on and `FollowSwitch`, `Z:\` appears with `kind: "network"`, `label: null`, and zero readiness/label probes on `Z:\` while unready `E:\` appears with `label: null`; with `access.restrictAgentFiles` on and read folders `[C:\allowed]`, an agent calling `files.drives` receives only `C:\`, and with read folders `[]` receives zero drives; on Linux/macOS `files.drives` returns an empty list. Catches drive enumeration leaking or probing disallowed network shares, unmarked untrusted labels, wrong `kind` wire strings, or unready-drive crashes.
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-LIMIT-LIST-TIMEOUT
+
+- **Proves:** REQ-POPUP-FILE-LIST-TIMEOUT
+- **Class:** boundary
+- **Layer:** integration
+- **Content:** `BaseAppLimits.UiFileListTimeout` declares default `30 s`, range `1 s` to `5 min`, `off` allowed, and rejects `500ms` and `10min` naming the allowed range. Against a deterministic `TimeProvider` and fake `IFileProbe`, at-limit (`1 s` / `30 s` default) succeeds while over-limit fails with `LimitExceeded` and the standard hit sentence naming `ui.fileListTimeout`, measured duration, and active limit across `files.drives`, `files.list` (including folder-timestamp/link probes), and `ui.popup.answer` (`FileBrowserRules.Check`) without blocking concurrent `app.status` or UI Cancel; while a slow load is in flight `FileBrowser` shows `BusyPulse`, keeps Cancel/Up/switcher operable, and marks `Choose` `aria-disabled="true"` with a localized reason; with `--set ui.fileListTimeout=off`, a listing exceeding `1 s` succeeds; switching folder or closing the browser mid-wait cancels cleanly (`Cancelled`, no error banner in UI) and discards the late result so the active folder stays intact. Catches freezing drive/folder/answer access, missing loading state, wrong default or range, missing hit sentence, ignored `off`, and stale async overwrites.
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-FILE-FOLDER-MULTI
+
+- **Proves:** REQ-POPUP-FILE-FOLDER-MULTI
+- **Class:** happy
+- **Layer:** UI
+- **Content:** A temporary folder holds subfolders `alpha`, `beta`, and file `note.txt`. Opening the file browser in `Folder` mode with `MultiSelect` enabled renders `note.txt` muted with `aria-disabled="true"` and a localized reason (tooltip and `aria-description`) and ignores click, double-click, Space, and Enter on it; selecting `alpha` and `beta` via mouse Ctrl-click, via row checkboxes, and via keyboard (`Space`/`Ctrl+Space`) and pressing Choose returns both full paths; choosing with no subfolder selected returns the parent folder; a `PathArray` setting editor opens both `Open` and `Folder` pickers with `MultiSelect` enabled while a single `Path` setting editor keeps `MultiSelect` disabled; multi-picking `[alpha, beta]` into a `PathArray` that already holds `alpha` (including case/separator variants per OS rules) adds `beta` and shows a localized skipped-count note (cleared on next edit/browse), picking only `[alpha]` shows the duplicate refusal, and picking any disallowed network path refuses without modifying the list. Catches single-only folder selection, selectable files in folder mode, wrong `MultiSelect` wiring, and broken duplicate handling.
+- **Out:** Save multi-select refusal and cross-parent validation (TEST-POPUP-FOLDER-MULTI-RULES).
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-FOLDER-MULTI-RULES
+
+- **Proves:** REQ-POPUP-FILE-FOLDER-MULTI
+- **Class:** error
+- **Layer:** unit
+- **Content:** Opening `base.fileBrowser` (both directly and through `ui.popup.open`) with `Mode = Save` and `MultiSelect = true` fails with `InvalidParameters` naming `multiSelect`; `ui.popup.answer` / `FileBrowserRules.Check` accepts two existing subfolders in the same parent for `Folder` with `MultiSelect = true` (including trailing path separators), respects OS path case-sensitivity, and refuses two drive roots (`C:\`, `D:\`), two folders in different parents, duplicate paths, file paths in `Folder` mode, two folders when `MultiSelect = false`, and two paths in `Save` mode. Catches callers or agents bypassing multi-select mode or parent-folder constraints.
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-FILE-METADATA
+
+- **Proves:** REQ-POPUP-FILE-METADATA
+- **Class:** boundary
+- **Layer:** UI
+- **Content:** A temporary folder holds an empty file (`0 B`), a 1,023-byte file (`1023 B`), a 2,048-byte file (`2.0 KiB`), a 1,048,525-byte file (`1.0 MiB` after away-from-zero promotion), a 1,572,864-byte file (`1.5 MiB`), a file with unavailable modified time (`FileEntry.Modified == null` rendering `—`), and a subfolder (`—`); unit checks cover `GiB`/`TiB`/`PiB`/`EiB` and negative sizes (`—`); the drives view exposes Fixed `C:\` (`System`), Removable `E:\` (null label `—`), and Network `Z:\` (null label `—`). At 1920 × 1080 and 320 × 568 in both English and German, each entry displays its name, exact IEC size, and local `yyyy-MM-dd HH:mm:ss` timestamp (or `—` when null), each drive displays path, localized kind (`Festplatte`, `Wechseldatenträger`, `Netzwerk`, etc.), and label or `—`, and nothing scrolls horizontally. Catches missing metadata, wrong SI vs IEC units, rounding promotion bugs, null-timestamp failures, missing folder/label dashes, and German narrow-width overflow.
+- **State:** active · **Status:** ✅
+
+### TEST-POPUP-FILE-RESPONSIVE
+
+- **Proves:** REQ-POPUP-FILE-RESPONSIVE
+- **Class:** boundary
+- **Layer:** UI
+- **Content:** At `320 × 568`, `390 × 844` (100% and 200% capped to 120% scale per REQ-UI-SCALE-BANDS), and `744 × 1133` with touch emulation (`hasTouch: true`, `isMobile: true`, asserting `matchMedia("(pointer: coarse)").matches`) in both English and German, opening `Open`, `Save` (with filename input), `Folder` (`MultiSelect`), and Windows drives views fills the page area below `744 px` with zero horizontal scroll (`document.documentElement.scrollWidth <= window.innerWidth`), wraps header controls without clipping, keeps every interactive control and selection checkbox hit box at least `40 × 40 px` without overlap (rows ≥ `40 px` with checkboxes, `36 px` without, or `48 px` two-line cards), passes an automated axe-core scan with zero `nested-interactive` or other violations, lets the entry list scroll within the popup body while `Save` filename and `Cancel`/`Choose` remain visible and tappable, allows multi-selecting two subfolders in `Folder` mode and two files in `Open` mode via row checkboxes without Ctrl, and opens a subfolder on tap of its row name. Catches clipped headers, `nested-interactive` checkbox bugs, cramped phone/tablet hit targets, unreachable Save/footer buttons, and keyboard-only multi-select unusable on smartphones.
+- **State:** active · **Status:** ✅

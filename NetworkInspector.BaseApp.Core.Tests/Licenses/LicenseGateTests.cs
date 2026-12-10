@@ -314,5 +314,43 @@ internal sealed class LicenseGateTests
         await Assert.That(entries.All(static entry => entry.License == "not stated")).IsTrue();
     }
 
+    [Test]
+    public async Task SymlinkedLicensesFolderEmitsStartupWarningAndStaysClosed()
+    {
+        using TempFolder folder = new();
+        string target = Path.Combine(folder.Path, "real-licenses");
+        string link = _Markers(folder.Path);
+        _ = Directory.CreateDirectory(target);
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using Process? process = Process.Start(new ProcessStartInfo("cmd.exe",
+                    Invariant($"/c mklink /J \"{link}\" \"{target}\""))
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                });
+                await Assert.That(process is not null && process.WaitForExit(10_000) && process.ExitCode == 0).IsTrue();
+            }
+            else
+            {
+                _ = Directory.CreateSymbolicLink(link, target);
+            }
+
+            await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
+
+            await Assert.That(core.Licenses.State).IsEqualTo(LicenseGateState.Closed);
+            await Assert.That(_Warnings(core).Any(static entry => entry.Text.Contains("symbolic link"))).IsTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(link))
+            {
+                Directory.Delete(link, recursive: false);
+            }
+        }
+    }
+
     #endregion
 }

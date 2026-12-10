@@ -507,7 +507,7 @@ public partial class WidgetFrame : IDisposable
         }
 
         JsonCommandAnswer answer = await _Commands.RunAsync(PopupCommands.Open.Name, open.ToJsonString(),
-            toastOnRefusal: false).ConfigureAwait(true);
+            toastOnRefusal: false, cancellationToken: CancellationToken.None).ConfigureAwait(true);
         if (!answer.Ok || answer.ResultJson is null)
         {
             _Toasts.Show(answer.Error?.Message ?? "The popup could not open.", ToastKind.Error);

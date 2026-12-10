@@ -33,6 +33,7 @@ internal sealed class ProtocolGeneratorTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-PROTO-DECL-EMIT")]
     public async Task Run_WhenProtocolHasSettings_NamesTheSettingsLibraryTypesAndNoTypeOfCore()
     {
         const string source = """
@@ -65,6 +66,7 @@ internal sealed class ProtocolGeneratorTests
     #region NIGEN001 — duplicate field name
 
     [Test]
+    [Property("Card", "TEST-STACK-PROTO-DECL-ERRORS")]
     public async Task Run_WhenDuplicateFieldName_EmitsNigen001AndSuppressesSource()
     {
         const string source = """
@@ -1066,6 +1068,91 @@ internal sealed class ProtocolGeneratorTests
         GeneratorDriverRunResult result = RunGenerator(source);
         await Assert.That(HasDiagnostic(result, "NIGEN013")).IsTrue();
         await Assert.That(HasGeneratedSource(result)).IsTrue();
+    }
+
+    [Test]
+    public async Task Run_PathAndPathArraySettingsWithPlaceholders_EmitExpectedRegistrationsAndLoads()
+    {
+        const string source = """
+            using NetworkInspector.Protocols.Attributes;
+            using NetworkInspector.Settings;
+            namespace TestProtocols;
+            [Protocol("path.proto", "Path Proto")]
+            public partial class PathSettingsProto
+            {
+                [PathSetting("p.cfg", "Config", "p", SettingPathKind.ExistingFile,
+                    Filters = new[] { "*.dbc", "*.arxml" }, AllowRelative = true, Placeholder = "Select config")]
+                private string _Cfg;
+
+                [PathArraySetting("p.cfgs", "Configs", "p", SettingPathKind.ExistingFile,
+                    Default = new[] { "a.dbc" }, Filters = new[] { "*.dbc" }, AllowRelative = true,
+                    Placeholder = "Add config file")]
+                private string[] _Cfgs;
+
+                [StringSetting("p.label", "Label", "p", Placeholder = "Enter label")]
+                private string _Label;
+            }
+            """;
+
+        GeneratorDriverRunResult result = RunGenerator(source);
+        await Assert.That(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error)).IsFalse();
+        string generated = GetFirstGeneratedSource(result);
+        await Assert.That(generated.Contains("RegisterPathSetting", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(generated.Contains("RegisterPathArraySetting", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(generated.Contains("GetStringArraySetting(\"p.cfgs\")", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(generated.Contains("placeholder: \"Select config\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(generated.Contains("placeholder: \"Add config file\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(generated.Contains("placeholder: \"Enter label\"", StringComparison.Ordinal)).IsTrue();
+    }
+
+    [Test]
+    public async Task Run_InvalidPathKindFiltersOrPlaceholder_EmitCompileTimeErrorDiagnostics()
+    {
+        const string badKindSource = """
+            using NetworkInspector.Protocols.Attributes;
+            using NetworkInspector.Settings;
+            namespace TestProtocols;
+            [Protocol("bad.kind", "Bad Kind")]
+            public partial class BadKindProto
+            {
+                [PathArraySetting("p.bad", "Bad", "p", (SettingPathKind)99)]
+                private string[] _Bad;
+            }
+            """;
+
+        const string badPlaceholderSource = """
+            using NetworkInspector.Protocols.Attributes;
+            namespace TestProtocols;
+            [Protocol("bad.ph", "Bad Placeholder")]
+            public partial class BadPlaceholderProto
+            {
+                [StringSetting("p.s", "S", "p", Placeholder = "line1\nline2")]
+                private string _S;
+            }
+            """;
+
+        const string badFolderFiltersSource = """
+            using NetworkInspector.Protocols.Attributes;
+            using NetworkInspector.Settings;
+            namespace TestProtocols;
+            [Protocol("bad.flt", "Bad Filters")]
+            public partial class BadFiltersProto
+            {
+                [PathSetting("p.dir", "Dir", "p", SettingPathKind.Folder, Filters = new[] { "*.json" })]
+                private string _Dir;
+            }
+            """;
+
+        GeneratorDriverRunResult kindResult = RunGenerator(badKindSource);
+        GeneratorDriverRunResult phResult = RunGenerator(badPlaceholderSource);
+        GeneratorDriverRunResult fltResult = RunGenerator(badFolderFiltersSource);
+
+        await Assert.That(HasDiagnostic(kindResult, "NIGEN017")).IsTrue();
+        await Assert.That(HasGeneratedSource(kindResult)).IsFalse();
+        await Assert.That(HasDiagnostic(phResult, "NIGEN018")).IsTrue();
+        await Assert.That(HasGeneratedSource(phResult)).IsFalse();
+        await Assert.That(HasDiagnostic(fltResult, "NIGEN019")).IsTrue();
+        await Assert.That(HasGeneratedSource(fltResult)).IsFalse();
     }
 
     #endregion

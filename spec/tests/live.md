@@ -174,7 +174,7 @@
 - **Class:** happy
 - **Layer:** integration
 - **Content:** Execute as compiled test bodies paired via `Sync:` comments (never reading Markdown files at test time, matching `spec/tests/doc.md`) every worked sample of `NetworkInspector.Sources.Live/README.md` and `docs/guides/live-capture.md`: (1) checking `LiveSource.IsAvailable` and listing interfaces via `TryListInterfaces`, (2) opening `LiveSource` with `LiveSourceOptions`, reading frames in a `NextFrame` loop, and reading `KernelDroppedFrameCount`, (3) parsing captured frames through `Stack` (`Packet.TryParse`), (4) wrapping `LiveSource` in `CachedFrameSource` (with optional disk spill) inside a `Session` with an `ISessionListener`, (5) exporting live frames through `PcapngExporter`, and (6) running the guide's `ni interfaces list --json`, `ni convert live:interface=...,count=3`, and `ni export live:interface=...,duration=...` examples in `CliSandbox` against deterministic `IPcapNative` fakes. Catches README or guide C# snippets and CLI examples that stop compiling or drift from option names, exit codes, or API contracts.
-- **Out:** Prose sections, SVG diagrams (`components.svg`, `sources-live-flow.svg`), `docs/limits/live.md`, and `.nupkg` `README.md` embedding — verified by `dotnet pack` in Step 5 `Verify`, the Step 5 Sync check, and the Step 5R review (`tech-docs.md` § Sync check; owner rule forbids tests that read Markdown prose).
+- **Out:** Prose sections, SVG diagrams (`components.svg`, `sources-live-flow.svg`), `docs/limits/live.md`, and `.nupkg` `README.md` embedding — verified by `dotnet pack` and documentation sync checks rather than tests that read Markdown prose.
 - **State:** active · **Status:** ✅
 
 ### TEST-LIVE-HOST-LOOPBACK

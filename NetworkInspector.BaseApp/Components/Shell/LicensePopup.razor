@@ -12,9 +12,10 @@
         {
             <p class="ni-problem" role="alert" data-test="license-broken">@_Gate.BrokenReason</p>
         }
-        @* The entries in About's form, without the filter; the region scrolls so Accept stays in view. *@
+        @* The entries in About's form, including the filter; on tablet+ this region scrolls so Accept stays in view,
+           while on phones the popup scrolls as a whole with Accept pinned at the bottom. *@
         <div class="ni-license-list" role="region" tabindex="0" aria-label="@_T.LicenseList" data-test="license-list">
-            <LicenseEntries />
+            <LicenseEntries Filter="true" />
         </div>
         @if (_Refusal is not null)
         {
@@ -22,7 +23,8 @@
         }
         <div class="ni-dialog-buttons">
             @* The one action: there is no way past the popup but acceptance, so the focus starts here. *@
-            <button type="button" class="ni-button ni-primary" data-autofocus aria-disabled="@(_Broken ? "true" : null)" data-tip="@_Gate.BrokenReason"
+            <button type="button" class="ni-button ni-button-primary" data-autofocus aria-disabled="@(_Broken ? "true" : null)"
+                    aria-description="@(_Broken ? _Gate.BrokenReason : null)" data-tip="@(_Broken ? _Gate.BrokenReason : null)"
                     data-test="license-accept" @onclick="_AcceptAsync">@_T.Accept</button>
         </div>
     </div>

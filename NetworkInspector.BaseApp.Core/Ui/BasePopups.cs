@@ -25,7 +25,7 @@ public enum FileBrowserMode : byte
     /// <summary>One file name in an existing folder.</summary>
     Save,
 
-    /// <summary>One existing folder.</summary>
+    /// <summary>One or more existing folders.</summary>
     Folder,
 }
 
@@ -34,7 +34,8 @@ public enum FileBrowserMode : byte
 /// <param name="StartFolder">The folder it starts in, or null for the person's documents folder.</param>
 /// <param name="Filters">Simple patterns such as <c>*.json</c>; files match any; folders always show. Empty means all
 /// files.</param>
-/// <param name="MultiSelect">Whether Open may choose several files of one folder.</param>
+/// <param name="MultiSelect">Whether Open or Folder may choose several entries of one parent folder (refused for
+/// Save).</param>
 /// <param name="SuggestedName">The name a Save starts with, or null.</param>
 /// <param name="ForSetting">The key of the setting the chosen path goes to (for example <c>plugins.paths</c>), or null;
 /// the head then
@@ -51,7 +52,8 @@ public sealed record FileBrowserParameters(FileBrowserMode Mode, string? StartFo
 }
 
 /// <summary>The answer of the file browser.</summary>
-/// <param name="Paths">Full paths; one entry except an Open with MultiSelect, whose entries share one folder.</param>
+/// <param name="Paths">Full paths; one entry except Open or Folder with MultiSelect, whose entries share one parent
+/// folder.</param>
 public sealed record FileBrowserResult(IReadOnlyList<string> Paths);
 
 /// <summary>The answer values of a popup that answers nothing but its button: on the wire <c>{}</c>.</summary>
@@ -144,11 +146,27 @@ public static class BasePopups
     public static PopupType<ConfirmParameters, ConfirmResult> Confirm { get; } = new("base.confirm",
         LocalText.Of<BaseTexts>(static t => t.ConfirmTitle), BasePages.Owner, [ConfirmButton]);
 
-    /// <summary><c>base.fileBrowser</c>: open files, save one file, or choose one folder; answers are checked by the
-    /// file rules
-    /// (existence, one folder, agent folders) with the answerer's origin.</summary>
+    /// <summary><c>base.fileBrowser</c>: open files, save one file, or choose one or more folders; answers are checked
+    /// by the file rules (existence, one parent folder, no duplicates, agent folders) with the answerer's
+    /// origin.</summary>
     public static PopupType<FileBrowserParameters, FileBrowserResult> FileBrowser { get; } = new("base.fileBrowser",
-        LocalText.Of<BaseTexts>(static t => t.FileBrowserTitle), BasePages.Owner, [ChooseButton]);
+        LocalText.Of<BaseTexts>(static t => t.FileBrowserTitle), BasePages.Owner, [ChooseButton],
+        checkParameters: CheckFileBrowser);
+
+    /// <summary>The parameters check of <see cref="FileBrowser"/>: refuses <see cref="FileBrowserMode.Save"/> with
+    /// <see cref="FileBrowserParameters.MultiSelect"/> enabled.</summary>
+    /// <param name="parameters">The parameters after the strict read.</param>
+    /// <returns><see langword="null"/> when valid; else <c>InvalidParameters</c> naming <c>multiSelect</c>.</returns>
+    internal static CommandError? CheckFileBrowser(FileBrowserParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (parameters.Mode == FileBrowserMode.Save && parameters.MultiSelect)
+        {
+            return _Refuse("Save mode does not support selecting multiple paths.", "multiSelect");
+        }
+
+        return null;
+    }
 
     /// <summary><c>base.closeQuestion</c>: the close question of the desktop main window, the one application-wide
     /// popup
@@ -230,6 +248,34 @@ public static class BasePopups
 /// write for Save). Residual risk — as <see cref="AgentFileAccess"/>.</para></remarks>
 internal static class FileBrowserRules
 {
+    /// <summary>Checks an answer asynchronously off the calling thread, bounded by <c>ui.fileListTimeout</c> when
+    /// <paramref name="bounded"/> is provided.</summary>
+    /// <param name="parameters">The popup's parameters, or null when they cannot be read.</param>
+    /// <param name="result">The answer.</param>
+    /// <param name="origin">The answerer's origin.</param>
+    /// <param name="files">The agent file rule.</param>
+    /// <param name="bounded">The timeout and worker concurrency guard, or null for direct synchronous calls.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>The refusal, timeout, cancellation, or null.</returns>
+    internal static ValueTask<CommandError?> CheckAsync(FileBrowserParameters? parameters, FileBrowserResult result,
+        CommandOrigin origin, AgentFileAccess files, BoundedFileAccess? bounded, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(files);
+        if (bounded is null)
+        {
+            return ValueTask.FromResult(Check(parameters, result, origin, files));
+        }
+
+        return bounded.RunCheckAsync("File selection check",
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Check(parameters, result, origin, files);
+            },
+            cancellationToken);
+    }
+
     /// <summary>Checks an answer.</summary>
     /// <param name="parameters">The popup's parameters, or null when they cannot be read.</param>
     /// <param name="result">The answer.</param>
@@ -254,29 +300,82 @@ internal static class FileBrowserRules
             return _Refuse(Invariant($"{AgentFileAccess.ClipPath(relative ?? string.Empty)} is no fully qualified path."));
         }
 
-        if (paths.Count > 1 && (mode != FileBrowserMode.Open || parameters?.MultiSelect != true))
+        bool multiAllowed = parameters?.MultiSelect == true
+            && mode is FileBrowserMode.Open or FileBrowserMode.Folder;
+        if (paths.Count > 1 && !multiAllowed)
         {
             return _Refuse("This file browser takes one path.");
         }
 
-        string? folder = Path.GetDirectoryName(Path.GetFullPath(paths[0]));
-        if (paths.Any(path => !string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), folder, StringComparison
-            .OrdinalIgnoreCase)))
+        StringComparison comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+        StringComparer comparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
+
+        string[] normalized = new string[paths.Count];
+        HashSet<string> seen = new(comparer);
+        for (int index = 0; index < paths.Count; index++)
         {
-            return _Refuse("The chosen files must lie in one folder.");
+            string trimmed = _NormalizePath(paths[index]);
+            if (!seen.Add(trimmed))
+            {
+                return _Refuse(Invariant($"{AgentFileAccess.ClipPath(paths[index])} is chosen more than once."));
+            }
+
+            normalized[index] = trimmed;
+        }
+
+        if (normalized.Length > 1)
+        {
+            string? firstParent = Path.GetDirectoryName(normalized[0]);
+            if (string.IsNullOrEmpty(firstParent))
+            {
+                return _Refuse("Multiple roots cannot be chosen together.");
+            }
+
+            string normalizedParent = _NormalizePath(firstParent);
+            for (int index = 1; index < normalized.Length; index++)
+            {
+                string? nextParent = Path.GetDirectoryName(normalized[index]);
+                if (string.IsNullOrEmpty(nextParent))
+                {
+                    return _Refuse("Multiple roots cannot be chosen together.");
+                }
+
+                if (!string.Equals(_NormalizePath(nextParent), normalizedParent, comparison))
+                {
+                    return _Refuse(mode == FileBrowserMode.Folder
+                        ? "The chosen folders must lie in one parent folder."
+                        : "The chosen files must lie in one folder.");
+                }
+            }
         }
 
         NetworkPermission permission = parameters?.Network ?? NetworkPermission.FollowSwitch;
         IFileProbe probe = files.Probe;
-        foreach (string path in paths)
+        for (int index = 0; index < paths.Count; index++)
         {
-            // Security: network check before any existence probe so a disallowed share is never contacted.
-            if (!files.TryCheckNetworkAs(origin, path, permission, out string? networkRefusal))
+            string rawPath = paths[index];
+            string path = normalized[index];
+
+            // Security: network check and agent folder restriction run before existence probes so disallowed paths
+            // never leak existence or contact a disallowed share.
+            if (!files.TryCheckNetworkAs(origin, rawPath, permission, out string? networkRefusal))
             {
                 return new CommandError(CommandErrorCode.NotAllowed, networkRefusal, "paths");
             }
 
-            string clipped = AgentFileAccess.ClipPath(path);
+            bool allowed = mode == FileBrowserMode.Save
+                ? files.TryCheckWrite(path, origin, "paths", out CommandError? refused)
+                : files.TryCheckRead(path, origin, "paths", out refused);
+            if (!allowed)
+            {
+                return refused;
+            }
+
+            string clipped = AgentFileAccess.ClipPath(rawPath);
             switch (mode)
             {
                 case FileBrowserMode.Open when !probe.FileExists(path):
@@ -289,17 +388,25 @@ internal static class FileBrowserRules
                 default:
                     break;
             }
-
-            bool allowed = mode == FileBrowserMode.Save
-                ? files.TryCheckWrite(path, origin, "paths", out CommandError? refused)
-                : files.TryCheckRead(path, origin, "paths", out refused);
-            if (!allowed)
-            {
-                return refused;
-            }
         }
 
         return null;
+    }
+
+    /// <summary>Normalizes a fully qualified path by stripping trailing directory separators outside the
+    /// root.</summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The normalized path.</returns>
+    private static string _NormalizePath(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string root = Path.GetPathRoot(full) ?? string.Empty;
+        if (full.Length > root.Length)
+        {
+            return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        return full;
     }
 
     /// <summary>A refusal naming <c>paths</c>.</summary>

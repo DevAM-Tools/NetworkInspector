@@ -27,7 +27,7 @@ internal sealed class UnitWordSetTests
         await Assert.That(exception.Message).Contains("Unit word");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-UNIT-EDGES")]
     [Arguments("%")]
     [Arguments("bit/s")]
     [Arguments("abcdefghijklmnop")]

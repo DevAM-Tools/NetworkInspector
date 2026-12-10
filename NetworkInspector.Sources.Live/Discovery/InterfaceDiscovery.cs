@@ -187,7 +187,7 @@ internal static class InterfaceDiscovery
 
             for (int r = 0; r < raw.Addresses.Count; r++)
             {
-                string rawIp = raw.Addresses[r].AddressText;
+                string rawIp = _StripIpv6Scope(raw.Addresses[r].AddressText);
                 if (string.IsNullOrEmpty(rawIp))
                 {
                     continue;
@@ -195,7 +195,8 @@ internal static class InterfaceDiscovery
 
                 for (int o = 0; o < osAdapter.Addresses.Count; o++)
                 {
-                    if (string.Equals(osAdapter.Addresses[o], rawIp, StringComparison.OrdinalIgnoreCase))
+                    string osIp = _StripIpv6Scope(osAdapter.Addresses[o]);
+                    if (string.Equals(osIp, rawIp, StringComparison.OrdinalIgnoreCase))
                     {
                         return osAdapter;
                     }
@@ -239,7 +240,7 @@ internal static class InterfaceDiscovery
         {
             for (int i = 0; i < osMatch.Addresses.Count; i++)
             {
-                string? addr = InterfaceSanitizer.SanitizeText(osMatch.Addresses[i]);
+                string? addr = InterfaceSanitizer.SanitizeText(_StripIpv6Scope(osMatch.Addresses[i]));
                 if (addr is not null && seen.Add(addr))
                 {
                     addresses.Add(addr);
@@ -249,7 +250,7 @@ internal static class InterfaceDiscovery
 
         for (int i = 0; i < raw.Addresses.Count; i++)
         {
-            string? addr = InterfaceSanitizer.SanitizeText(raw.Addresses[i].AddressText);
+            string? addr = InterfaceSanitizer.SanitizeText(_StripIpv6Scope(raw.Addresses[i].AddressText));
             if (addr is not null && seen.Add(addr))
             {
                 addresses.Add(addr);
@@ -265,10 +266,22 @@ internal static class InterfaceDiscovery
             uiName,
             description,
             mac,
-            addresses,
+            Array.AsReadOnly(addresses.ToArray()),
             isLoopback,
             isUp,
             osMatch?.SpeedBitsPerSecond);
+    }
+
+    /// <summary>Strips a trailing IPv6 zone index (<c>%scopeId</c>) so OS and driver link-local addresses correlate
+    /// and deduplicate consistently.</summary>
+    /// <param name="address">Raw IP address text.</param>
+    /// <returns>The address without any <c>%scope</c> suffix.</returns>
+    private static string _StripIpv6Scope(string address)
+    {
+        int scopeIdx = address.IndexOf('%');
+        return scopeIdx >= 0
+            ? address[..scopeIdx]
+            : address;
     }
 
     #endregion

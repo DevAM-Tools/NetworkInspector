@@ -101,7 +101,7 @@ public sealed partial class SomeIpProtocol
     /// raises the
     /// watermark), so that a reader which sees the packet as parsed also finds the effect.
     /// </summary>
-    private void _RecordEffect(PacketId id, int layerKey, in SomeIpMessageEffect effect) =>
+    private void _RecordEffect(PacketId id, ulong layerKey, in SomeIpMessageEffect effect) =>
         _Effects.Record(id.Value, layerKey, in effect);
 
     /// <summary>
@@ -109,7 +109,7 @@ public sealed partial class SomeIpProtocol
     /// (the layer
     /// had no cross-packet fact, or its slice could not be keyed), in which case the caller takes the stateless path.
     /// </summary>
-    private bool _TryGetEffect(PacketId id, int layerKey, out SomeIpMessageEffect effect) =>
+    private bool _TryGetEffect(PacketId id, ulong layerKey, out SomeIpMessageEffect effect) =>
         _Effects.TryGet(id.Value, layerKey, out effect);
 
     #endregion

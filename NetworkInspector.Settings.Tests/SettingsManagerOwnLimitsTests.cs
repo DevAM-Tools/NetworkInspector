@@ -232,7 +232,7 @@ internal sealed class SettingsManagerOwnLimitsTests
 
     #region Effect on the loader
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-OWNLIM-FIRST")]
     public async Task AStoredOwnLimitIsReadFirstAndBoundsTheOtherFiles()
     {
         using SettingsTempFolder folder = new();
@@ -281,7 +281,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.GetLiveLimit("settings.maxTextLength")).IsSameReferenceAs(live);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-TEXTLEN-DEFAULT")]
     public async Task ATextLongerThanTheLiveTextLimitIsRefusedByTheParseOfTheManagerValue()
     {
         using SettingsManager manager = new();
@@ -328,7 +328,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(second.GetLiveLimit("settings.maxJsonDepth")!.Ceiling).IsEqualTo(16L);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-UNSET-APPLIED")]
     public async Task UnsetRemovesAStoredOwnLimitAndTheValueReturnsToTheStartValue()
     {
         using SettingsTempFolder folder = new();
@@ -426,7 +426,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.GetBoolSetting("test.flag") == true).IsTrue();
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-FILESIZE-DEFAULT")]
     public async Task LoadFileOneByteAboveTheSizeLimitIsSkippedAndNamesTheLimit()
     {
         using SettingsTempFolder folder = new();
@@ -453,7 +453,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.Load()).IsEmpty();
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-JSONDEPTH-DEFAULT")]
     public async Task LoadJsonDeeperThanTheDefaultDepthIsSkippedAndNamesTheKey()
     {
         using SettingsTempFolder folder = new();
@@ -499,7 +499,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.Load().Single().Kind).IsEqualTo(SettingsLoadWarningKind.InvalidGroupFileSyntax);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LIMIT-CATALOG")]
     public async Task TheDefaultsOfTheFiveLoaderLimitsAreTheDocumentedNumbers()
     {
         SettingsLimitValues defaults = SettingsLimitValues.Default;
@@ -530,7 +530,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.OrphanedEntryCount).IsEqualTo(3);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-GROUPFILES-DEFAULT")]
     public async Task LoadStopsOneFileAboveTheLimitWithOneWarningThatNamesTheKey()
     {
         using SettingsTempFolder folder = new();
@@ -644,7 +644,7 @@ internal sealed class SettingsManagerOwnLimitsTests
         MethodInfo load = typeof(SettingsManager).GetMethod("_LoadGroupFile", BindingFlags.NonPublic | BindingFlags.Instance)!;
         List<SettingsLoadWarning> warnings = [];
 
-        load.Invoke(manager, [folder.Combine("gone.json"), warnings]);
+        load.Invoke(manager, ["gone.json", warnings]);
 
         await Assert.That(warnings).IsEmpty();
     }

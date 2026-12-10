@@ -236,9 +236,13 @@ internal sealed class TimestampTests
     [Test]
     [Arguments("")]                                     // empty
     [Arguments("1970-01-01T00:00:00.000000000")]        // missing trailing Z (29 chars)
-    [Arguments("1970-01-01T00:00:00.00000000Z")]        // too short nanos (28+1=29 chars but wrong nanos length)
-    [Arguments("1970-01-01T00:00:00.0000000000Z")]      // too many nanos digits (31 chars)
-    [Arguments("1970-01-01 00:00:00.000000000Z")]       // space instead of T
+    [Arguments("1970-01-01T00:00:00.Z")]                // dot without fraction digits
+    [Arguments("1970-01-01T00:00:00.0000000000Z")]      // too many nanos digits (10 digits)
+    [Arguments("1970-01-01 00:00:00.000000000Z")]       // space instead of T under default Rfc3339
+    [Arguments("1970-01-01T00:00:00+24:00")]            // offset hour 24
+    [Arguments("1970-01-01T00:00:00+00:60")]            // offset minute 60
+    [Arguments("1970-01-01T00:00:00+0100")]             // missing colon in offset
+    [Arguments("1970-01-01T00:00:00Z!")]               // trailing character after zone
     [Arguments("1970-13-01T00:00:00.000000000Z")]       // invalid month 13
     [Arguments("1970-00-01T00:00:00.000000000Z")]       // invalid month 0
     [Arguments("1970-01-00T00:00:00.000000000Z")]       // invalid day 0
@@ -288,6 +292,67 @@ internal sealed class TimestampTests
         await Assert.That(Timestamp.TryParse("2262-04-11T23:47:16.854775807Z", out Timestamp last)).IsTrue();
         await Assert.That(last.AsNanos).IsEqualTo(long.MaxValue);
         await Assert.That(Timestamp.TryParse("2262-04-11T23:47:16.854775808Z", out _)).IsFalse();
+    }
+
+    [Test, Property("Card", "TEST-VALUES-TIME-PARSE")]
+    [Arguments("1970-01-01T00:00:00Z", 0L)]
+    [Arguments("1970-01-01T00:00:00.5Z", 500_000_000L)]
+    [Arguments("1970-01-01T00:00:00.123Z", 123_000_000L)]
+    [Arguments("1970-01-01T00:00:00.00000000Z", 0L)]
+    [Arguments("1970-01-01T00:00:00-00:00", 0L)]
+    [Arguments("1970-01-01T01:00:00+01:00", 0L)]
+    [Arguments("1969-12-31T23:00:00-01:00", 0L)]
+    [Arguments("2023-11-15T00:13:20.25+02:00", 1_700_000_000_250_000_000L)]
+    public async Task TryParseAcceptsFullRfc3339FractionsAndOffsets(string input, long expectedNanos)
+    {
+        await Assert.That(Timestamp.TryParse(input, out Timestamp ts)).IsTrue();
+        await Assert.That(ts.AsNanos).IsEqualTo(expectedNanos);
+    }
+
+    [Test, Property("Card", "TEST-VALUES-TIME-PARSE")]
+    public async Task TryParseChecksInstantRangeAfterSubtractingOffset()
+    {
+        await Assert.That(Timestamp.TryParse("2262-04-12T00:30:00+01:00", out Timestamp insideMax)).IsTrue();
+        await Assert.That(insideMax.Format()).IsEqualTo("2262-04-11T23:30:00.000000000Z");
+        await Assert.That(Timestamp.TryParse("2262-04-12T00:47:17+01:00", out _)).IsFalse();
+        await Assert.That(Timestamp.TryParse("1677-09-20T23:30:00-01:00", out Timestamp insideMin)).IsTrue();
+        await Assert.That(insideMin.Format()).IsEqualTo("1677-09-21T00:30:00.000000000Z");
+    }
+
+    [Test, Property("Card", "TEST-VALUES-TIME-PARSE")]
+    public async Task ShortFormsAndTimeTextOptionsRoundTripCleanly()
+    {
+        Timestamp expected = Timestamp.FromSecsAndNanos(1_700_000_000L, 500_000_000);
+        await Assert.That(Timestamp.TryParse("2023-11-14 22:13:20.5", out _)).IsFalse();
+        await Assert.That(Timestamp.TryParse("2023-11-14 22:13:20.5", TimeParseOptions.ShortForms, out Timestamp parsed))
+            .IsTrue();
+        await Assert.That(parsed).IsEqualTo(expected);
+
+        TimeTextOptions opts = TimeTextOptions.Default.WithSpaceSeparator().WithNoZoneMark();
+        await Assert.That(Timestamp.GetFormattedLength(opts)).IsEqualTo(29);
+        string text = expected.Format(opts);
+        await Assert.That(text).IsEqualTo("2023-11-14 22:13:20.500000000");
+        await Assert.That(Timestamp.Parse(text, TimeParseOptions.ShortForms)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task CivilTimeConvertsBidirectionallyIncludingBeforeEpochAndWeekdays()
+    {
+        CivilTime epoch = default(Timestamp).ToCivil();
+        await Assert.That(epoch).IsEqualTo(new CivilTime(1970, 1, 1, 0, 0, 0, 0));
+        await Assert.That(epoch.Weekday).IsEqualTo(Weekday.Thursday);
+
+        CivilTime fixture = Timestamp.FromSecs(1_700_000_000L).ToCivil();
+        await Assert.That(fixture).IsEqualTo(new CivilTime(2023, 11, 14, 22, 13, 20, 0));
+        await Assert.That(fixture.Weekday).IsEqualTo(Weekday.Tuesday);
+
+        CivilTime beforeEpoch = Timestamp.FromNanos(-1L).ToCivil();
+        await Assert.That(beforeEpoch).IsEqualTo(new CivilTime(1969, 12, 31, 23, 59, 59, 999_999_999));
+        await Assert.That(Timestamp.FromCivil(beforeEpoch).AsNanos).IsEqualTo(-1L);
+
+        await Assert.That(Timestamp.TryFromCivil(new CivilTime(2023, 2, 29, 0, 0, 0, 0), out _)).IsFalse();
+        await Assert.That(() => Timestamp.FromCivil(new CivilTime(2023, 13, 1, 0, 0, 0, 0)))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     // === Zero ===

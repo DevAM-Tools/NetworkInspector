@@ -459,6 +459,24 @@ public static class BaseAppLimits
             LargerValues: "At 5,000,000 one listing can hold 5,000,000 names in memory.",
             OffEffect: "Every entry is listed, and a huge folder can stall the listing and use much memory."));
 
+    /// <summary>The longest time one drive access, folder listing, or file-browser path check may wait.</summary>
+    /// <remarks>Threat: an unreachable drive, sleeping disk, or stalled network share freezes the file browser or
+    /// command pipeline indefinitely. Value: 30 s, 1 s to 5 min, off allowed. Configurable by the end user (Settings
+    /// page, settings.set, --set); applies immediately. Secure by default: OS file calls can stall beyond user
+    /// patience. A hit abandons the blocked OS call off the UI thread and fails with <c>LimitExceeded</c> and the hit
+    /// sentence. Residual risk: an abandoned OS call keeps one bounded worker slot until the operating system
+    /// returns.</remarks>
+    public static LimitDefinition UiFileListTimeout { get; } = new("ui.fileListTimeout", LimitUnits.Duration,
+        30 * _Second, _Second, 5 * 60 * _Second,
+        new LimitTexts(
+            Title: "File browser access timeout",
+            Description: "The longest time one drive lookup, folder listing, or file-browser path check may wait before it is refused.",
+            Reason: "An unreachable drive, sleeping disk, or stalled network share could otherwise freeze the file browser and command handling.",
+            Benefit: "The application stays responsive and reports a clear timeout sentence instead of hanging.",
+            SmallerValues: "At 1 s a slow network share or waking external drive may time out before answering.",
+            LargerValues: "At 5 min a stalled drive lookup can wait five minutes before reporting a timeout.",
+            OffEffect: "Drive lookups and folder listings wait without a timeout and may stay pending until the operating system returns."));
+
     /// <summary>The largest UI state file that is read at start.</summary>
     /// <remarks>Threat: a damaged or hostile state file fills the memory at start. Value: 4 MiB, 64 KiB to 1 GiB, off
     /// allowed.
@@ -570,27 +588,9 @@ public static class BaseAppLimits
 
     #region Jobs
 
-    /// <summary>The longest status text and failure reason of a job that windows and agents read, in characters (UTF-16
-    /// units).</summary>
-    /// <remarks>Threat: a job's status or failure text of any size goes to every window ten times a second and into
-    /// every agent
-    /// answer. Value: 2,000 characters, 100 to 1,000,000, off allowed. Configurable by the end user. Secure by default:
-    /// job texts come
-    /// from plugins. The bound lives at the readers (the job answers and the Jobs page), not in the jobs library: the
-    /// job itself keeps
-    /// its text and is neither stopped nor slowed. A hit shortens the text with a visible mark (kept and original
-    /// length, the key).
-    /// Residual risk: the job's own memory still holds the long text.</remarks>
-    public static LimitDefinition JobsTextLength { get; } = new("jobs.textLength", LimitUnits.Count, 2_000, 100, 1_000_000,
-        new LimitTexts(
-            Title: "Longest job text",
-            Description: "The longest status or failure text of a job that windows and agents read; longer texts are shortened with a "
-                + "visible mark.",
-            Reason: "A job that reports a huge text would send it to every window ten times a second and into every agent answer.",
-            Benefit: "Windows stay responsive however a job reports.",
-            SmallerValues: "At 100 a status of 300 characters shows its first 100.",
-            LargerValues: "At 1,000,000 a job can send 1 MB to each window ten times a second.",
-            OffEffect: "Job texts reach windows and agents whole, however large."));
+    /// <summary>The longest status, description, or failure text of a job that windows and agents read, counted in
+    /// Unicode scalar values; forwarded from <see cref="JobsLimits.TextLength"/>.</summary>
+    public static LimitDefinition JobsTextLength => JobsLimits.TextLength;
 
     #endregion
 
@@ -605,13 +605,12 @@ public static class BaseAppLimits
             AgentRequestSize,
         AgentRequestTime, AgentConnections, AgentConnectionWait, AgentPageRows, AgentPageDataSize, AgentClientsListed,
         AccessStartLinkLifetime, UiPopupsOpen, UiWidgets, UiCopyRows, UiClipboardReadSize, UiFileListEntries,
-            UiStateFileSize,
-        UiListReadsParallel, UiLayoutImportSize, UiFilterPatternSize, LicensesInventorySize, JobsTextLength,
+            UiFileListTimeout, UiStateFileSize,
+        UiListReadsParallel, UiLayoutImportSize, UiFilterPatternSize, LicensesInventorySize,
     ];
 
-    /// <summary>Every limit of a base application: the plugin limits of the loader, the 31 of this class, and the job
-    /// limits,
-    /// in the order of the register docs/limits/base-app.md.</summary>
+    /// <summary>Every limit of a base application: the plugin limits of the loader, the 31 of this class, and the five
+    /// job limits, in the order of the register docs/limits/base-app.md.</summary>
     /// <remarks>
     /// Sync: docs/limits/base-app.md (one row per definition) and the key list of BaseAppLimitsTests.
     /// </remarks>

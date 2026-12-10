@@ -60,6 +60,15 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   border-bottom: var(--border) solid var(--line);
+  transition: none;
+}
+
+.ni-list-row:hover:where(:not([aria-selected="true"], [aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+.ni-list-row:active:where(:not([aria-selected="true"], [aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-list[data-heights="fixed"] .ni-list-row {
@@ -458,8 +467,18 @@
   border-bottom: 0;
 }
 
-.ni-entry-list .ni-list-row[aria-selected="true"] {
+.ni-entry-list .ni-list-row[aria-selected="true"],
+.ni-entry-list .ni-list-row:hover,
+.ni-entry-list .ni-list-row:active {
   background: none;
+}
+
+.ni-entry-list .ni-list-row:hover:where(:not([aria-selected="true"])) .ni-entry {
+  background: var(--hover);
+}
+
+.ni-entry-list .ni-list-row:active:where(:not([aria-selected="true"])) .ni-entry {
+  background: var(--active);
 }
 
 .ni-entry-list .ni-list-row[aria-selected="true"] .ni-entry {

@@ -454,6 +454,33 @@ live once in the style values and show on the sample's Gallery page. Only floors
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/IconButton.razor`](../../NetworkInspector.BaseApp/Components/Shared/IconButton.razor) `IconButton`
+- **REQ-UI-PRESS-FEEDBACK** — Every enabled interactive control of the base (text buttons, primary buttons unified on one
+    primary class, destructive buttons, icon buttons, link buttons, switches, menu and drawer entries, rail entries, and
+    selectable virtual-list and file-browser rows) shall show a visually distinct hover state and a visually distinct
+    pressed state (distinct computed background, border, or foreground color from contrast-checked style tokens)
+    immediately on input in both dark and light themes with `transition-duration: 0s` and no animations, while disabled
+    controls show neither (extends REQ-UI-FEEDBACK, REQ-UI-DISABLED-LOOK, and REQ-UI-REDUCED-MOTION).
+  - **Done when:** In dark and light themes, an automated UI check observes distinct computed background, border, or
+    foreground color for rest, hover, and active press on enabled base controls with `transition-duration` equal to `0s`,
+    passes contrast checks for every pressed color token in `StyleValues.ContrastPairs`, and confirms `aria-disabled="true"`
+    controls keep identical computed colors across rest, hover, and press.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Styling/StyleValues.cs`](../../NetworkInspector.BaseApp/Styling/StyleValues.cs) `StyleValues`, [`NetworkInspector.BaseApp/Styles/foundation.css`](../../NetworkInspector.BaseApp/Styles/foundation.css) `foundation.css`
+- **REQ-UI-NO-SILENT-NOOP** — Every interactive base control whose action does not apply in the current state (`IconButton`,
+    file-browser Up at the top-most navigable level and Choose without a valid target, `SettingEditor` Add with empty text
+    and boundary Move up / Move down controls, and `SettingsPage` Apply, Discard, Expand all, and Collapse all when
+    already at the target state) shall carry `aria-disabled="true"`, render with the disabled look, and expose a non-empty
+    localized reason in both its rendered tooltip and `aria-description` (English and German); no base control shall appear
+    enabled and silently do nothing when activated (extends REQ-UI-FEEDBACK and REQ-UI-DISABLED-LOOK).
+  - **Done when:** In English and German, file-browser Up when no parent level exists (drives view on Windows, `/` on
+    Linux/macOS), Choose without a valid selection or save name, Settings Add with empty text, boundary list-move controls,
+    and Settings Apply/Discard/Expand all/Collapse all when already at their target state all carry `aria-disabled="true"`,
+    display muted disabled styling, show a localized rendered tooltip and matching `aria-description`, and leave state
+    unchanged on activation.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/IconButton.razor`](../../NetworkInspector.BaseApp/Components/Shared/IconButton.razor) `IconButton`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`, [`NetworkInspector.BaseApp/Components/Shared/SettingEditor.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/SettingEditor.razor.cs) `SettingEditor`, [`NetworkInspector.BaseApp/Components/Pages/Settings/SettingsPage.razor.cs`](../../NetworkInspector.BaseApp/Components/Pages/Settings/SettingsPage.razor.cs) `SettingsPage`
 - **REQ-UI-TEXT-SHORTENED** — Every single-line text the base shortens with an ellipsis, list cells and list headers
     included, shall show its full value in a tooltip up to 600 characters or 12 lines; past that bound the tooltip shall
     end with a note that the text continues (narrows REQ-UI-RESPONSIVE).

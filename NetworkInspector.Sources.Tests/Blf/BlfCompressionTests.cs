@@ -136,6 +136,7 @@ internal sealed class BlfCompressionTests
     /// recovered exactly by <see cref="BlfContainer.Decompress"/> with method 2.
     /// </summary>
     [Test]
+    [Property("Card", "TEST-SOURCES-BLF-CONTAINERS")]
     public async Task Decompress_Zlib_Roundtrip()
     {
         // 256 bytes with an 8-byte repeating pattern.

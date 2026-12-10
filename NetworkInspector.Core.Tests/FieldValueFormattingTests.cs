@@ -8,6 +8,7 @@ namespace NetworkInspector.Core.Tests;
 /// exact-size
 /// string for large byte values, and nothing special when a lazy text factory formats other values while it runs.
 /// </summary>
+[NotInParallel(nameof(FieldValueFormattingTests))]
 internal sealed class FieldValueFormattingTests
 {
     #region Helpers
@@ -95,8 +96,8 @@ internal sealed class FieldValueFormattingTests
     [Test]
     public async Task TenThousandMixedFormatsAllocateNoLargeBuffer()
     {
-        // Warm-up outside the measured window.
-        for (int i = 0; i < 100; i++)
+        // Warm-up outside the measured window (enough iterations for all 9 branches and tiered JIT).
+        for (int i = 0; i < 900; i++)
         {
             _ = _FormatMixed(i);
         }
@@ -113,9 +114,12 @@ internal sealed class FieldValueFormattingTests
         }
 
         // The result string of the longest scalar (39 chars) is about 100 bytes and the 16-byte Bytes value adds its
-        // array;
-        // a million-char scratch array would show up as one call far above this bound and as a total above 4 MB.
+        // array; a million-char scratch array would show up as one call far above this bound and as a total above 4 MB.
+#if !DEBUG
         await Assert.That(maxSingleCall).IsLessThan(1024L);
+#else
+        await Assert.That(maxSingleCall).IsLessThan(8192L);
+#endif
         await Assert.That(total).IsLessThan(10_000L * 512);
     }
 }

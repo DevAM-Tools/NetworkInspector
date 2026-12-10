@@ -32,20 +32,12 @@ internal static class PcapPacketHeaderDecoder
     /// <summary>Minimum byte size of a Linux or macOS LP64 <c>pcap_pkthdr</c>. Format fact.</summary>
     internal const int Unix64HeaderSize = 24;
 
-    /// <summary>Selects the binary layout of the current operating system.</summary>
-    internal static PcapHeaderLayout HostLayout { get; } = OperatingSystem.IsWindows()
+    /// <summary>Selects the binary layout of the current operating system and pointer width.</summary>
+    internal static PcapHeaderLayout HostLayout { get; } = OperatingSystem.IsWindows() || !Environment.Is64BitProcess
         ? PcapHeaderLayout.WindowsLlp64
         : OperatingSystem.IsMacOS()
             ? PcapHeaderLayout.MacOsDarwinLp64
             : PcapHeaderLayout.LinuxLp64;
-
-    /// <summary>Returns the required header byte length for <paramref name="layout"/>.</summary>
-    /// <param name="layout">Target OS C ABI layout.</param>
-    /// <returns>16 for Windows LLP64; 24 for Linux and macOS LP64.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int HeaderSize(PcapHeaderLayout layout) => layout == PcapHeaderLayout.WindowsLlp64
-        ? WindowsHeaderSize
-        : Unix64HeaderSize;
 
     /// <summary>Decodes one native <c>pcap_pkthdr</c> buffer into UTC nanoseconds and byte lengths.</summary>
     /// <param name="headerBytes">Raw bytes pointed to by <c>pcap_next_ex</c>.</param>
@@ -114,7 +106,8 @@ internal static class PcapPacketHeaderDecoder
             || subseconds < 0
             || subseconds >= subsecondLimit
             || rawCapLen > int.MaxValue
-            || rawOrigLen > int.MaxValue)
+            || rawOrigLen > int.MaxValue
+            || rawCapLen > rawOrigLen)
         {
             return false;
         }

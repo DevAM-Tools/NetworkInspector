@@ -304,7 +304,7 @@ public sealed class CachedFrameSourceOptions
         for (int i = 0; i < path.Length; i++)
         {
             char c = path[i];
-            if (c < ' ' || Array.IndexOf(invalidChars, c) >= 0)
+            if (char.IsControl(c) || Array.IndexOf(invalidChars, c) >= 0)
             {
                 throw new ArgumentException(
                     "Spill directory path contains invalid or control characters.",
@@ -329,6 +329,14 @@ public sealed class CachedFrameSourceOptions
         {
             throw new ArgumentException(
                 Invariant($"Spill directory path '{fullPath}' refers to an existing file."),
+                parameterName);
+        }
+
+        DirectoryInfo dirInfo = new(fullPath);
+        if (dirInfo.Exists && dirInfo.LinkTarget is not null)
+        {
+            throw new ArgumentException(
+                Invariant($"Spill directory path '{fullPath}' must not be a symbolic link or junction."),
                 parameterName);
         }
 

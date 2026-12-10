@@ -69,7 +69,7 @@ public sealed class EntryActionsTests : JourneyTest
     /// the newest entry
     /// (the command log grows with every call, so its newest entry is the one in view).</summary>
     private static readonly (string Page, string? Title)[] _Pages =
-        [("messages", "Entry actions message"), ("jobs", "test.job · Entry actions job"), ("commands", null), ("plugins", "Sample plugin")];
+        [("messages", "Entry actions message"), ("jobs", "test.job · Entry actions job"), ("commands", null), ("plugins", "Agent test plugin")];
 
     /// <summary>The ready row of a page whose entry title starts with <paramref name="title"/>, or the topmost ready
     /// row inside the list's

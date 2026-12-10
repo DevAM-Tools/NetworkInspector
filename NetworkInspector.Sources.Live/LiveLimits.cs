@@ -14,7 +14,7 @@ public static class LiveLimits
     /// 16 MiB).</summary>
     /// <remarks>
     /// Limit record: 262,144 bytes (256 KiB), range 64 B to 16 MiB, <c>off</c> allowed · threat: oversized offloaded
-    /// segments or corrupted driver packet headers demanding multi-megabyte allocations per frame · RESOURCE,
+    /// segments or corrupted driver packet headers demanding multi-megabyte allocations per frame · INPUT,
     /// configurable via settings file, <c>ni settings set</c>, <c>--set</c>, and
     /// <see cref="LiveSourceOptions.SnapLength"/> ·
     /// secure by default: matches <c>PcapConstants.DefaultSnapLength</c> (256 KiB, covering TSO/GRO/USBPcap bursts).
@@ -33,7 +33,7 @@ public static class LiveLimits
             Benefit: "Packets up to 256 KiB are captured in full while oversized or damaged driver records cannot exhaust memory.",
             SmallerValues: "Truncates large offloaded frames in the kernel: 1518 cuts TCP segmentation offload bursts above standard Ethernet MTU.",
             LargerValues: "Allows larger specialised captures at higher buffer cost: 4 MiB keeps huge USBPcap transfers whole.",
-            OffEffect: "Requests a 262144-byte snapshot from libpcap and disables the user-space ceiling up to 2147483647 bytes."));
+            OffEffect: "Requests a 16 MiB (16777216-byte) snapshot from libpcap and disables the user-space ceiling up to 2147483647 bytes."));
 
     /// <summary>OS kernel ring-buffer size per open live capture (<c>live.kernelBufferSize</c>, default 64 MiB, range 1
     /// MiB to 2 GiB - 1).</summary>
@@ -57,13 +57,13 @@ public static class LiveLimits
             Benefit: "Absorbs half a second of gigabit traffic bursts in kernel memory without risking host memory exhaustion.",
             SmallerValues: "Uses less kernel memory per interface: 4 MiB fits low-rate CAN or DNS monitoring but drops bursts sooner.",
             LargerValues: "Absorbs longer traffic spikes on 10 GbE links: 512 MiB pins half a gibibyte of kernel ring memory.",
-            OffEffect: "Passes the largest 32-bit buffer size (2147483647 bytes) supported by libpcap's integer parameter."));
+            OffEffect: "Passes 2147483647 bytes on one interface and tapers floor(2 * 2147483647 / (N + 1)) across N > 1 interfaces in any mode."));
 
     /// <summary>Maximum UTF-8 byte length of a BPF capture filter expression (<c>live.maxFilterLength</c>, default 8
     /// KiB, range 64 B to 1 MiB).</summary>
     /// <remarks>
     /// Limit record: 8,192 bytes (8 KiB), range 64 B to 1 MiB, <c>off</c> allowed · threat: arbitrarily huge BPF text
-    /// causing excessive unmanaged allocations and long optimizer passes in <c>pcap_compile</c> · RESOURCE,
+    /// causing excessive unmanaged allocations and long optimizer passes in <c>pcap_compile</c> · INPUT,
     /// configurable via
     /// all settings front ends and <see cref="LiveSourceOptions.MaxFilterLength"/>.
     /// </remarks>
@@ -86,7 +86,7 @@ public static class LiveLimits
     /// 4,096, range 1 to 65,536).</summary>
     /// <remarks>
     /// Limit record: 4,096 interfaces, range 1 to 65,536, <c>off</c> allowed · threat: misconfigured container hosts or
-    /// virtual-device leaks exposing tens of thousands of adapters during discovery · RESOURCE, fails closed with
+    /// virtual-device leaks exposing tens of thousands of adapters during discovery · INPUT, fails closed with
     /// <see cref="LiveCaptureErrorCode.LimitExceeded"/> rather than silently truncating.
     /// </remarks>
     public static LimitDefinition MaxInterfaces { get; } = new(

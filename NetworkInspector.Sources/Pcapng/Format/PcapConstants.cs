@@ -202,8 +202,7 @@ internal static class PcapConstants
 
     /// <summary>
     /// 2 147 483 644 bytes: the largest PCAPNG block length the readers can handle, a multiple of 4 that fits an
-    /// <see cref="int"/> together with its padding (<see cref="PcapPadding"/>, <c>PcapOptionIterator</c>, and the spans
-    /// of the
+    /// <see cref="int"/> together with its padding (<c>PcapPadding</c>, <c>PcapOptionIterator</c>, and the spans of the
     /// backends rely on it). The upper end of <c>pcapng.maxBlockSize</c> and the bound that remains when it is
     /// <c>off</c>.
     /// </summary>

@@ -1,12 +1,36 @@
 @* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
 @inherits PopupView<FileBrowserParameters, FileBrowserResult>
+@implements IDisposable
 <div class="ni-file-browser" data-test="file-browser">
     <div class="ni-file-path">
-        <IconButton Icon="@Icons.FolderUp" Label="@_T.Up" OnClick="_UpAsync" data-test="file-up" />
-        <input class="ni-input" type="text" aria-label="@_T.Folder" data-test="file-path" value="@_Typed" @onchange="_OnTypedAsync" />
+        <IconButton Icon="@Icons.FolderUp" Label="@_T.Up" Disabled="!_CanUp"
+                    DisabledReason="@(_CanUp ? null : _T.AlreadyAtTopLevel)" OnClick="_UpAsync" data-test="file-up" />
+        @if (_ShowDrives)
+        {
+            <select class="ni-input ni-file-drive" aria-label="@_T.DriveSwitcherLabel" data-test="file-drive-switcher"
+                    value="@_SelectedDrive"
+                    aria-disabled="@(_DrivesSwitcherDisabled ? "true" : null)"
+                    aria-description="@(_DrivesSwitcherDisabled ? _T.DrivesUnavailable : null)"
+                    data-tip="@(_DrivesSwitcherDisabled ? _T.DrivesUnavailable : null)"
+                    @onchange="_OnDriveSelectedAsync">
+                <option value="">@_T.Drives</option>
+                @foreach (DriveEntry drive in _Drives)
+                {
+                    <option value="@drive.Path" @key="drive.Path">@_DriveOptionText(drive)</option>
+                }
+            </select>
+        }
+        <input class="ni-input ni-file-path-input" type="text" aria-label="@_T.Folder"
+               placeholder="@(_InDrivesView ? _T.DrivesPlaceholder : null)"
+               data-test="file-path" value="@_Typed" @onchange="_OnTypedAsync" />
         @if (_Filters.Count > 0)
         {
-            <select class="ni-input ni-file-filter" aria-label="@_T.AllFiles" data-test="file-filter" value="@_Filter" @onchange="_OnFilterAsync">
+            <select class="ni-input ni-file-filter" aria-label="@_T.AllFiles" data-test="file-filter"
+                    value="@_Filter"
+                    aria-disabled="@(_InDrivesView ? "true" : null)"
+                    aria-description="@(_InDrivesView ? _T.FilterDisabledInDrivesView : null)"
+                    data-tip="@(_InDrivesView ? _T.FilterDisabledInDrivesView : null)"
+                    @onchange="_OnFilterAsync">
                 @foreach (string filter in _Filters)
                 {
                     <option value="@filter" @key="filter">@filter</option>
@@ -15,6 +39,13 @@
             </select>
         }
     </div>
+    @if (_Loading)
+    {
+        <div class="ni-file-loading" role="status" aria-live="polite" data-test="file-loading">
+            <BusyPulse Label="@_T.LoadingFolder" />
+            <span>@_T.LoadingFolder</span>
+        </div>
+    }
     @if (_StartNote is not null)
     {
         <p class="ni-field-note" data-test="file-note">@_StartNote</p>
@@ -23,34 +54,118 @@
     {
         <p class="ni-problem" role="alert" data-test="file-problem">@_Problem</p>
     }
-    @if (_FilteredOut > 0 && _Filter.Length > 0)
+    @if (!_InDrivesView && _FilteredOut > 0 && _Filter.Length > 0)
     {
         @* Sync: the UI test hook data-test=filter-hidden (PathEditorTests). The filter list hides files; the line says how many. *@
         <p class="ni-field-description" data-test="filter-hidden">@_T.FilesHiddenByFilter(_FilteredOut, _Filter)</p>
     }
-    <ul class="ni-file-list" role="listbox" aria-label="@_Folder" aria-multiselectable="@(Parameters.MultiSelect ? "true" : "false")" data-test="file-list">
-        @foreach (FileEntry entry in _Entries)
-        {
-            <li class="ni-file-entry" role="option" tabindex="0" aria-selected="@(_Selected.Contains(entry.Name) ? "true" : "false")"
-                data-file="@entry.Name" data-folder="@(entry.Folder ? "true" : "false")" @key="entry.Name"
-                @onclick="e => _OnClick(e, entry)" @ondblclick="() => _OnOpenEntryAsync(entry)" @onkeydown="e => _OnKeyAsync(e, entry)">
-                <IconView Name="@(entry.Folder ? Icons.Folder : Icons.File)" />
-                <span class="ni-file-name" data-tip-overflow>@entry.Name</span>
-            </li>
-        }
-    </ul>
+    @if (_InDrivesView)
+    {
+        <ul class="ni-file-list" role="listbox" aria-label="@_T.Drives" data-view="drives" data-test="file-list">
+            @if (_Drives.Count == 0 && !_Loading)
+            {
+                <li class="ni-file-empty" data-test="file-empty">@_T.NoDrivesPermitted</li>
+            }
+            @foreach (DriveEntry drive in _Drives)
+            {
+                <li class="ni-file-entry ni-drive-entry" role="option" tabindex="0" aria-selected="false"
+                    data-drive="@drive.Path" data-drive-kind="@drive.Kind" @key="drive.Path"
+                    @onclick="() => _OpenDriveAsync(drive)" @onkeydown="e => _OnDriveKeyAsync(e, drive)">
+                    <IconView Name="hard-drive" />
+                    <span class="ni-file-name" data-tip-overflow>@drive.Path</span>
+                    <span class="ni-file-meta">
+                        <span class="ni-drive-kind" data-test="drive-kind">@_DriveKindLabel(drive.Kind)</span>
+                        <span class="ni-drive-label" data-test="drive-label" data-tip-overflow>@(drive.Label ?? "—")</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+    else if (Parameters.MultiSelect)
+    {
+        @* Non-nested interactive layout: sibling checkbox label + row button inside <li> (listitem) avoids nested-interactive and aria-allowed-attr violations. *@
+        <ul class="ni-file-list" aria-label="@_Folder" data-view="folder" data-multiselect="true" data-test="file-list">
+            @foreach (DisplayRow row in _Rows)
+            {
+                FileEntry entry = row.Entry;
+                bool disabled = _IsDisabledEntry(entry);
+                bool selectable = _IsSelectable(entry);
+                bool selected = _Selected.Contains(entry.Name);
+                string? disabledReason = disabled ? _T.FileNotSelectableInFolderMode : null;
+                <li class="ni-file-entry ni-file-entry-multi"
+                    data-file="@entry.Name" data-folder="@(entry.Folder ? "true" : "false")"
+                    data-selected="@(selected ? "true" : "false")"
+                    data-disabled="@(disabled ? "true" : null)" @key="entry.Name">
+                    @if (selectable)
+                    {
+                        <label class="ni-file-check" data-test="file-check">
+                            <input type="checkbox" aria-label="@_T.SelectItem(entry.Name)"
+                                   checked="@selected" @onchange="() => _ToggleSelection(entry)" />
+                        </label>
+                    }
+                    <button type="button" class="ni-file-row-button"
+                            aria-disabled="@(disabled ? "true" : null)"
+                            aria-description="@disabledReason"
+                            data-tip="@disabledReason"
+                            @onclick="e => _OnRowClickAsync(e, entry)"
+                            @ondblclick="() => _OnOpenEntryAsync(entry)"
+                            @onkeydown="e => _OnKeyAsync(e, entry)">
+                        <IconView Name="@(entry.Folder ? Icons.Folder : Icons.File)" />
+                        <span class="ni-file-name" data-tip-overflow>@entry.Name</span>
+                        <span class="ni-file-meta">
+                            <span class="ni-file-size" data-test="file-size">@row.SizeText</span>
+                            <span class="ni-file-modified" data-test="file-modified">@row.ModifiedText</span>
+                        </span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <ul class="ni-file-list" role="listbox" aria-label="@_Folder" data-view="folder"
+            aria-multiselectable="false" data-test="file-list">
+            @foreach (DisplayRow row in _Rows)
+            {
+                FileEntry entry = row.Entry;
+                bool disabled = _IsDisabledEntry(entry);
+                bool selected = _Selected.Contains(entry.Name);
+                string? disabledReason = disabled ? _T.FileNotSelectableInFolderMode : null;
+                <li class="ni-file-entry" role="option" tabindex="0"
+                    aria-selected="@(selected ? "true" : "false")"
+                    data-selected="@(selected ? "true" : "false")"
+                    aria-disabled="@(disabled ? "true" : null)"
+                    aria-description="@disabledReason"
+                    data-tip="@disabledReason"
+                    data-file="@entry.Name" data-folder="@(entry.Folder ? "true" : "false")" @key="entry.Name"
+                    @onclick="e => _OnRowClickAsync(e, entry)" @ondblclick="() => _OnOpenEntryAsync(entry)"
+                    @onkeydown="e => _OnKeyAsync(e, entry)">
+                    <IconView Name="@(entry.Folder ? Icons.Folder : Icons.File)" />
+                    <span class="ni-file-name" data-tip-overflow>@entry.Name</span>
+                    <span class="ni-file-meta">
+                        <span class="ni-file-size" data-test="file-size">@row.SizeText</span>
+                        <span class="ni-file-modified" data-test="file-modified">@row.ModifiedText</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
     @if (Parameters.Mode == FileBrowserMode.Save)
     {
-        <label class="ni-field-label" for="@_NameId">@_T.FileName</label>
-        <input class="ni-input" type="text" id="@_NameId" data-test="file-name" @bind="_Name" />
+        <div class="ni-file-save-row">
+            <label class="ni-field-label" for="@_NameId">@_T.FileName</label>
+            <input class="ni-input" type="text" id="@_NameId" data-test="file-name" @bind="_Name" />
+        </div>
     }
     @if (_Refusal is not null)
     {
         <p class="ni-problem" role="alert" data-test="file-refusal">@_Refusal</p>
     }
-    <div class="ni-dialog-buttons">
-        <button type="button" class="ni-button" data-test="file-cancel" @onclick="CancelAsync">@_T.Cancel</button>
-        <button type="button" class="ni-button ni-primary" data-test="file-choose" aria-disabled="@(_CanChoose ? null : "true")"
-                data-tip="@(_CanChoose ? null : _Problem)" @onclick="_ChooseAsync">@_ChooseLabel</button>
+    <div class="ni-dialog-buttons ni-file-footer">
+        <button type="button" class="ni-button" data-test="file-cancel" @onclick="_CancelAsync">@_T.Cancel</button>
+        <button type="button" class="ni-button ni-button-primary" data-test="file-choose"
+                aria-disabled="@(_CanChoose ? null : "true")"
+                aria-description="@(_CanChoose ? null : _ChooseDisabledReason)"
+                data-tip="@(_CanChoose ? null : _ChooseDisabledReason)" @onclick="_ChooseAsync">@_ChooseLabel</button>
     </div>
 </div>

@@ -104,6 +104,7 @@ internal sealed class FieldWatchTests
     [Arguments(FieldTreeMode.Build, "json.key", "rate", "http.host")]
     [Arguments(FieldTreeMode.Skip, "http.host", "example.test", "json.key")]
     [Arguments(FieldTreeMode.Skip, "json.key", "rate", "http.host")]
+    [Property("Card", "TEST-VCACHE-ENGINE-LAZY")]
     public async Task SelectedCacheKeepsHttpAndJsonDetailsIndependent(FieldTreeMode mode, string key, string expected,
         string other)
     {
@@ -731,6 +732,7 @@ internal sealed class FieldWatchTests
     /// <summary>Per-thread allocation counter. Not parallel.</summary>
     [Test]
     [NotInParallel]
+    [Property("Card", "TEST-PACKET-PERF-TARGET")]
     public async Task RecycledBuildReusesFieldChunks()
     {
         using Stack stack = _Standard();

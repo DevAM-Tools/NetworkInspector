@@ -217,6 +217,7 @@ internal sealed class CacheTests
     // ─────────────────────────────────────────
 
     [Test]
+    [Property("Card", "TEST-STACK-CACHE-MODES-EDGE")]
     public async Task TwoQueueCache_CreateBounded_ZeroBudgetDisablesCaching()
     {
         TwoQueueCache<int, int> cache = TwoQueueCache.CreateBounded<int, int>(0);
@@ -253,6 +254,7 @@ internal sealed class CacheTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-CACHE-2Q-SCAN")]
     public async Task TwoQueueCache_CreateScanResistant_TwoPhaseEviction()
     {
         // 25% of 100 = A1in max 25, ghost max 50
@@ -382,6 +384,7 @@ internal sealed class CacheTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-CACHE-FACTORY")]
     public async Task TwoQueueCache_GetOrAdd_CacheMissStoresValue()
     {
         TwoQueueCache<int, string> cache = TwoQueueCache.CreateBounded<int, string>(10);

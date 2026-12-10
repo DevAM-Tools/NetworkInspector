@@ -27,8 +27,8 @@ internal sealed class PopupLauncher(ShellCommands commands, CoreComposition comp
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(parameters);
         JsonObject open = new() { ["type"] = type.Id, ["parameters"] = JsonSerializer.SerializeToNode(parameters, BaseJson.Options) };
-        JsonCommandAnswer answer = await commands.RunAsync("ui.popup.open", open.ToJsonString(), toastOnRefusal: false)
-            .ConfigureAwait(true);
+        JsonCommandAnswer answer = await commands.RunAsync("ui.popup.open", open.ToJsonString(), toastOnRefusal: false,
+            cancellationToken: CancellationToken.None).ConfigureAwait(true);
         if (!answer.Ok || answer.ResultJson is null)
         {
             toasts.Show(answer.Error?.Message ?? "The popup could not open.", ToastKind.Error);

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Random;
@@ -89,20 +89,23 @@ public sealed class TcpStreamOptions
                 Invariant($"{nameof(MinPayloadSize)} ({MinPayloadSize}) must not exceed {nameof(MaxPayloadSize)} ({MaxPayloadSize})."));
         }
 
-        // The layout counts frames in int (TcpStreamLayout multiplies without overflow checks, trusting this method):
-        // frames per connection and their total over all streams must fit. The sums are formed in long so the check
-        // itself cannot wrap.
+        // The layout counts frames in int and frame IDs are capped at ArrayIndexIdRange.MaxCount:
+        // frames per connection and their total over all streams must fit within ArrayIndexIdRange.MaxCount.
         long framesPerConnection = (IncludeHandshake ? 3L : 0L) + SegmentsPerStream + (IncludeTeardown ? 4L : 0L);
-        if (framesPerConnection > int.MaxValue)
+        if (framesPerConnection > ArrayIndexIdRange.MaxCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(SegmentsPerStream), SegmentsPerStream,
-                "Frames per connection (handshake + segments + teardown) must not exceed int.MaxValue.");
+            throw new ArgumentOutOfRangeException(
+                nameof(SegmentsPerStream),
+                SegmentsPerStream,
+                Invariant($"Frames per connection (handshake + segments + teardown) must not exceed {ArrayIndexIdRange.MaxCount}."));
         }
 
-        if (framesPerConnection * StreamCount > int.MaxValue)
+        if (framesPerConnection * StreamCount > ArrayIndexIdRange.MaxCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(StreamCount), StreamCount,
-                "The total frame count (frames per connection × streams) must not exceed int.MaxValue.");
+            throw new ArgumentOutOfRangeException(
+                nameof(StreamCount),
+                StreamCount,
+                Invariant($"The total frame count (frames per connection × streams) must not exceed {ArrayIndexIdRange.MaxCount}."));
         }
     }
 

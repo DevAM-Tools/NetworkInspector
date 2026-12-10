@@ -234,9 +234,14 @@ internal static class AscCanFdParser
             return false;
         }
 
-        // Compose the SocketCAN id word; the 29-bit mask keeps a malformed id from setting the flag bits (see
-        // AscCanParser).
-        uint socketCanId = canId & 0x1FFFFFFF;
+        // Reject out-of-range CAN identifiers (11-bit standard <= 0x7FF, 29-bit extended <= 0x1FFF_FFFF).
+        uint maxId = isExtended ? 0x1FFFFFFFu : 0x7FFu;
+        if (canId > maxId)
+        {
+            return false;
+        }
+
+        uint socketCanId = canId;
         if (isExtended)
         {
             socketCanId |= _SocketCanEff;
@@ -253,40 +258,21 @@ internal static class AscCanFdParser
             fdFlags |= _SocketCanFdEsi;
         }
 
-        // Payload bytes go to a 64-byte stack scratch first (no allocation); the frame is rented only after the line is
-        // validated and the stored length is known, so a rejected line leaves the slab untouched.
+        // Payload bytes go to a 64-byte stack scratch first (no allocation); reject missing or corrupt data tokens
+        // rather than silently truncating the frame payload.
+        int fromTable = _DlcToLength[dlc];
+        int socketDataLen = Math.Min(fromTable, dataLen);
         Span<byte> dataBytes = stackalloc byte[_MaxDataLength];
         dataBytes.Clear();
-        int parsedCount = 0;
 
-        for (int i = 0; i < dataLen; i++)
+        for (int i = 0; i < socketDataLen; i++)
         {
-            if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> dataToken))
+            if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> dataToken)
+                || !AscCanParser.TryParseByte(dataToken, numericBase, out dataBytes[i]))
             {
-                break;
-            }
-
-            if (AscCanParser.TryParseByte(dataToken, numericBase, out byte parsed))
-            {
-                dataBytes[i] = parsed;
-                parsedCount++;
-            }
-            else
-            {
-                break;
+                return false;
             }
         }
-
-        // Byte 4 is the payload count. The DLC table is an upper bound; the data-length column
-        // and the bytes actually present are what SocketCAN stores: the smallest of the three wins, so a line with
-        // fewer
-        // data tokens than its DLC claims yields a shorter frame instead of invented zero bytes.
-        //
-        // No range guards are needed here: TryParseDlc returns 0..15 (the length of the table is 16), and dataLen,
-        // parsedCount
-        // and the table entries are all non-negative, so neither the index nor the minimum can leave its range.
-        int fromTable = _DlcToLength[dlc];
-        int socketDataLen = Math.Min(Math.Min(fromTable, dataLen), parsedCount);
 
         Memory<byte> buffer = FrameSlabAllocator.RentZeroed(slabs, _SocketCanHeaderSize + socketDataLen);
         Span<byte> socketCanFd = buffer.Span;
@@ -294,8 +280,7 @@ internal static class AscCanFdParser
         socketCanFd[4] = (byte)socketDataLen;   // canfd_frame.len
         socketCanFd[5] = fdFlags;               // canfd_frame.flags: FDF always set, BRS and ESI from the line
 
-        int copyLen = Math.Min(parsedCount, socketDataLen);
-        dataBytes[..copyLen].CopyTo(socketCanFd[_SocketCanHeaderSize..]);
+        dataBytes[..socketDataLen].CopyTo(socketCanFd[_SocketCanHeaderSize..]);
         frame = buffer;
         return true;
     }

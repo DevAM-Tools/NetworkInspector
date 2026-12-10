@@ -15,14 +15,44 @@ public readonly record struct Timestamp :
     /// <summary>Maximum formatted length: yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ = 30.</summary>
     public const int MaxFormattedLength = 30;
 
+    /// <summary>Minimum representable timestamp (<c>1677-09-21T00:12:43.145224192Z</c>).</summary>
+    public static Timestamp MinValue => new(long.MinValue);
+
+    /// <summary>Maximum representable timestamp (<c>2262-04-11T23:47:16.854775807Z</c>).</summary>
+    public static Timestamp MaxValue => new(long.MaxValue);
+
     /// <summary>Nanoseconds per second.</summary>
     private const long _NanosPerSecond = 1_000_000_000;
+
+    /// <summary>Nanoseconds per minute.</summary>
+    private const long _NanosPerMinute = 60L * _NanosPerSecond;
+
+    /// <summary>Seconds in one 24-hour day.</summary>
+    private const long _SecondsPerDay = 86_400L;
 
     /// <summary>Nanoseconds per millisecond.</summary>
     private const long _NanosPerMilli = 1_000_000;
 
     /// <summary>Nanoseconds per microsecond.</summary>
     private const long _NanosPerMicro = 1_000;
+
+    /// <summary>Shortest valid timestamp text (<c>yyyy-MM-dd HH:mm:ss</c>).</summary>
+    private const int _MinTextLength = 19;
+
+    /// <summary>Longest valid timestamp text (<c>yyyy-MM-ddTHH:mm:ss.nnnnnnnnn+HH:mm</c>).</summary>
+    private const int _MaxTextLength = 35;
+
+    /// <summary>Length of the fixed head <c>yyyy-MM-ddTHH:mm:ss</c>.</summary>
+    private const int _HeadLength = 19;
+
+    /// <summary>Maximum number of fractional second digits accepted.</summary>
+    private const int _MaxFractionDigits = 9;
+
+    /// <summary>Powers of ten used to right-pad 1..9 fraction digits to nanoseconds.</summary>
+    private static readonly int[] _Pow10 =
+    [
+        1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000,
+    ];
 
     #endregion
 
@@ -193,49 +223,167 @@ public readonly record struct Timestamp :
         return timestamp;
     }
 
+    /// <summary>Creates a timestamp from UTC calendar fields when valid and within the nanosecond range.</summary>
+    /// <param name="civil">UTC calendar fields.</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
+    /// <returns><see langword="true"/> when all fields are valid and inside the timestamp range.</returns>
+    public static bool TryFromCivil(CivilTime civil, out Timestamp timestamp)
+    {
+        if (civil.Year is < 1677 or > 2262 || !CivilTime.TryCheckFields(civil, out _))
+        {
+            timestamp = default;
+            return false;
+        }
+
+        return _TryFromWide(CivilTime.LocalNanos(civil), out timestamp);
+    }
+
+    /// <summary>Creates a timestamp from UTC calendar fields.</summary>
+    /// <param name="civil">UTC calendar fields.</param>
+    /// <returns>The timestamp.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A calendar field or the resulting instant is out of
+    /// range.</exception>
+    public static Timestamp FromCivil(CivilTime civil)
+    {
+        if (civil.Year is < 1677 or > 2262)
+        {
+            throw new ArgumentOutOfRangeException(nameof(civil), civil.Year, "Year is outside the timestamp range.");
+        }
+
+        if (!CivilTime.TryCheckFields(civil, out string? invalidField))
+        {
+            throw new ArgumentOutOfRangeException(
+                invalidField,
+                Invariant($"Calendar field '{invalidField}' is out of range."));
+        }
+
+        if (!_TryFromWide(CivilTime.LocalNanos(civil), out Timestamp timestamp))
+        {
+            throw new ArgumentOutOfRangeException(nameof(civil), "Civil time overflows the nanosecond timestamp range.");
+        }
+
+        return timestamp;
+    }
+
+    /// <summary>Converts this timestamp to UTC calendar fields in the proleptic Gregorian calendar.</summary>
+    /// <returns>UTC calendar fields with non-negative time-of-day and nanosecond fields even before 1970.</returns>
+    public CivilTime ToCivil()
+    {
+        long secs = Secs;
+        int nanos = SubsecNanos;
+        if (nanos < 0)
+        {
+            secs -= 1;
+            nanos += (int)_NanosPerSecond;
+        }
+
+        long days = secs / _SecondsPerDay;
+        long secOfDay = secs % _SecondsPerDay;
+        if (secOfDay < 0)
+        {
+            days -= 1;
+            secOfDay += _SecondsPerDay;
+        }
+
+        (int year, int month, int day) = CivilTime.CivilFromDays(days);
+        int hour = (int)(secOfDay / 3600);
+        int rem = (int)(secOfDay % 3600);
+        int minute = rem / 60;
+        int second = rem % 60;
+        return new CivilTime(year, month, day, hour, minute, second, nanos);
+    }
+
     /// <summary>
-    /// Parses a timestamp from ISO 8601 UTC nanosecond format <c>yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ</c>; <c>T</c> and
-    /// <c>Z</c> may
-    /// be lower case (RFC 3339 § 5.6), and space, tab, CR, and LF around the text are ignored.
+    /// Parses an RFC 3339 date-time (<c>yyyy-MM-ddTHH:mm:ss[.fraction](Z|±HH:mm)</c>); <c>T</c> and <c>Z</c> may be
+    /// lower case, fractional seconds may carry 1 to 9 digits, and space, tab, CR, and LF around the text are ignored.
     /// </summary>
-    /// <param name="text">Input to parse; exactly 30 characters after the surrounding whitespace.</param>
+    /// <param name="text">Input text to parse under <see cref="TimeParseOptions.Rfc3339"/>.</param>
     /// <param name="result">The parsed timestamp when this method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> for any malformed input.</returns>
-    public static bool TryParse(ReadOnlySpan<char> text, out Timestamp result)
+    public static bool TryParse(ReadOnlySpan<char> text, out Timestamp result) =>
+        TryParse(text, TimeParseOptions.Rfc3339, out result);
+
+    /// <summary>
+    /// Parses a timestamp using explicit <paramref name="options"/> (<see cref="TimeParseOptions.Rfc3339"/> or
+    /// <see cref="TimeParseOptions.ShortForms"/>).
+    /// </summary>
+    /// <param name="text">Input text to parse.</param>
+    /// <param name="options">Parsing options for separator and optional zone.</param>
+    /// <param name="result">The parsed timestamp when this method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> otherwise.</returns>
+    public static bool TryParse(ReadOnlySpan<char> text, TimeParseOptions options, out Timestamp result)
     {
-        // Whitespace around a value is never significant; inside it the text stays refused.
         text = text.Trim(HexDigits.Surrounding);
         result = default;
-        if (text.Length != MaxFormattedLength) { return false; }
-        // Expected format: yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ
-        // Positions:       0123456789012345678901234567890
-        // Letters compare ignoring case, as in every parser of this package and in RFC 3339 § 5.6.
-        if (text[4] != '-' || text[7] != '-' || text[10] is not ('T' or 't') ||
-            text[13] != ':' || text[16] != ':' || text[19] != '.' ||
-            text[29] is not ('Z' or 'z'))
+        if (text.Length is < _MinTextLength or > _MaxTextLength)
         {
             return false;
         }
-        if (!_TryParse4Digits(text[0..4], out int year)) { return false; }
-        if (!_TryParse2Digits(text[5..7], out int month)) { return false; }
-        if (!_TryParse2Digits(text[8..10], out int day)) { return false; }
-        if (!_TryParse2Digits(text[11..13], out int hour)) { return false; }
-        if (!_TryParse2Digits(text[14..16], out int minute)) { return false; }
-        if (!_TryParse2Digits(text[17..19], out int second)) { return false; }
-        if (!_TryParse9Digits(text[20..29], out int nanos)) { return false; }
 
-        // Validate calendar bounds before the date is built, so no exception can occur: year 0 and a day past the end
-        // of its
-        // month (February 30) are refused here. Perf: refused input from an untrusted source costs a few comparisons,
-        // not a
-        // thrown and caught exception.
-        if (month < 1 || month > 12 || day < 1 || day > 31) { return false; }
-        if (hour > 23 || minute > 59 || second > 59) { return false; }
-        if (year < 1 || day > DateTime.DaysInMonth(year, month)) { return false; }
+        char separator = text[10];
+        bool validSeparator = separator is 'T' or 't' || (options.AllowShortForms && separator == ' ');
+        if (text[4] != '-' || text[7] != '-' || !validSeparator || text[13] != ':' || text[16] != ':')
+        {
+            return false;
+        }
 
-        long epochSecs = (new DateTime(year, month, day, hour, minute, second, DateTimeKind.Utc).Ticks
-            - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerSecond;
-        return _TryFromWide(((Int128)epochSecs * _NanosPerSecond) + nanos, out result);
+        if (!_TryParse4Digits(text[0..4], out int year)
+            || !_TryParse2Digits(text[5..7], out int month)
+            || !_TryParse2Digits(text[8..10], out int day)
+            || !_TryParse2Digits(text[11..13], out int hour)
+            || !_TryParse2Digits(text[14..16], out int minute)
+            || !_TryParse2Digits(text[17..19], out int second))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> tail = text[_HeadLength..];
+        if (!_TryParseFraction(tail, out int nanos, out ReadOnlySpan<char> zone))
+        {
+            return false;
+        }
+
+        if (!_TryParseZone(zone, options, out int offsetMinutes))
+        {
+            return false;
+        }
+
+        CivilTime civil = new(year, month, day, hour, minute, second, nanos);
+        if (!CivilTime.TryCheckFields(civil, out _))
+        {
+            return false;
+        }
+
+        Int128 instant = CivilTime.LocalNanos(civil) - ((Int128)offsetMinutes * _NanosPerMinute);
+        return _TryFromWide(instant, out result);
+    }
+
+    /// <summary>Parses a timestamp using explicit <paramref name="options"/>.</summary>
+    /// <param name="text">Input text to parse.</param>
+    /// <param name="options">Parsing options.</param>
+    /// <returns>The parsed timestamp.</returns>
+    /// <exception cref="FormatException"><paramref name="text"/> is not a valid timestamp.</exception>
+    public static Timestamp Parse(ReadOnlySpan<char> text, TimeParseOptions options)
+    {
+        if (!TryParse(text, options, out Timestamp result))
+        {
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(text)}' is not a valid Timestamp."));
+        }
+
+        return result;
+    }
+
+    /// <summary>Parses a timestamp string using explicit <paramref name="options"/>.</summary>
+    /// <param name="text">Input text to parse.</param>
+    /// <param name="options">Parsing options.</param>
+    /// <returns>The parsed timestamp.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="text"/> is not a valid timestamp.</exception>
+    public static Timestamp Parse(string text, TimeParseOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Parse(text.AsSpan(), options);
     }
 
     /// <summary>Multiplies a count by a unit factor in 128 bits and refuses a result outside the signed 64-bit
@@ -433,52 +581,54 @@ public readonly record struct Timestamp :
     {
         // Read before the length check, as the hex types do, so a wrong specifier fails also on a short buffer.
         HexDigits.RequireNoOptions(format, "A timestamp");
-        if (destination.Length < MaxFormattedLength)
+        return TryFormat(destination, out charsWritten, TimeTextOptions.Default);
+    }
+
+    /// <summary>Formats this timestamp into <paramref name="destination"/> using <paramref name="options"/>.</summary>
+    /// <param name="destination">Target buffer of at least <see cref="GetFormattedLength(TimeTextOptions)"/>
+    /// characters.</param>
+    /// <param name="charsWritten">Characters written on success; 0 when <paramref name="destination"/> is too
+    /// short.</param>
+    /// <param name="options">Formatting switches.</param>
+    /// <returns><see langword="true"/> when formatted; <see langword="false"/> without modifying
+    /// <paramref name="destination"/> when too short.</returns>
+    public bool TryFormat(Span<char> destination, out int charsWritten, TimeTextOptions options)
+    {
+        int needed = GetFormattedLength(options);
+        if (destination.Length < needed)
         {
             charsWritten = 0;
             return false;
         }
 
-        long secs = Secs;
-        int nanos = SubsecNanos;
-
-        // Normalize so nanos is always in [0, 999_999_999]
-        if (nanos < 0)
-        {
-            secs -= 1;
-            nanos += (int)_NanosPerSecond;
-        }
-
-        // Invariant: ±2^63 ns span 1677-09-21 to 2262-04-11, inside the DateTimeOffset range, so the tick sum neither
-        // overflows
-        // nor leaves the range for any timestamp.
-        DateTimeOffset dto = new(DateTimeOffset.UnixEpoch.Ticks + (secs * TimeSpan.TicksPerSecond), TimeSpan.Zero);
-
-        // Write UTC as yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ: 'T' between date and time, nine fraction digits, 'Z' for UTC.
+        CivilTime civil = ToCivil();
         int pos = 0;
-        _Write4Digits(dto.Year, destination[pos..]);
+        _Write4Digits(civil.Year, destination[pos..]);
         pos += 4;
         destination[pos++] = '-';
-        _Write2Digits(dto.Month, destination[pos..]);
+        _Write2Digits(civil.Month, destination[pos..]);
         pos += 2;
         destination[pos++] = '-';
-        _Write2Digits(dto.Day, destination[pos..]);
+        _Write2Digits(civil.Day, destination[pos..]);
         pos += 2;
-        // ISO 8601 'T' separator between date and time
-        destination[pos++] = 'T';
-        _Write2Digits(dto.Hour, destination[pos..]);
-        pos += 2;
-        destination[pos++] = ':';
-        _Write2Digits(dto.Minute, destination[pos..]);
+        destination[pos++] = options.SpaceSeparator
+            ? ' '
+            : 'T';
+        _Write2Digits(civil.Hour, destination[pos..]);
         pos += 2;
         destination[pos++] = ':';
-        _Write2Digits(dto.Second, destination[pos..]);
+        _Write2Digits(civil.Minute, destination[pos..]);
+        pos += 2;
+        destination[pos++] = ':';
+        _Write2Digits(civil.Second, destination[pos..]);
         pos += 2;
         destination[pos++] = '.';
-        _WriteNanos(nanos, destination[pos..]);
+        _WriteNanos(civil.Nanosecond, destination[pos..]);
         pos += 9;
-        // Trailing 'Z' indicates UTC (ISO 8601)
-        destination[pos++] = 'Z';
+        if (!options.NoZoneMark)
+        {
+            destination[pos++] = 'Z';
+        }
 
         charsWritten = pos;
         return true;
@@ -496,22 +646,33 @@ public readonly record struct Timestamp :
         ReadOnlySpan<char> format, IFormatProvider? provider)
     {
         HexDigits.RequireNoOptions(format, "A timestamp");
+        return TryFormat(utf8Destination, out bytesWritten, TimeTextOptions.Default);
+    }
+
+    /// <summary>Formats this timestamp as ASCII UTF-8 bytes using <paramref name="options"/>.</summary>
+    /// <param name="utf8Destination">Target buffer of at least <see cref="GetFormattedLength(TimeTextOptions)"/>
+    /// bytes.</param>
+    /// <param name="bytesWritten">Bytes written on success; 0 when <paramref name="utf8Destination"/> is too
+    /// short.</param>
+    /// <param name="options">Formatting switches.</param>
+    /// <returns><see langword="true"/> when formatted; <see langword="false"/> without modifying
+    /// <paramref name="utf8Destination"/> when too short.</returns>
+    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, TimeTextOptions options)
+    {
+        int needed = GetFormattedLength(options);
+        if (utf8Destination.Length < needed)
+        {
+            bytesWritten = 0;
+            return false;
+        }
+
         Span<char> chars = stackalloc char[MaxFormattedLength];
-        if (!TryFormat(chars, out int written, format, provider))
-        {
-            bytesWritten = 0;
-            return false;
-        }
-        if (utf8Destination.Length < written)
-        {
-            bytesWritten = 0;
-            return false;
-        }
-        // All output is ASCII — safe to narrow directly
+        _ = TryFormat(chars, out int written, options);
         for (int i = 0; i < written; i++)
         {
             utf8Destination[i] = (byte)chars[i];
         }
+
         bytesWritten = written;
         return true;
     }
@@ -519,6 +680,14 @@ public readonly record struct Timestamp :
     #endregion
 
     #region String Size
+
+    /// <summary>Returns the exact character/UTF-8 byte length for <paramref name="options"/>: 30, or 29 without the
+    /// zone mark.</summary>
+    /// <param name="options">Formatting switches.</param>
+    /// <returns>Exact formatted length.</returns>
+    public static int GetFormattedLength(TimeTextOptions options) => options.NoZoneMark
+        ? MaxFormattedLength - 1
+        : MaxFormattedLength;
 
     /// <summary>
     /// Character count of the default text (always 30, exact); lets a caller size a buffer once. Kept without an
@@ -545,23 +714,36 @@ public readonly record struct Timestamp :
     /// <param name="destination">Target buffer of at least <see cref="MaxFormattedLength"/> characters.</param>
     /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
     /// then.</returns>
-    public int FormatInto(Span<char> destination)
+    public int FormatInto(Span<char> destination) => FormatInto(destination, TimeTextOptions.Default);
+
+    /// <summary>Writes the timestamp into <paramref name="destination"/> using <paramref name="options"/>.</summary>
+    /// <param name="destination">Target buffer of at least <see cref="GetFormattedLength(TimeTextOptions)"/>
+    /// characters.</param>
+    /// <param name="options">Formatting switches.</param>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short.</returns>
+    public int FormatInto(Span<char> destination, TimeTextOptions options)
     {
-        TryFormat(destination, out int written, default, null);
+        _ = TryFormat(destination, out int written, options);
         return written;
     }
 
     /// <summary>Returns the formatted timestamp as a new string.</summary>
     /// <remarks>
-    /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
+    /// Allocates exactly the result string (the text is built on the stack first). Use
+    /// <see cref="FormatInto(Span{char})"/> or
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
     /// buffer.
     /// </remarks>
     /// <returns>The 30-character text, such as <c>2023-11-14T22:13:20.000000000Z</c>.</returns>
-    public string Format()
+    public string Format() => Format(TimeTextOptions.Default);
+
+    /// <summary>Returns the formatted timestamp as a new string using <paramref name="options"/>.</summary>
+    /// <param name="options">Formatting switches.</param>
+    /// <returns>The formatted text (30 characters, or 29 without the zone mark).</returns>
+    public string Format(TimeTextOptions options)
     {
         Span<char> buf = stackalloc char[MaxFormattedLength];
-        TryFormat(buf, out int written, default, null);
+        _ = TryFormat(buf, out int written, options);
         return new string(buf[..written]);
     }
 
@@ -692,21 +874,80 @@ public readonly record struct Timestamp :
         return true;
     }
 
-    /// <summary>Parses exactly 9 decimal digits: the nanoseconds of a second.</summary>
-    /// <param name="s">At least 9 characters; the caller checked the text length.</param>
-    /// <param name="value">The number, 0 to 999,999,999, when the method returns <see langword="true"/>.</param>
-    /// <returns><see langword="false"/> when one of the 9 characters is no digit.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool _TryParse9Digits(ReadOnlySpan<char> s, out int value)
+    /// <summary>Parses an optional fractional second (<c>.</c> followed by 1 to 9 ASCII digits).</summary>
+    private static bool _TryParseFraction(ReadOnlySpan<char> tail, out int nanos, out ReadOnlySpan<char> zone)
     {
-        value = 0;
-        for (int i = 0; i < 9; i++)
+        if (tail.IsEmpty || tail[0] != '.')
         {
-            char c = s[i];
-            if (c < '0' || c > '9') { return false; }
-            value = value * 10 + (c - '0');
+            nanos = 0;
+            zone = tail;
+            return true;
         }
+
+        ReadOnlySpan<char> digits = tail[1..];
+        int value = 0;
+        int count = 0;
+        while (count < digits.Length)
+        {
+            char c = digits[count];
+            if (c is < '0' or > '9')
+            {
+                break;
+            }
+
+            if (count == _MaxFractionDigits)
+            {
+                nanos = 0;
+                zone = default;
+                return false;
+            }
+
+            value = (value * 10) + (c - '0');
+            count++;
+        }
+
+        if (count == 0)
+        {
+            nanos = 0;
+            zone = default;
+            return false;
+        }
+
+        nanos = value * _Pow10[_MaxFractionDigits - count];
+        zone = digits[count..];
         return true;
+    }
+
+    /// <summary>Parses the trailing RFC 3339 zone (<c>Z</c>/<c>z</c>, <c>±HH:mm</c>, or empty in short
+    /// forms).</summary>
+    private static bool _TryParseZone(ReadOnlySpan<char> zone, TimeParseOptions options, out int offsetMinutes)
+    {
+        if (zone.Length == 1 && zone[0] is 'Z' or 'z')
+        {
+            offsetMinutes = 0;
+            return true;
+        }
+
+        if (zone.IsEmpty && options.AllowShortForms)
+        {
+            offsetMinutes = 0;
+            return true;
+        }
+
+        if (zone.Length == 6 && zone[0] is '+' or '-' && zone[3] == ':'
+            && _TryParse2Digits(zone[1..3], out int hours)
+            && _TryParse2Digits(zone[4..6], out int minutes)
+            && hours <= 23 && minutes <= 59)
+        {
+            int magnitude = (hours * 60) + minutes;
+            offsetMinutes = zone[0] == '-'
+                ? -magnitude
+                : magnitude;
+            return true;
+        }
+
+        offsetMinutes = 0;
+        return false;
     }
     #endregion
 }

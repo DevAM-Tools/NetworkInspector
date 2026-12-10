@@ -64,7 +64,8 @@ internal sealed class JobsTextBoundTests
         harness.Set(_Key, "2000");
         string exact = new('a', 2_000);
         string oneAbove = new('b', 2_001);
-        string surrogate = new string('c', 1_999) + "\U0001F600" + "dd"; // The 2,000th character is the high half of a pair.
+        // 2,002 Unicode scalar values; the 2,000th is an emoji surrogate pair.
+        string surrogate = new string('c', 1_999) + "\U0001F600" + "dd";
         string[] statuses = [exact, oneAbove, surrogate];
         string reason = new('r', 5_000 - "IOException: ".Length);
 
@@ -124,8 +125,8 @@ internal sealed class JobsTextBoundTests
 
         foreach (JsonElement item in new[] { views[2].Listed, views[2].Read })
         {
-            await Assert.That(_Field(item, "status")).IsEqualTo(surrogate[..1_999]);
-            await Assert.That(_Field(item, "statusShortened")).IsEqualTo(_Mark(1_999, surrogate.Length));
+            await Assert.That(_Field(item, "status")).IsEqualTo(surrogate[..2_001]);
+            await Assert.That(_Field(item, "statusShortened")).IsEqualTo(_Mark(2_000, 2_002));
         }
 
         foreach (JsonElement item in new[] { failedListed, failedRead })

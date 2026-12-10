@@ -15,12 +15,10 @@ namespace NetworkInspector.Settings;
 /// </para>
 /// <para>
 /// Security decisions for file loads. Threat 1, path traversal: the path names a file that a settings value refers to
-/// (so
-/// it is not fully trusted); it is resolved with <see cref="Path.GetFullPath(string)"/> and must stay under a mandatory
-/// base directory, and a missing base denies the load. Accepted residual risk: a symbolic link or junction inside the
-/// base
-/// that points outside is followed, because the check is on the normalized path text and does not resolve links. Threat
-/// 2, resource
+/// (so it is not fully trusted); it is resolved with <see cref="Path.GetFullPath(string)"/> and must stay under a
+/// mandatory base directory, a missing base denies the load, and existing symlinks or junctions along the path are
+/// resolved and confined to the canonical base directory before opening. Residual risk: TOCTOU link swaps between the
+/// check and file open on an attacker-writable directory. Threat 2, resource
 /// exhaustion: the size and depth limits (see <see cref="SettingsLimits.MaxFileSize"/> and
 /// <see cref="SettingsLimits.MaxJsonDepth"/>) bound memory, parse time, and recursion. Threat 3, information
 /// disclosure: error text uses only the file name, never the resolved path.
@@ -84,7 +82,7 @@ internal static class JsonConfigFile
             long maxBytes = maxFileSize.Ceiling;
             if (stream.Length > maxBytes)
             {
-                error = _ExceedsMessage(label, maxFileSize);
+                error = ExceedsMessage(label, maxFileSize);
                 value = null;
                 return false;
             }
@@ -95,7 +93,7 @@ internal static class JsonConfigFile
             bool loaded = _TryDeserialize(bounded, typeInfo, label, maxJsonDepth, out value, out error);
             if (bounded.Exceeded)
             {
-                error = _ExceedsMessage(label, maxFileSize);
+                error = ExceedsMessage(label, maxFileSize);
                 value = null;
                 return false;
             }
@@ -182,7 +180,49 @@ internal static class JsonConfigFile
         bool loaded = _TryDeserialize(bounded, typeInfo, label, limits.MaxJsonDepth, out value, out error);
         if (bounded.Exceeded)
         {
-            error = _ExceedsMessage(label, limits.MaxFileSize);
+            error = ExceedsMessage(label, limits.MaxFileSize);
+            value = null;
+            return false;
+        }
+
+        return loaded;
+    }
+
+    /// <summary>
+    /// Attempts to deserialize a bounded UTF-8 JSON payload read from an <see cref="ISettingsStore"/>.
+    /// Enforces <paramref name="maxFileSize"/> and <paramref name="maxJsonDepth"/> and names the limit when exceeded.
+    /// </summary>
+    /// <typeparam name="T">Target configuration model type.</typeparam>
+    /// <param name="bytes">Complete UTF-8 JSON bytes.</param>
+    /// <param name="typeInfo">AOT-compatible type info for deserialization.</param>
+    /// <param name="label">Safe display label used in error text.</param>
+    /// <param name="maxFileSize">The active <see cref="SettingsLimits.MaxFileSize"/> limit.</param>
+    /// <param name="maxJsonDepth">The active <see cref="SettingsLimits.MaxJsonDepth"/> limit.</param>
+    /// <param name="value">On success the deserialized object; otherwise <see langword="null"/>.</param>
+    /// <param name="error">On failure a human-readable description; <see langword="null"/> on success.</param>
+    /// <returns><see langword="true"/> on success; <see langword="false"/> on any failure.</returns>
+    internal static bool TryLoadFromBytes<T>(
+        byte[] bytes,
+        JsonTypeInfo<T> typeInfo,
+        string label,
+        LimitValue maxFileSize,
+        LimitValue maxJsonDepth,
+        [NotNullWhen(true)] out T? value,
+        out string? error)
+        where T : class
+    {
+        if (bytes.LongLength > maxFileSize.Ceiling)
+        {
+            error = ExceedsMessage(label, maxFileSize);
+            value = null;
+            return false;
+        }
+
+        using MemoryStream stream = new(bytes, writable: false);
+        bool loaded = _TryDeserialize(stream, typeInfo, label, maxJsonDepth, out value, out error);
+        if (!loaded && JsonDepthProbe.Exceeds(bytes, maxJsonDepth))
+        {
+            error = _TooDeepMessage(label, maxJsonDepth);
             value = null;
             return false;
         }
@@ -198,7 +238,7 @@ internal static class JsonConfigFile
     /// <param name="label">The file name without folder.</param>
     /// <param name="maxFileSize">The limit that was in effect.</param>
     /// <returns>The event, the limit in its unit, the key, and the hint of the library.</returns>
-    private static string _ExceedsMessage(string label, LimitValue maxFileSize) =>
+    internal static string ExceedsMessage(string label, LimitValue maxFileSize) =>
         SettingsLimits.MaxFileSize.HitMessage(
             Invariant($"Configuration file '{SettingValidation.Quote(label)}' is larger than allowed"),
             maxFileSize,
@@ -358,8 +398,124 @@ internal static class JsonConfigFile
             return false;
         }
 
+        // Security: resolve symlinks and junctions along both base and candidate paths so a link inside baseDirectory
+        // pointing outside is refused before opening the file.
+        if (!_TryResolveRealPath(baseFullPath, out string canonicalBase)
+            || !_TryResolveRealPath(resolvedPath, out string canonicalCandidate)
+            || !_IsPathUnderBase(canonicalCandidate, canonicalBase))
+        {
+            resolvedPath = string.Empty;
+            error = Invariant($"Configuration file path '{SettingsFileAccess.SafeFileLabel(filePath)}' resolves outside the allowed base directory.");
+            return false;
+        }
+
         error = null;
         return true;
+    }
+
+    /// <summary>Maximum link hops followed while canonicalizing a path; stops symlink loops cleanly.</summary>
+    private const int _MaxSymlinkHops = 40;
+
+    /// <summary>Resolves symlinks and junctions along every existing prefix of <paramref name="fullPath"/> while
+    /// preserving any non-existent trailing segments.</summary>
+    /// <param name="fullPath">An absolute normalized path.</param>
+    /// <param name="canonicalPath">The resolved canonical path when <see langword="true"/>.</param>
+    /// <returns><see langword="false"/> if a symlink loop or unreadable link prevents safe resolution.</returns>
+    private static bool _TryResolveRealPath(string fullPath, out string canonicalPath)
+    {
+        string current = fullPath;
+        for (int hop = 0; hop < _MaxSymlinkHops; hop++)
+        {
+            if (!_TryResolveFirstLink(current, out string? redirected, out bool failed))
+            {
+                canonicalPath = failed
+                    ? string.Empty
+                    : current;
+                return !failed;
+            }
+
+            current = redirected!; // Invariant: _TryResolveFirstLink sets redirected when returning true.
+        }
+
+        canonicalPath = string.Empty;
+        return false;
+    }
+
+    /// <summary>Scans <paramref name="fullPath"/> from its root downward and redirects the first existing link
+    /// component found.</summary>
+    /// <param name="fullPath">The absolute normalized path to scan.</param>
+    /// <param name="redirected">The rewritten path when a link was resolved.</param>
+    /// <param name="failed"><see langword="true"/> if link inspection failed due to an I/O or security error.</param>
+    /// <returns><see langword="true"/> when a link was resolved and another pass is required.</returns>
+    private static bool _TryResolveFirstLink(string fullPath, [NotNullWhen(true)] out string? redirected,
+        out bool failed)
+    {
+        failed = false;
+        redirected = null;
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+        {
+            return false;
+        }
+
+        string remainder = fullPath[root.Length..];
+        if (remainder.Length == 0)
+        {
+            return false;
+        }
+
+        string[] parts = remainder.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        string prefix = root;
+        for (int index = 0; index < parts.Length; index++)
+        {
+            prefix = Path.Combine(prefix, parts[index]);
+            FileSystemInfo? target;
+            try
+            {
+                if (Directory.Exists(prefix))
+                {
+                    target = Directory.ResolveLinkTarget(prefix, returnFinalTarget: true);
+                }
+                else
+                {
+                    target = File.ResolveLinkTarget(prefix, returnFinalTarget: true);
+                }
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Component does not exist yet: no further existing links can live beneath it.
+                return false;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failed = true;
+                return false;
+            }
+
+            if (target is null)
+            {
+                continue;
+            }
+
+            string resolvedPrefix = Path.GetFullPath(target.FullName);
+            if (index + 1 < parts.Length)
+            {
+                string tail = Path.Combine(parts[(index + 1)..]);
+                redirected = Path.GetFullPath(Path.Combine(resolvedPrefix, tail));
+            }
+            else
+            {
+                redirected = resolvedPrefix;
+            }
+
+            return !string.Equals(redirected, fullPath,
+                OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal);
+        }
+
+        return false;
     }
 
     /// <summary>Returns true when <paramref name="path"/> is equal to or nested under

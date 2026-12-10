@@ -30,6 +30,13 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     private readonly Limit? _LiveMaxInterfaces;
     private readonly Limit? _LiveMaxReportedSkips;
 
+    private readonly bool _HasExplicitMaxPreloadSize;
+    private readonly bool _HasExplicitMaxBlockSize;
+    private readonly bool _HasExplicitMaxRecordSize;
+    private readonly bool _HasExplicitMaxRecordSizeWithoutSnapLength;
+    private readonly bool _HasExplicitMaxInterfaces;
+    private readonly bool _HasExplicitMaxReportedSkips;
+
     /// <summary>Binds the reader to live limits. A missing holder uses the value configured on these options.</summary>
     public Func<LimitDefinition, Limit?> LiveLimits
     {
@@ -76,30 +83,34 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxPreloadSize
     {
-        get => _LiveMaxPreloadSize?.Value
-            ?? _MaxPreloadSize;
+        get => _HasExplicitMaxPreloadSize
+            ? _MaxPreloadSize
+            : _LiveMaxPreloadSize?.Value
+                ?? _MaxPreloadSize;
         init
         {
             _MaxPreloadSize = LimitOptionValue.Check(PcapngSource.MaxPreloadSizeLimit, value, nameof(MaxPreloadSize));
-            _LegacyPreloadBudget = value.Ceiling;
+            _HasExplicitMaxPreloadSize = true;
         }
     }
-
-    /// <summary>Backing field of <see cref="MaxPreloadSize"/>; validated by the <c>init</c> accessor.</summary>
-    private readonly long? _LegacyPreloadBudget = PreloadDecision.DefaultMaxPreloadSize;
 
     /// <summary>Legacy preload budget. Null disables preloading.</summary>
     public long? PreloadBudget
     {
-        get => _LegacyPreloadBudget;
+        get => MaxPreloadSize.IsOff
+            ? long.MaxValue
+            : MaxPreloadSize.Ceiling == 0
+                ? null
+                : MaxPreloadSize.Ceiling;
         init
         {
             if (value.HasValue)
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(value.Value);
             }
-            _LegacyPreloadBudget = value;
+
             _MaxPreloadSize = LimitValue.Of(Math.Min(value ?? 0, Array.MaxLength));
+            _HasExplicitMaxPreloadSize = true;
         }
     }
 
@@ -113,9 +124,15 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxBlockSize
     {
-        get => _LiveMaxBlockSize?.Value
-            ?? _MaxBlockSize;
-        init => _MaxBlockSize = LimitOptionValue.Check(PcapngSource.MaxBlockSizeLimit, value, nameof(MaxBlockSize));
+        get => _HasExplicitMaxBlockSize
+            ? _MaxBlockSize
+            : _LiveMaxBlockSize?.Value
+                ?? _MaxBlockSize;
+        init
+        {
+            _MaxBlockSize = LimitOptionValue.Check(PcapngSource.MaxBlockSizeLimit, value, nameof(MaxBlockSize));
+            _HasExplicitMaxBlockSize = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxBlockSize"/>; validated by the <c>init</c> accessor.</summary>
@@ -131,9 +148,15 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxRecordSize
     {
-        get => _LiveMaxRecordSize?.Value
-            ?? _MaxRecordSize;
-        init => _MaxRecordSize = LimitOptionValue.Check(PcapngSource.MaxRecordSizeLimit, value, nameof(MaxRecordSize));
+        get => _HasExplicitMaxRecordSize
+            ? _MaxRecordSize
+            : _LiveMaxRecordSize?.Value
+                ?? _MaxRecordSize;
+        init
+        {
+            _MaxRecordSize = LimitOptionValue.Check(PcapngSource.MaxRecordSizeLimit, value, nameof(MaxRecordSize));
+            _HasExplicitMaxRecordSize = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxRecordSize"/>; validated by the <c>init</c> accessor.</summary>
@@ -149,10 +172,16 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxRecordSizeWithoutSnapLength
     {
-        get => _LiveMaxRecordSizeWithoutSnapLength?.Value
-            ?? _MaxRecordSizeWithoutSnapLength;
-        init => _MaxRecordSizeWithoutSnapLength = LimitOptionValue.Check(
-            PcapngSource.MaxRecordSizeWithoutSnapLengthLimit, value, nameof(MaxRecordSizeWithoutSnapLength));
+        get => _HasExplicitMaxRecordSizeWithoutSnapLength
+            ? _MaxRecordSizeWithoutSnapLength
+            : _LiveMaxRecordSizeWithoutSnapLength?.Value
+                ?? _MaxRecordSizeWithoutSnapLength;
+        init
+        {
+            _MaxRecordSizeWithoutSnapLength = LimitOptionValue.Check(
+                PcapngSource.MaxRecordSizeWithoutSnapLengthLimit, value, nameof(MaxRecordSizeWithoutSnapLength));
+            _HasExplicitMaxRecordSizeWithoutSnapLength = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxRecordSizeWithoutSnapLength"/>; validated by the <c>init</c>
@@ -170,9 +199,15 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxInterfaces
     {
-        get => _LiveMaxInterfaces?.Value
-            ?? _MaxInterfaces;
-        init => _MaxInterfaces = LimitOptionValue.Check(PcapngSource.MaxInterfacesLimit, value, nameof(MaxInterfaces));
+        get => _HasExplicitMaxInterfaces
+            ? _MaxInterfaces
+            : _LiveMaxInterfaces?.Value
+                ?? _MaxInterfaces;
+        init
+        {
+            _MaxInterfaces = LimitOptionValue.Check(PcapngSource.MaxInterfacesLimit, value, nameof(MaxInterfaces));
+            _HasExplicitMaxInterfaces = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxInterfaces"/>; validated by the <c>init</c> accessor.</summary>
@@ -186,10 +221,16 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxReportedSkips
     {
-        get => _LiveMaxReportedSkips?.Value
-            ?? _MaxReportedSkips;
-        init => _MaxReportedSkips = LimitOptionValue.Check(PcapngSource.MaxReportedSkipsLimit, value, nameof(
-            MaxReportedSkips));
+        get => _HasExplicitMaxReportedSkips
+            ? _MaxReportedSkips
+            : _LiveMaxReportedSkips?.Value
+                ?? _MaxReportedSkips;
+        init
+        {
+            _MaxReportedSkips = LimitOptionValue.Check(PcapngSource.MaxReportedSkipsLimit, value, nameof(
+                MaxReportedSkips));
+            _HasExplicitMaxReportedSkips = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxReportedSkips"/>; validated by the <c>init</c> accessor.</summary>

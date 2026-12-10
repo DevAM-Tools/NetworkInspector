@@ -126,7 +126,7 @@ internal sealed class JsonConfigFileTests
         }
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-EXTJSON-LOAD")]
     public async Task TryLoadValidJsonReturnsTrueAndDeserializedValue()
     {
         string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
@@ -234,7 +234,7 @@ internal sealed class JsonConfigFileTests
         Directory.Delete(storageDir, recursive: true);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-REFCONFIG-LOAD")]
     public async Task TryLoadReferencedJsonConfigValidFileReturnsTrueWarningNull()
     {
         string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));

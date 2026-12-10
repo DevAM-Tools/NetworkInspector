@@ -21,7 +21,7 @@ internal sealed class SettingTryValidateTests
 
     #region TryValidate and TrySetPendingValue
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-VALIDATE")]
     public async Task BadValuesGiveProblemsAndLeaveThePendingValueAlone()
     {
         Setting port = Setting.I64("t.port", "Port", "t", 100, 1, 1000);
@@ -45,7 +45,7 @@ internal sealed class SettingTryValidateTests
         await Assert.That(ratio.PendingValue).IsEqualTo(SettingValue.F64(1));
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-PENDING-APPLY")]
     public async Task AValidValueIsStoredAndRaisesPendingChangedOnce()
     {
         using SettingsManager manager = new();
@@ -65,7 +65,7 @@ internal sealed class SettingTryValidateTests
         await Assert.That(raised).IsEquivalentTo(["t.port"], CollectionOrdering.Matching);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-SAVE-SNAPSHOT")]
     public async Task AHandlerThatReadsTheManagerDoesNotDeadlock()
     {
         using SettingsManager manager = new();
@@ -117,7 +117,7 @@ internal sealed class SettingTryValidateTests
 
     #region Activation
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-ACTIVATION")]
     public async Task EveryFactoryDefaultsToImmediateAndKeepsAGivenActivation()
     {
         Setting[] defaults =

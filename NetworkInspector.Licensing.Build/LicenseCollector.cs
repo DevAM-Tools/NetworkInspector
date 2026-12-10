@@ -20,13 +20,22 @@ internal static class LicenseCollector
     /// the runtime limit <c>licenses.inventorySize</c> (Sync: BaseAppLimits.LicensesInventorySize), so a build never
     /// writes an inventory that the application refuses by default.
     /// </summary>
-    private const long _MaxBytes = 16L * 1024 * 1024;
+    private const long _MaxBytes = LicenseInventory.DefaultMaxInventoryBytes;
 
     /// <summary>The name of the override file in messages when no file was given.</summary>
     private const string _DefaultOverridesName = "licenses.overrides.json";
 
     /// <summary>The holder of the runtime entries.</summary>
     private const string _RuntimeHolder = ".NET Foundation and Contributors";
+
+    /// <summary>Strict UTF-8 decoder that rejects invalid byte sequences instead of substituting replacement
+    /// characters.</summary>
+    private static readonly UTF8Encoding _StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true);
+
+    /// <summary>Separator joining multiple auto-discovered in-package license files in ordinal filename
+    /// order.</summary>
+    private const string _MultiFileSeparator = "\n\n---\n\n";
 
     /// <summary>Runs one collection.</summary>
     /// <param name="options">The command line.</param>
@@ -68,23 +77,35 @@ internal static class LicenseCollector
                 errors.WriteLine(line);
             }
 
-            try
+            _DeleteStaleOutput(options.OutputFile, errors);
+            if (options.NoticesOutputFile is not null)
             {
-                File.Delete(options.OutputFile);
-            }
-            catch (DirectoryNotFoundException)
-            {
-                // Collection can fail before the output directory is created.
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                errors.WriteLine(string.Concat(options.OutputFile, " : error NILIC003: ", exception.Message));
+                _DeleteStaleOutput(options.NoticesOutputFile, errors);
             }
 
             return 1;
         }
 
         return 0;
+    }
+
+    /// <summary>Deletes a stale generated output file after a failed collection run.</summary>
+    /// <param name="path">The output file path.</param>
+    /// <param name="errors">Where delete errors go.</param>
+    private static void _DeleteStaleOutput(string path, TextWriter errors)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Collection can fail before the output directory is created.
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            errors.WriteLine(string.Concat(path, " : error NILIC003: ", exception.Message));
+        }
     }
 
     #endregion
@@ -241,10 +262,6 @@ internal static class LicenseCollector
 
             string folder = Path.GetDirectoryName(Path.GetFullPath(options.OutputFile)) ?? ".";
             _ = Directory.CreateDirectory(folder);
-            if (options.PackageInputsFile is not null)
-            {
-                File.WriteAllLines(options.PackageInputsFile, _PackageInputs);
-            }
 
             string unique = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
             string temporary = Path.Join(folder, string.Concat(Path.GetFileName(options.OutputFile), ".", unique, ".tmp"));
@@ -264,8 +281,53 @@ internal static class LicenseCollector
                     return;
                 }
 
+                // Write package-inputs only after validation and size check succeed, and before publishing the output
+                // so MSBuild sees the inventory as at least as new as its tracked input list.
+                if (options.PackageInputsFile is not null)
+                {
+                    File.WriteAllLines(options.PackageInputsFile, _PackageInputs);
+                    File.SetLastWriteTimeUtc(temporary, DateTime.UtcNow);
+                }
+
                 // Atomic replace: a reader never sees a half-written inventory.
                 File.Move(temporary, options.OutputFile, overwrite: true);
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    _Error("NILIC003", string.Concat(temporary, ": ", exception.Message));
+                }
+            }
+
+            if (options.NoticesOutputFile is not null)
+            {
+                _WriteNoticesAtomically(inventory, options.NoticesOutputFile);
+            }
+        }
+
+        /// <summary>Writes the rendered <c>THIRD-PARTY-NOTICES.txt</c> file atomically via a unique temporary
+        /// file.</summary>
+        /// <param name="inventory">The validated inventory.</param>
+        /// <param name="targetPath">The destination path.</param>
+        private void _WriteNoticesAtomically(LicenseInventory inventory, string targetPath)
+        {
+            string folder = Path.GetDirectoryName(Path.GetFullPath(targetPath)) ?? ".";
+            _ = Directory.CreateDirectory(folder);
+            string unique = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string temporary = Path.Join(folder, string.Concat(Path.GetFileName(targetPath), ".", unique, ".tmp"));
+            try
+            {
+                using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write))
+                {
+                    inventory.WriteNoticesText(stream);
+                }
+
+                File.Move(temporary, targetPath, overwrite: true);
             }
             finally
             {
@@ -306,6 +368,8 @@ internal static class LicenseCollector
 
             // The license file of a package must stay inside its folder; an escape fails before anything is opened.
             string? licenseFile = null;
+            string? discoveredText = null;
+            string? discoveredHolder = null;
             if (facts.LicenseFile is not null && stated?.TextFile is null)
             {
                 if (!_TryResolveInside(folder, facts.LicenseFile, out licenseFile))
@@ -314,14 +378,31 @@ internal static class LicenseCollector
                     return;
                 }
             }
+            else if (facts.LicenseFile is null && stated?.TextFile is null)
+            {
+                if (!_TryDiscoverPackageLicenseFiles(folder, out discoveredText, out discoveredHolder))
+                {
+                    return;
+                }
+            }
+
+            List<string>? companionNotices = null;
+            if (stated?.TextFile is null)
+            {
+                if (!_TryDiscoverPackageCompanionNotices(folder, licenseFile, out companionNotices))
+                {
+                    return;
+                }
+            }
 
             string? license = stated?.License ?? facts.LicenseExpression ?? (facts.LicenseFile is not null
+                || discoveredText is not null
                 ? "custom"
                 : null);
-            string? holder = stated?.Holder ?? facts.Copyright ?? facts.Authors;
+            string? holder = stated?.Holder ?? facts.Copyright ?? facts.Authors ?? discoveredHolder;
             string? link = _WebLink(stated?.Link ?? facts.ProjectUrl ?? facts.LicenseUrl);
             _AddDetermined(_DependencyKind, node.Name, node.Version, license, holder, stated, licenseFile, link, node
-                .RequiredBy, self: false, folder);
+                .RequiredBy, self: false, folder, discoveredText, companionNotices);
         }
 
         /// <summary>Adds a project of the closure from its facts line; a project without a line has every fact
@@ -383,9 +464,14 @@ internal static class LicenseCollector
         /// <param name="requiredBy">The direct reference, or <see langword="null"/>.</param>
         /// <param name="self">Whether this is the self entry.</param>
         /// <param name="packageFolder">The required root for package-provided text.</param>
+        /// <param name="discoveredText">Combined text auto-discovered from confined root <c>LICENSE*</c>,
+        /// <c>COPYING*</c>, or <c>COPYRIGHT*</c> files in the package folder, or <see langword="null"/>.</param>
+        /// <param name="companionNotices">Additional confined companion notice texts (<c>NOTICE*</c>,
+        /// <c>THIRD-PARTY*</c>, <c>PATENTS*</c>) discovered in the package folder, or <see langword="null"/>.</param>
         private void _AddDetermined(LicenseEntryKind kind, string name, string version, string? license, string? holder,
             LicenseOverride? stated,
-            string? licenseFile, string? link, string? requiredBy, bool self, string? packageFolder = null)
+            string? licenseFile, string? link, string? requiredBy, bool self, string? packageFolder = null,
+            string? discoveredText = null, IReadOnlyList<string>? companionNotices = null)
         {
             bool reported = false;
             if (license is null)
@@ -434,10 +520,19 @@ internal static class LicenseCollector
                     return;
                 }
             }
+            else if (discoveredText is not null)
+            {
+                text = discoveredText;
+            }
             else if (!_Texts.TryGet(license!, holder!, out text)) // Non-null: checked above.
             {
                 _Unknown(name, version, "text", self);
                 return;
+            }
+
+            if (companionNotices is { Count: > 0 })
+            {
+                text = string.Concat(text, _MultiFileSeparator, string.Join(_MultiFileSeparator, companionNotices));
             }
 
             _Entries.Add(new LicenseEntry(kind, name, version, license!, holder!, text, link,
@@ -535,18 +630,33 @@ internal static class LicenseCollector
         /// <param name="message">The message.</param>
         private void _Error(string code, string message) => Errors.Add(string.Concat(_Origin, " : error ", code, ": ", message));
 
-        /// <summary>The first package root that holds the package's nuspec.</summary>
+        /// <summary>The first package root that holds the package's nuspec inside the root.</summary>
         /// <param name="node">The package.</param>
         /// <param name="folder">The package folder.</param>
-        /// <returns><see langword="true"/> when found.</returns>
+        /// <returns><see langword="true"/> when found inside a package root.</returns>
         private bool _TryFindPackageFolder(ClosureNode node, [NotNullWhen(true)] out string? folder)
         {
             string relative = node.PackagePath ?? string.Concat(node.Name.ToLowerInvariant(), "/", node.Version
                 .ToLowerInvariant());
+            if (Path.IsPathRooted(relative) || node.Name.IndexOfAny(['/', '\\']) >= 0)
+            {
+                folder = null;
+                return false;
+            }
+
+            string nuspecName = string.Concat(node.Name.ToLowerInvariant(), ".nuspec");
             foreach (string root in _Graph!.PackageRoots) // Non-null: inputs were read.
             {
-                string candidate = Path.GetFullPath(Path.Join(root, relative));
-                if (File.Exists(Path.Join(candidate, string.Concat(node.Name.ToLowerInvariant(), ".nuspec"))))
+                string rootPrefix = string.Concat(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)),
+                    Path.DirectorySeparatorChar.ToString());
+                string candidate = Path.GetFullPath(Path.Join(rootPrefix, relative));
+                if (!candidate.StartsWith(rootPrefix, AssetsGraph.PathComparison))
+                {
+                    continue;
+                }
+
+                if (File.Exists(Path.Join(candidate, nuspecName)))
                 {
                     folder = candidate;
                     return true;
@@ -566,12 +676,10 @@ internal static class LicenseCollector
         /// <returns><see langword="false"/> when the path leaves the folder.</returns>
         /// <remarks>
         /// Security: threat — a package names <c>../../secret</c> and the build embeds a file of the build machine into
-        /// a shipped
-        /// binary. Mitigation — resolve, then compare with the folder plus a separator, and refuse before any open.
-        /// Rejected —
-        /// reading and checking the content. Residual risk — a symbolic link inside the package folder (NuGet
-        /// extraction creates
-        /// none).
+        /// a shipped binary. Mitigation — resolve, then compare with the folder plus a separator, and refuse before any
+        /// open. Rejected — reading and checking the content. Residual risk — a symbolic link inside the package folder
+        /// is caught after open by <see cref="ConfinedFile.IsInside"/> before any bytes are read; an unsupported OS
+        /// fails closed.
         /// </remarks>
         private static bool _TryResolveInside(string folder, string declared, [NotNullWhen(true)] out string? path)
         {
@@ -611,14 +719,15 @@ internal static class LicenseCollector
             }
 
             using FileStream file = File.OpenRead(path);
-            if (root is not null)
-            {
-                _PackageInputs.Add(path);
-            }
             if (root is not null && !ConfinedFile.IsInside(file, root))
             {
                 _Error(code, string.Concat(path, ": the license text leaves its permitted folder."));
                 return false;
+            }
+
+            if (root is not null)
+            {
+                _PackageInputs.Add(path);
             }
 
             long length = file.Length;
@@ -636,16 +745,281 @@ internal static class LicenseCollector
                 return false;
             }
 
-            using MemoryStream input = new(bytes);
-            using StreamReader reader = new(input, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            text = reader.ReadToEnd();
-            if (text.Length == 0)
+            ReadOnlySpan<byte> payload = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+                ? bytes.AsSpan(3)
+                : bytes.AsSpan();
+            try
+            {
+                // Plain-text license/notice archives (such as GNU/RFC-formatted THIRD-PARTY-NOTICES.txt files)
+                // occasionally use ASCII form feed (U+000C) as a page break; normalize it to a newline while still
+                // letting LicenseEntryRules reject every other control or bidirectional character.
+                text = _StrictUtf8.GetString(payload).Replace('\f', '\n');
+            }
+            catch (DecoderFallbackException)
+            {
+                _Error("NILIC003", string.Concat(path, ": the text is not valid UTF-8."));
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(text))
             {
                 _Error("NILIC003", string.Concat(path, ": the text is empty."));
                 return false;
             }
 
             return true;
+        }
+
+        /// <summary>Discovers root <c>LICENSE*</c>, <c>COPYING*</c>, and <c>COPYRIGHT*</c> files inside a package
+        /// folder, verifying confinement and strict UTF-8 on every file and combining them in deterministic ordinal
+        /// filename order.</summary>
+        /// <param name="folder">The package folder.</param>
+        /// <param name="combinedText">The combined license text, or <see langword="null"/> when no matching files
+        /// exist.</param>
+        /// <param name="extractedHolder">The first copyright line extracted from the discovered files, or
+        /// <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when discovery succeeded (even with zero files); <see langword="false"/>
+        /// when a matching file failed confinement, size, empty, or UTF-8 validation.</returns>
+        private bool _TryDiscoverPackageLicenseFiles(string folder, out string? combinedText,
+            out string? extractedHolder)
+        {
+            combinedText = null;
+            extractedHolder = null;
+            List<string> candidates = [];
+            foreach (string filePath in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly))
+            {
+                string fileName = Path.GetFileName(filePath);
+                if (_IsPrimaryLicenseFile(fileName))
+                {
+                    candidates.Add(filePath);
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                return true;
+            }
+
+            candidates.Sort(static (left, right) =>
+                string.CompareOrdinal(Path.GetFileName(left), Path.GetFileName(right)));
+
+            List<string> texts = new(candidates.Count);
+            foreach (string filePath in candidates)
+            {
+                if (!_TryReadText(filePath, out string? content, folder, "NILIC002"))
+                {
+                    return false;
+                }
+
+                texts.Add(content);
+                extractedHolder ??= _ExtractHolderLine(content);
+            }
+
+            combinedText = texts.Count == 1
+                ? texts[0]
+                : string.Join(_MultiFileSeparator, texts);
+            return true;
+        }
+
+        /// <summary>Discovers root companion notice files (<c>NOTICE*</c>, <c>THIRD-PARTY*</c>, <c>THIRD_PARTY*</c>,
+        /// <c>THIRDPARTY*</c>, <c>PATENTS</c>, <c>PATENTS.*</c>) inside a package folder so Apache 2.0 § 4(d)
+        /// attribution notices and bundled native third-party notices are always preserved alongside the primary
+        /// license text.</summary>
+        /// <param name="folder">The package folder.</param>
+        /// <param name="excludeFullPath">Optional already-selected explicit license file path to skip.</param>
+        /// <param name="noticeTexts">The validated notice texts in deterministic ordinal filename order.</param>
+        /// <returns><see langword="true"/> when discovery succeeded (even with zero files); <see langword="false"/>
+        /// when a matching file failed confinement, size, empty, or UTF-8 validation.</returns>
+        private bool _TryDiscoverPackageCompanionNotices(string folder, string? excludeFullPath,
+            out List<string> noticeTexts)
+        {
+            noticeTexts = [];
+            string? normalizedExclude = excludeFullPath is null
+                ? null
+                : Path.GetFullPath(excludeFullPath);
+            List<string> candidates = [];
+            foreach (string filePath in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly))
+            {
+                if (normalizedExclude is not null
+                    && string.Equals(Path.GetFullPath(filePath), normalizedExclude, AssetsGraph.PathComparison))
+                {
+                    continue;
+                }
+
+                string fileName = Path.GetFileName(filePath);
+                if (_IsCompanionNoticeFile(fileName))
+                {
+                    candidates.Add(filePath);
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                return true;
+            }
+
+            candidates.Sort(static (left, right) =>
+                string.CompareOrdinal(Path.GetFileName(left), Path.GetFileName(right)));
+
+            foreach (string filePath in candidates)
+            {
+                if (!_TryReadText(filePath, out string? content, folder, "NILIC002"))
+                {
+                    return false;
+                }
+
+                noticeTexts.Add(content);
+            }
+
+            return true;
+        }
+
+        /// <summary>Whether a package root filename denotes a primary license file (<c>LICENSE</c>, <c>COPYING</c>, or
+        /// <c>COPYRIGHT</c>, alone or followed by <c>.</c>/<c>-</c>/<c>_</c>, never a package metadata/archive
+        /// file).</summary>
+        /// <param name="fileName">The file name without directory.</param>
+        /// <returns><see langword="true"/> for a matching root license file.</returns>
+        private static bool _IsPrimaryLicenseFile(string fileName) =>
+            !fileName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".sha512", StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)
+            && (_HasDelimitedPrefix(fileName, "LICENSE")
+                || _HasDelimitedPrefix(fileName, "COPYING")
+                || _HasDelimitedPrefix(fileName, "COPYRIGHT"));
+
+        /// <summary>Whether <paramref name="fileName"/> equals <paramref name="prefix"/> or starts with
+        /// <paramref name="prefix"/> followed immediately by <c>.</c>, <c>-</c>, or <c>_</c>
+        /// (case-insensitive).</summary>
+        private static bool _HasDelimitedPrefix(string fileName, string prefix)
+        {
+            if (!fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return fileName.Length == prefix.Length || fileName[prefix.Length] is '.' or '-' or '_';
+        }
+
+        /// <summary>Whether a package root filename denotes a companion attribution or third-party notice
+        /// file.</summary>
+        /// <param name="fileName">The file name without directory.</param>
+        /// <returns><see langword="true"/> for plain-text (<c>""</c>, <c>.txt</c>, <c>.md</c>) <c>NOTICE</c> /
+        /// <c>NOTICE-*</c> / <c>NOTICE_*</c>, <c>THIRD-PARTY*</c> / <c>THIRD_PARTY*</c> / <c>THIRDPARTY*</c>, or
+        /// <c>PATENTS</c> files.</returns>
+        private static bool _IsCompanionNoticeFile(string fileName)
+        {
+            string ext = Path.GetExtension(fileName);
+            if (ext.Length > 0
+                && !ext.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+                && !ext.Equals(".md", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string stem = Path.GetFileNameWithoutExtension(fileName);
+            return stem.Equals("NOTICE", StringComparison.OrdinalIgnoreCase)
+                || stem.StartsWith("NOTICE-", StringComparison.OrdinalIgnoreCase)
+                || stem.StartsWith("NOTICE_", StringComparison.OrdinalIgnoreCase)
+                || stem.StartsWith("THIRD-PARTY", StringComparison.OrdinalIgnoreCase)
+                || stem.StartsWith("THIRD_PARTY", StringComparison.OrdinalIgnoreCase)
+                || stem.StartsWith("THIRDPARTY", StringComparison.OrdinalIgnoreCase)
+                || stem.Equals("PATENTS", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Extracts the first concrete copyright holder line from a discovered license file, ignoring
+        /// template placeholders.</summary>
+        /// <param name="text">The license text.</param>
+        /// <returns>The trimmed holder line, or <see langword="null"/> when none is present.</returns>
+        private static string? _ExtractHolderLine(string text)
+        {
+            foreach (ReadOnlySpan<char> rawLine in text.AsSpan().EnumerateLines())
+            {
+                ReadOnlySpan<char> line = rawLine.Trim();
+                if (line.IsEmpty || line.Length > 2048)
+                {
+                    continue;
+                }
+
+                if (!_IsCopyrightNoticeStart(line))
+                {
+                    continue;
+                }
+
+                string candidate = line.ToString();
+                if (candidate.Equals("Copyright", StringComparison.OrdinalIgnoreCase)
+                    || candidate.Equals("©", StringComparison.Ordinal)
+                    || candidate.Equals("(c)", StringComparison.OrdinalIgnoreCase)
+                    || candidate.Contains("<year>", StringComparison.OrdinalIgnoreCase)
+                    || candidate.Contains("<owner>", StringComparison.OrdinalIgnoreCase)
+                    || candidate.Contains("[yyyy]", StringComparison.OrdinalIgnoreCase)
+                    || candidate.Contains("[name of copyright owner]", StringComparison.OrdinalIgnoreCase)
+                    || !_IsValidSingleLineHolder(candidate))
+                {
+                    continue;
+                }
+
+                return candidate;
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether a trimmed line begins with a genuine copyright notice rather than an enumerated license
+        /// clause such as Apache-2.0 clause <c>(c) You must retain…</c>.</summary>
+        /// <param name="line">The trimmed line.</param>
+        /// <returns><see langword="true"/> for <c>Copyright …</c>, <c>© …</c>, or <c>(c) &lt;year&gt; …</c>.</returns>
+        private static bool _IsCopyrightNoticeStart(ReadOnlySpan<char> line)
+        {
+            if (line.StartsWith("Copyright", StringComparison.OrdinalIgnoreCase))
+            {
+                return line.Length > "Copyright".Length && (char.IsWhiteSpace(line[9]) || line[9] is ':' or '©' or '(');
+            }
+
+            if (line.StartsWith("©", StringComparison.Ordinal))
+            {
+                return line.Length > 1;
+            }
+
+            if (line.StartsWith("(c)", StringComparison.OrdinalIgnoreCase))
+            {
+                ReadOnlySpan<char> after = line[3..].TrimStart();
+                return !after.IsEmpty && char.IsAsciiDigit(after[0]);
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether an extracted copyright line is free of control, line-separator, bidirectional, and unpaired
+        /// surrogate characters and fits within 1,024 Unicode scalar values.</summary>
+        /// <param name="candidate">The trimmed candidate line.</param>
+        /// <returns><see langword="true"/> when safe as a <see cref="LicenseEntry.Holder"/>.</returns>
+        private static bool _IsValidSingleLineHolder(string candidate)
+        {
+            int scalars = 0;
+            ReadOnlySpan<char> remaining = candidate;
+            while (!remaining.IsEmpty)
+            {
+                System.Buffers.OperationStatus status = Rune.DecodeFromUtf16(remaining, out Rune rune,
+                    out int consumed);
+                if (status != System.Buffers.OperationStatus.Done)
+                {
+                    return false;
+                }
+
+                scalars++;
+                if (scalars > 1024
+                    || Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control
+                    || rune.Value is 0x2028 or 0x2029
+                    || rune.Value is (>= 0x202A and <= 0x202E) or (>= 0x2066 and <= 0x2069))
+                {
+                    return false;
+                }
+
+                remaining = remaining[consumed..];
+            }
+
+            return scalars > 0;
         }
 
         /// <summary>The facts line of a project path.</summary>
@@ -678,16 +1052,64 @@ internal static class LicenseCollector
             ? null
             : value.Trim();
 
-        /// <summary>A link that is an absolute http or https address; anything else is no link.</summary>
+        /// <summary>A link that is an absolute http or https address with a host, no userinfo, and no whitespace,
+        /// control, or bidirectional characters; anything else is omitted.</summary>
         /// <param name="value">The value.</param>
         /// <returns>The link or <see langword="null"/>.</returns>
-        private static string? _WebLink(string? value) =>
-            value is not null
-            && value.Length <= 2048
-            && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        private static string? _WebLink(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return null;
+            }
+
+            int scalars = 0;
+            ReadOnlySpan<char> remaining = value;
+            while (!remaining.IsEmpty)
+            {
+                System.Buffers.OperationStatus status = Rune.DecodeFromUtf16(remaining, out Rune rune,
+                    out int consumed);
+                if (status != System.Buffers.OperationStatus.Done)
+                {
+                    return null;
+                }
+
+                scalars++;
+                if (scalars > 2048
+                    || Rune.IsWhiteSpace(rune)
+                    || Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control
+                    || rune.Value is 0x2028 or 0x2029
+                    || rune.Value is (>= 0x202A and <= 0x202E) or (>= 0x2066 and <= 0x2069))
+                {
+                    return null;
+                }
+
+                remaining = remaining[consumed..];
+            }
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || string.IsNullOrEmpty(uri.Host)
+                || !string.IsNullOrEmpty(uri.UserInfo))
+            {
+                return null;
+            }
+
+            int schemeEnd = value.IndexOf("://", StringComparison.Ordinal);
+            if (schemeEnd < 0)
+            {
+                return null;
+            }
+
+            ReadOnlySpan<char> afterScheme = value.AsSpan(schemeEnd + 3);
+            int authorityEnd = afterScheme.IndexOfAny('/', '?', '#');
+            ReadOnlySpan<char> authority = authorityEnd < 0
+                ? afterScheme
+                : afterScheme[..authorityEnd];
+            return !authority.IsEmpty && !authority.Contains('@')
                 ? value
                 : null;
+        }
 
         #endregion
     }

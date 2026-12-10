@@ -157,6 +157,7 @@ internal sealed class StackBuilderTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-BUILDER-GUARDS")]
     public async Task Builder_RegisterField_DuplicateNameThrows()
     {
         using SettingsManager settingsManager = new();
@@ -171,6 +172,7 @@ internal sealed class StackBuilderTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-BUILDER-REG")]
     public async Task Builder_RegisterFieldInGroup()
     {
         using SettingsManager settingsManager = new();

@@ -249,6 +249,53 @@ public sealed class DashboardViewTests
 
         await Assert.That(token).IsEqualTo(Invariant($"{DashboardView.DividerPx}px"));
     }
+
+    [Test]
+    public async Task VisibleShareSumSumsPositiveShares()
+    {
+        DashboardSlot a = new(new DashboardColumn(new WidgetId(1), "t.counter", 0.3, WidgetPlacement.Docked, "{}"), 0,
+            18, false);
+        DashboardSlot b = new(new DashboardColumn(new WidgetId(2), "t.clock", 0.4, WidgetPlacement.Docked, "{}"), 1, 16,
+            false);
+
+        double empty = DashboardView.VisibleShareSum([]);
+        double single = DashboardView.VisibleShareSum([a]);
+        double pair = DashboardView.VisibleShareSum([a, b]);
+
+        await Assert.That(empty).IsEqualTo(1);
+        await Assert.That(Math.Abs(single - 0.3)).IsLessThan(1e-12);
+        await Assert.That(Math.Abs(pair - 0.7)).IsLessThan(1e-12);
+    }
+
+    [Test]
+    public async Task VisibleShareSumIgnoresNonPositiveAndFallsBackOnOverflow()
+    {
+        DashboardSlot zero = new(new DashboardColumn(new WidgetId(1), "t.counter", 0, WidgetPlacement.Docked, "{}"), 0,
+            18, false);
+        DashboardSlot negative = new(new DashboardColumn(new WidgetId(2), "t.clock", -1, WidgetPlacement.Docked, "{}"),
+            1, 16, false);
+        DashboardSlot nan = new(new DashboardColumn(new WidgetId(3), "t.clock", double.NaN, WidgetPlacement.Docked,
+            "{}"), 2, 16, false);
+        DashboardSlot valid = new(new DashboardColumn(new WidgetId(4), "t.counter", 0.25, WidgetPlacement.Docked, "{}"),
+            3, 18, false);
+        DashboardSlot huge = new(new DashboardColumn(new WidgetId(5), "t.counter", double.MaxValue,
+            WidgetPlacement.Docked, "{}"), 4, 18, false);
+
+        double mixed = DashboardView.VisibleShareSum([zero, negative, nan, valid]);
+        double noneValid = DashboardView.VisibleShareSum([zero, negative, nan]);
+        double overflow = DashboardView.VisibleShareSum([huge, huge]);
+
+        await Assert.That(Math.Abs(mixed - 0.25)).IsLessThan(1e-12);
+        await Assert.That(noneValid).IsEqualTo(1);
+        await Assert.That(overflow).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task VisibleShareSumRefusesNull()
+    {
+        await Assert.That(() => DashboardView.VisibleShareSum(null!))
+            .Throws<ArgumentNullException>(); // null! on purpose: the guard under test.
+    }
 }
 
 /// <summary>The checks of the module's values.</summary>

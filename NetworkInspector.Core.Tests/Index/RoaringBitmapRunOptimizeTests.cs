@@ -142,6 +142,7 @@ internal sealed class RoaringBitmapRunOptimizeTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-ROARING-OPS")]
     public async Task OptimizedBitmapSetOperationsMatchTheUnoptimizedOnes()
     {
         RoaringBitmap plain = _MixedBitmap();
@@ -229,6 +230,7 @@ internal sealed class RoaringBitmapRunOptimizeTests
     }
 
     [Test]
+    [Property("Card", "TEST-INDEX-PACKET-REPLAY")]
     public async Task PacketIndexRunOptimizesCompletedChunks()
     {
         // 70 000 packets, all in one index group: committing packet 65 536 completes chunk 0, whose group bitmap

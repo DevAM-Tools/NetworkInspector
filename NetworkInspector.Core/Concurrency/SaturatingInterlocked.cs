@@ -42,4 +42,28 @@ public static class SaturatingInterlocked
             }
         }
     }
+
+    /// <summary>
+    /// Atomically increments 64-bit <paramref name="location"/> unless it is already <see cref="long.MaxValue"/>.
+    /// Safe on both 32-bit and 64-bit runtimes.
+    /// </summary>
+    /// <param name="location">Counter location.</param>
+    /// <returns>The value after the attempt (either <c>current + 1</c> or <see cref="long.MaxValue"/>).</returns>
+    public static long Increment(ref long location)
+    {
+        while (true)
+        {
+            long current = Interlocked.Read(ref location);
+            if (current == long.MaxValue)
+            {
+                return long.MaxValue;
+            }
+
+            long updated = Interlocked.CompareExchange(ref location, current + 1, current);
+            if (updated == current)
+            {
+                return current + 1;
+            }
+        }
+    }
 }

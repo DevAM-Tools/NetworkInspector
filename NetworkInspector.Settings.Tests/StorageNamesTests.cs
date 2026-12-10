@@ -8,7 +8,7 @@ internal sealed class StorageNamesTests
 {
     #region ToStorageName
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-STORAGE-DIRECT")]
     public async Task NamesUpToTheDirectLengthAreTheirOwnStorageName()
     {
         string one = "a";

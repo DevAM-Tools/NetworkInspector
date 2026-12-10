@@ -39,11 +39,16 @@ internal static class AscEthernetParser
     private static readonly SearchValues<byte> _HexDigitBytes = SearchValues.Create("0123456789abcdefABCDEF"u8);
 
     /// <summary>
-    /// Largest <c>DataLen</c> the Vector Ethernet ASC specification allows. Allocation never exceeds this. Constant of
-    /// the
-    /// format (not host-dependent); a larger declared length is a parse failure, not truncated.
+    /// Largest Ethernet <c>DataLen</c> accepted by the ASC Ethernet parser (9,018 bytes: covers 1,522-byte 802.1Q VLAN
+    /// frames and jumbo frames up to 9,000-byte MTU + 18-byte VLAN header, bounded by
+    /// <see cref="AscSource.MaxEthernetRecordSizeLimit"/>).
     /// </summary>
-    internal const int MaxDataLength = 1518;
+    internal const int MaxDataLength = 9018;
+
+    /// <summary>
+    /// Threshold below which Ethernet hex decoding uses stack scratch instead of <see cref="ArrayPool{T}"/>.
+    /// </summary>
+    private const int _StackDecodeThreshold = 2048;
 
     /// <summary>The highest Ethernet and AFDX channel the readers accept: 255 (the Ethernet ASC channel
     /// rule).</summary>
@@ -102,27 +107,35 @@ internal static class AscEthernetParser
             return !_HasExtraHex(hexText);
         }
 
-        // The hex is decoded into a stack scratch (at most MaxDataLength = 1518 bytes, so the stack cost is bounded)
-        // and
-        // verified first; only a payload that passed is copied into slab or array space. Renting before the check left
-        // an
-        // unused region behind in the slab for every malformed packet, so a file of broken packets could burn slab
-        // memory
-        // with no frame to show for it (the CAN, CAN FD and LIN parsers rent after validation as well).
-        Span<byte> scratch = stackalloc byte[MaxDataLength];
-        Span<byte> decoded = scratch[..dataLen];
-        if (!_TryCopyHex(hexText, decoded))
+        // Decode and validate the hex payload into scratch before renting slab/array space so malformed packets never
+        // consume slab memory. Small frames use stack scratch; larger jumbo frames borrow from ArrayPool.
+        byte[]? rented = null;
+        Span<byte> scratch = dataLen <= _StackDecodeThreshold
+            ? stackalloc byte[_StackDecodeThreshold]
+            : (rented = ArrayPool<byte>.Shared.Rent(dataLen));
+        try
         {
-            return false;
-        }
+            Span<byte> decoded = scratch[..dataLen];
+            if (!_TryCopyHex(hexText, decoded))
+            {
+                return false;
+            }
 
-        // The decoded bytes overwrite every byte of the rented region, so the zeroing in RentZeroed is not needed here.
-        Memory<byte> buffer = slabs is null
-            ? new byte[dataLen]
-            : slabs.Allocate(dataLen);
-        decoded.CopyTo(buffer.Span);
-        frame = buffer;
-        return true;
+            // The decoded bytes overwrite every byte of the rented region, so RentZeroed is not needed here.
+            Memory<byte> buffer = slabs is null
+                ? new byte[dataLen]
+                : slabs.Allocate(dataLen);
+            decoded.CopyTo(buffer.Span);
+            frame = buffer;
+            return true;
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
     }
 
     /// <summary>

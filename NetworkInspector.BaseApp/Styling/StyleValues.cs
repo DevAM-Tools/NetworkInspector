@@ -104,23 +104,28 @@ internal static class StyleValues
         new("panel2", "#252525", "#f3f3f3", TokenRole.Surface),
         new("panel3", "#2d2d2d", "#e8e8e8", TokenRole.Surface),
         new("hover", "#333333", "#e4e4e4", TokenRole.Surface),
+        new("active", "#141414", "#dbdbdb", TokenRole.Surface),
         new("line", "#3a3a3a", "#d4d4d4", TokenRole.Line),
         new("text", "#cccccc", "#1f1f1f", TokenRole.Text),
         new("muted", "#9d9d9d", "#5f5f5f", TokenRole.Text),
         new("strong", "#ffffff", "#000000", TokenRole.Text),
         new("accent", "#0078d4", "#005fb8", TokenRole.Accent),
+        new("accent-hover", "#006cbe", "#0053a1", TokenRole.Fill),
+        new("accent-active", "#005a9e", "#004485", TokenRole.Fill),
         new("accent-text", "#75b0e6", "#005fb8", TokenRole.Text),
         new("focus-ring", "#75b0e6", "#005fb8", TokenRole.FocusRing),
         new("sel-bg", "#04395e", "#0060c0", TokenRole.Surface),
         new("sel-fg", "#ffffff", "#ffffff", TokenRole.Text),
         new("ok-bg", "#16331f", "#e6f4ea", TokenRole.State),
-        new("ok-line", "#4f9461", "#2e8647", TokenRole.Line),
+        new("ok-line", "#4f9461", "#1d6b34", TokenRole.Line),
         new("bad-bg", "#3b1719", "#fde7e9", TokenRole.State),
-        new("bad-line", "#cc5e5e", "#c72e3b", TokenRole.Line),
+        new("bad-line", "#cc5e5e", "#b32431", TokenRole.Line),
         new("bad-text", "#e57f7f", "#a1192b", TokenRole.Text),
         new("busy", "#d7ba7d", "#7d6300", TokenRole.Text),
-        new("idle", "#89d185", "#1a7f37", TokenRole.Text),
+        new("idle", "#89d185", "#156a2e", TokenRole.Text),
         new("danger", "#c72e3b", "#c72e3b", TokenRole.Fill),
+        new("danger-hover", "#b02531", "#b02531", TokenRole.Fill),
+        new("danger-active", "#961d28", "#961d28", TokenRole.Fill),
         new("on-fill", "#ffffff", "#ffffff", TokenRole.Text),
         new("tip-bg", "#252525", "#ffffff", TokenRole.Overlay),
         new("tip-line", "#454545", "#c8c8c8", TokenRole.Line),
@@ -134,15 +139,15 @@ internal static class StyleValues
         // MutedChecked). Sync: DataPalette.Count (the number of colors), PaletteColors.All (the names, in this order),
         // Styles/dashboard.css (the frame and swatch classes).
         new("data-1", "#7cb7e8", "#1f63a6", TokenRole.Mark),
-        new("data-2", "#7fc48a", "#2e7d3c", TokenRole.Mark),
+        new("data-2", "#7fc48a", "#206930", TokenRole.Mark),
         new("data-3", "#d6c06a", "#7a6400", TokenRole.Mark),
-        new("data-4", "#e0a06a", "#a35400", TokenRole.Mark),
+        new("data-4", "#e0a06a", "#914900", TokenRole.Mark),
         new("data-5", "#e48a8a", "#b03a3a", TokenRole.Mark),
         new("data-6", "#b89ae6", "#7a4cc0", TokenRole.Mark),
-        new("data-7", "#6cc4c0", "#00777a", TokenRole.Mark),
+        new("data-7", "#6cc4c0", "#00676a", TokenRole.Mark),
         new("data-8", "#a8a8a8", "#636363", TokenRole.Mark),
         new("data-9", "#e08ab8", "#a8357a", TokenRole.Mark),
-        new("data-10", "#b4c86e", "#5b6e14", TokenRole.Mark),
+        new("data-10", "#b4c86e", "#4f600f", TokenRole.Mark),
     ];
 
     /// <summary>The dark tokens that must be muted against the dark panel (<see cref="PaletteColors.CheckMuted"/>):
@@ -357,9 +362,9 @@ internal static class StyleValues
             case "busy" or "idle":
                 return ["bg", "panel", "panel2"];
 
-            // Text on a strong fill: the accent and the danger buttons.
+            // Text on a strong fill: the accent and the danger buttons (rest, hover, and active states).
             case "on-fill":
-                return ["accent", "danger"];
+                return ["accent", "accent-hover", "accent-active", "danger", "danger-hover", "danger-active"];
 
             // Every other text: on every background and surface except the selection.
             default:

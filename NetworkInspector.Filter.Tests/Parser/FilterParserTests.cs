@@ -466,11 +466,25 @@ internal sealed class FilterParserTests
     [Arguments("!", "")]
     [Arguments("not ", "")]
     [Arguments("$udp { ", " }")]
-    [Arguments("flank(ip.ttl, within: 1s, when: ", ")")]
     public async Task Parse_NestingAtTheLimit_IsAcceptedAndOneMoreIsRejected(string open, string close)
     {
         string allowed = _Nest(open, close, FilterParser.MaxNestingDepth);
         string tooDeep = _Nest(open, close, FilterParser.MaxNestingDepth + 1);
+
+        FilterProgram program = _Parse(allowed);
+        FilterError error = _ParseError(tooDeep);
+
+        await Assert.That(program.Root).IsNotNull();
+        await Assert.That(error.Kind).IsEqualTo(FilterErrorKind.SyntaxError);
+        await Assert.That(error.Message).Contains("nests deeper than 64");
+        await Assert.That(error.HasPosition).IsTrue();
+    }
+
+    [Test]
+    public async Task Parse_FlankWhenGateCountsOneNestingLevelTowardTheLimit()
+    {
+        string allowed = "flank(ip.ttl, within: 1s, when: " + _Nest("(", ")", FilterParser.MaxNestingDepth - 1) + ")";
+        string tooDeep = "flank(ip.ttl, within: 1s, when: " + _Nest("(", ")", FilterParser.MaxNestingDepth) + ")";
 
         FilterProgram program = _Parse(allowed);
         FilterError error = _ParseError(tooDeep);

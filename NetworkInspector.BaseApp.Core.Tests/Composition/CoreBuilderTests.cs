@@ -271,6 +271,8 @@ internal sealed class CoreBuilderTests
 
     private sealed class NetworkDriveProbe(string networkDriveRoot) : IFileProbe
     {
+        public IReadOnlyList<ProbeDrive> ListDrives() => SystemFileProbe.Instance.ListDrives();
+
         public DriveType DriveTypeOf(string driveRoot) =>
             string.Equals(driveRoot, networkDriveRoot, StringComparison.OrdinalIgnoreCase)
                 ? DriveType.Network

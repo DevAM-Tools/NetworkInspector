@@ -9,6 +9,7 @@ internal sealed class CoreLimitPolicyTests
     private const long _MiB = 1L << 20;
 
     [Test]
+    [Property("Card", "TEST-STACK-LIMIT-POLICY-HIT")]
     public async Task TheHitTextNamesTheValueTheKeyAndBothWaysToChangeItWithNi()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes(key: "blf.maxContainerSize");
@@ -31,6 +32,7 @@ internal sealed class CoreLimitPolicyTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-LIMIT-POLICY-BLANK")]
     public async Task TheExtensionRefusesANullDefinitionAndAnEventTextWithoutWords()
     {
         LimitDefinition? missing = null;

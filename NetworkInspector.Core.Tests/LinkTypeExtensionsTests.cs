@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -90,6 +90,7 @@ internal sealed class LinkTypeExtensionsTests
     /// This catches any future enum addition that forgets a matching switch case.
     /// </summary>
     [Test]
+    [Property("Card", "TEST-STACK-LINK-TYPES-TABLE")]
     public async Task UiName_AllNamedValues_ReturnHumanReadableName()
     {
         LinkType[] allValues = Enum.GetValues<LinkType>();
@@ -121,6 +122,7 @@ internal sealed class LinkTypeExtensionsTests
     // === Unknown / fallback ===
 
     [Test]
+    [Property("Card", "TEST-STACK-LINK-TYPES-UNKNOWN")]
     public async Task UiName_Unknown_ReturnsEnumToString()
     {
         // Cast an invalid value — fallback is linkType.ToString(), which for a numeric-only

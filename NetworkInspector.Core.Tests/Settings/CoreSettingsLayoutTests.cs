@@ -7,6 +7,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class CoreSettingsLayoutTests
 {
     [Test]
+    [Property("Card", "TEST-STACK-STORAGE-LAYOUT")]
     public async Task TheLayoutKeepsTheApplicationFolderAndTheTwoFileNamesOfEveryEarlierRelease()
     {
         SettingsStorageLayout layout = CoreSettingsLayout.Instance;

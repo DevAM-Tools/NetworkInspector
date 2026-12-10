@@ -137,9 +137,9 @@ public sealed partial class SomeIpProtocol
         in SomeIpHeader header,
         bool isReplay,
         ref AcceptanceRecord pending,
-        out int messageKey)
+        out ulong messageKey)
     {
-        messageKey = -1;
+        messageKey = _NoLayerKey;
         if (_TimingTracker is null || !_IsTimedType(in header, out bool request))
         {
             return default;
@@ -162,7 +162,7 @@ public sealed partial class SomeIpProtocol
         // nor a replay shows timing, and the request stays pending: the two parses stay identical.
         if (!parentField.TryGetEffectLayerKey(messageData, out messageKey))
         {
-            messageKey = -1;
+            messageKey = _NoLayerKey;
             return default;
         }
 
@@ -253,10 +253,10 @@ public sealed partial class SomeIpProtocol
     /// recorded
     /// with the container, so it is exact.
     /// </summary>
-    private void _AppendTiming(in MutField container, int messageKey, in ParseContext context)
+    private void _AppendTiming(in MutField container, ulong messageKey, in ParseContext context)
     {
         context.RecordGroupPresence(_SomeipTimingGroupId);
-        FieldValue timingKey = FieldValue.NewU64((ulong)messageKey);
+        FieldValue timingKey = FieldValue.NewU64(messageKey);
         _ = container.AppendLazyWithCustomText(
             _TimingFieldId, FieldValue.None, new LazyString("Method Timing"), _TimingPopulator, in timingKey, null);
     }
@@ -265,7 +265,7 @@ public sealed partial class SomeIpProtocol
     private ParseResult _PopulateTiming(in LazyContext context)
     {
         MutField timing = context.Container;
-        if (!context.Input.Data.TryGetAsU64(out ulong key) || !_TryGetEffect(timing.Packet.Id, (int)key,
+        if (!context.Input.Data.TryGetAsU64(out ulong key) || !_TryGetEffect(timing.Packet.Id, key,
             out SomeIpMessageEffect effect))
         {
             // Cannot happen for a container the parse appended; an empty container is the safe answer when it does.

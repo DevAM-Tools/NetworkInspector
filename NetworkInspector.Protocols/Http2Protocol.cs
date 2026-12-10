@@ -533,7 +533,7 @@ public sealed partial class Http2Protocol : IProtocol
         // fresh
         // decoder. This never touches the connection's decoders: this method may run on any thread, long after ingest.
         HpackDecoder.Header[]?[]? blocks = null;
-        if (container.TryGetEffectLayerKey(http2Data, out int layerKey)
+        if (container.TryGetEffectLayerKey(http2Data, out ulong layerKey)
             && _Effects.TryGet(container.Packet.Id.Value, layerKey, out Http2LayerEffect recorded))
         {
             blocks = recorded.Blocks;

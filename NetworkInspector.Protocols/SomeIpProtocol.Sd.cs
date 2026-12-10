@@ -331,7 +331,7 @@ public sealed partial class SomeIpProtocol
         long previousEvictions = learnedPorts?.Evictions ?? 0;
         int vlan = VlanProtocol.TryGetLastVlan(container.Packet, out ushort vlanId) ? vlanId : -1;
         SomeIpSdScan scan = SomeIpSdDecoder.Scan(sd.Span, learnedPorts, container.Packet.Frame.InterfaceId.Value, vlan);
-        if (container.TryGetEffectLayerKey(sd, out int key))
+        if (container.TryGetEffectLayerKey(sd, out ulong key))
         {
             int id = container.Packet.Id.Value;
             bool evicted = isReplay

@@ -11,6 +11,7 @@ public static class SourcesLimits
         NetworkInspector.Sources.Asc.AscSource.MaxPreloadSizeLimit,
         NetworkInspector.Sources.Asc.AscSource.MaxLineLengthLimit,
         NetworkInspector.Sources.Asc.AscSource.MaxEthernetRecordSizeLimit,
+        NetworkInspector.Sources.Asc.AscSource.MaxReportedSkipsLimit,
     ]);
 
     /// <summary>Limits for Pcapng readers.</summary>
@@ -37,5 +38,13 @@ public static class SourcesLimits
     public static IReadOnlyList<LimitDefinition> Cache { get; } = Array.AsReadOnly<LimitDefinition>([
         NetworkInspector.Sources.Cached.CachedFrameSource.MaxSpillSizeLimit,
         NetworkInspector.Sources.Cached.CachedFrameSource.MemoryBudgetLimit,
+    ]);
+
+    /// <summary>All 18 limits declared across <c>NetworkInspector.Sources</c>.</summary>
+    public static IReadOnlyList<LimitDefinition> All { get; } = Array.AsReadOnly<LimitDefinition>([
+        .. Asc,
+        .. Pcapng,
+        .. Blf,
+        .. Cache,
     ]);
 }

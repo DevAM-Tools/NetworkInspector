@@ -206,6 +206,7 @@ internal sealed class LazyFieldTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-LOOKUP-TARGETED")]
     public async Task LazyField_FieldValuesCorrectAfterMaterialization()
     {
         (Stack? stack, MockLazyProtocol? proto, ProtocolId protoId) = _BuildLazyStack();
@@ -280,9 +281,9 @@ internal sealed class LazyFieldTests
     }
 
     [Test]
-    public async Task LazyField_OneOuterCallbackFillsTheEntireNestedTree()
+    public async Task LazyField_NestedLazyInsidePopulator_IsRefusedAndRecordsPacketError()
     {
-        // The parser requests a second lazy container inside the outer callback.
+        // Attempting to append a nested lazy container inside an active populator is refused cleanly.
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
         MockNestedLazyProtocol proto = new();
@@ -300,12 +301,13 @@ internal sealed class LazyFieldTests
 
             await Task.Run(packet.MaterializeAll).WaitAsync(TimeSpan.FromSeconds(5));
 
-            // After: root(1) + 5 packet fields + outer(1) + outer-child-A(1) + inner(1) + inner-child(1) = 10
+            // After: root(1) + 5 packet fields + outer(1) + outer-child-A(1) + packet.error(1) = 9
             await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
-                10); // materialize: false — current materialized count only
+                9); // materialize: false — current materialized count only
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
+            await Assert.That(packet.ErrorCount).IsEqualTo(1);
             await Assert.That(proto.OuterCallCount).IsEqualTo(1);
-            await Assert.That(proto.InnerCallCount).IsEqualTo(1);
+            await Assert.That(proto.InnerCallCount).IsEqualTo(0);
         }
     }
 

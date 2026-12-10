@@ -14,6 +14,7 @@ public sealed class PathSettingTests
             : "/" + string.Join('/', segments);
 
     [Test, Property("Card", "TEST-SETTINGS-PATH-TYPES")]
+    [Property("Card", "TEST-SETTING-PATH-DECLARE")]
     public async Task DeclarationsReadBackMetadataAndRefuseBrokenDeclarations()
     {
         Setting single = Setting.Path("app.config", "Config", "app", string.Empty, SettingPathKind.ExistingFile,
@@ -96,6 +97,7 @@ public sealed class PathSettingTests
     }
 
     [Test, Property("Card", "TEST-SETTINGS-PATH-VALUES")]
+    [Property("Card", "TEST-SETTING-PATH-VALID")]
     public async Task ValueRulesEnforceControlCharsQualificationAndLexicalDuplicates()
     {
         Setting abs = Setting.Path("app.abs", "Abs", "app", "", SettingPathKind.ExistingFile);

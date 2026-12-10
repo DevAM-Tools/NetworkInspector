@@ -335,13 +335,12 @@ internal sealed class HttpDecompressionTests
 
     /// <summary>
     /// Verifies that opening <c>http.details</c> in <see cref="FieldTreeMode.Build"/> produces the exact 64 KiB decoded
-    /// payload,
-    /// that an indexed <see cref="FieldTreeMode.Skip"/> parse records decode-derived groups and binds the decoded
-    /// buffer as
-    /// every mode does, and that nested <see cref="FieldTreeMode.Skip"/> expansion shows the body that Parse decoded.
+    /// payload, that an indexed <see cref="FieldTreeMode.Skip"/> parse records decode-derived groups and binds the
+    /// decoded buffer as every mode does, and that an extraction-watched <see cref="FieldTreeMode.Skip"/> parse
+    /// delivers the decoded body directly to its observer.
     /// </summary>
     [Test]
-    public async Task OpenedHttpDetailsAndIndexedOrNestedSkipAgreeOnDecodedBody()
+    public async Task OpenedHttpDetailsAndIndexedOrWatchedSkipAgreeOnDecodedBody()
     {
         byte[] plain = new byte[64 * 1024];
         for (int i = 0; i < plain.Length; i++)
@@ -389,42 +388,21 @@ internal sealed class HttpDecompressionTests
         await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.connection")!.Value)).IsEqualTo(
             1L); // Invariant: group exists.
 
-        // An outer lazy container watched in Skip mode expands HTTP nested without matching
-        // WantsFieldContents(http.details)
-        // during Parse. Parse decodes the body anyway, so the details populator shows the decoded bytes without
-        // decoding.
-        using SettingsManager nestedSettings = new();
-        StackBuilder builder = new(nestedSettings, new FrameInterfaceRegistry());
-        builder.RegisterFairProfilingProtocols();
-        HttpProtocol httpInstance = new();
-        ProtocolId nestedHttpId = builder.RegisterProtocol(httpInstance);
-        httpInstance.RegisterFields(builder, nestedHttpId);
-        NestedLazyHttpWrapper wrapper = new() { HttpProtocolInstance = httpInstance };
-        ProtocolId wrapperId = builder.RegisterProtocol(
-            wrapper,
-            (b, p, _) => wrapper.ContainerFieldId = b.RegisterField(p, "nestedwrap.box", "Box", FieldType.None));
-        using Stack nestedStack = builder.Build();
-        FieldId boxId = wrapper.ContainerFieldId;
-        FieldId decodedId = nestedStack.GetFieldId("http.payload.decoded")!.Value; // Invariant: standard stack registers field.
+        // A tree-free Skip parse with an extraction watch for http.payload.decoded expands http.details and delivers
+        // the decoded body directly to the observer.
+        FieldId decodedId = indexStack.GetFieldId("http.payload.decoded")!.Value;
         DecodedBytesObserver collector = new(decodedId);
         ParseObserver observer = new()
         {
             Observer = collector,
-            Watch = FieldWatch.Only(nestedStack, boxId, decodedId),
+            Watch = FieldWatch.ForExtraction(indexStack, decodedId),
         };
-        Frame wrappedFrame = Frame.Create(
-            0,
-            Timestamp.FromMillis(0),
-            httpBytes,
-            LinkType.Ethernet,
-            FrameInterfaceId.Invalid,
-            nestedStack.FrameInterfaceRegistry).Value;
-        ParseOptions nestedSkip = new(FieldTreeMode.Skip, firstProtocol: wrapperId, observers: new[] { observer });
-        bool nestedOk = Packet.TryParse(0, nestedStack, wrappedFrame, in nestedSkip, out _,
-            out ParseFailure nestedFailure);
+        ParseOptions watchedSkip = new(FieldTreeMode.Skip, firstProtocol: httpId, observers: new[] { observer });
+        bool watchedOk = Packet.TryParse(1, indexStack, httpFrame, in watchedSkip, out _,
+            out ParseFailure watchedFailure);
 
-        await Assert.That(nestedOk).IsTrue();
-        await Assert.That(nestedFailure).IsEqualTo(ParseFailure.None);
+        await Assert.That(watchedOk).IsTrue();
+        await Assert.That(watchedFailure).IsEqualTo(ParseFailure.None);
         await Assert.That(collector.Captured.AsSpan().SequenceEqual(plain)).IsTrue();
     }
 
@@ -493,44 +471,6 @@ internal sealed class HttpDecompressionTests
         }
 
         return output.ToArray();
-    }
-
-    /// <summary>Synthetic outer lazy protocol that calls <c>http</c> from inside a lazy populator.</summary>
-    private sealed class NestedLazyHttpWrapper : IProtocol
-    {
-        /// <inheritdoc/>
-        public string Name => "nestedwrap";
-
-        /// <inheritdoc/>
-        public string UiName => "Nested Lazy HTTP Wrapper";
-
-        /// <summary>Lazy container field identifier registered at startup.</summary>
-        internal FieldId ContainerFieldId { get; set; }
-
-        /// <summary>Resolved HTTP protocol instance invoked from the outer populator.</summary>
-        internal IProtocol HttpProtocolInstance { get; set; } = null!;
-
-        /// <inheritdoc/>
-        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
-        {
-            parentField.AppendLazy(ContainerFieldId, FieldValue.None, _Populate, FieldValue.NewBytes(data), null);
-            return data.Length;
-        }
-
-        /// <summary>Dispatches HTTP inside the outer lazy expansion.</summary>
-        /// <param name="context">Lazy expansion context.</param>
-        /// <returns>Result of the nested HTTP parse.</returns>
-        private ParseResult _Populate(in LazyContext context)
-        {
-            if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
-            {
-                return 0;
-            }
-
-            MutField container = context.Container;
-            ParseContext emptyContext = ParseContext.Empty;
-            return HttpProtocolInstance.Parse(in container, bytes, in emptyContext);
-        }
     }
 
     /// <summary>Captures the bytes of a target field emitted during a tree-free parse.</summary>

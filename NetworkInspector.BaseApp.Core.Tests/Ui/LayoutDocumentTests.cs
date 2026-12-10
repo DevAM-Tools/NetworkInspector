@@ -191,6 +191,7 @@ public sealed class LayoutDocumentTests
     }
 
     [Test, Property("Card", "TEST-WIDGET-LAYOUT-IMPORT-REFUSED")]
+    [NotInParallel] // Measures elapsed time (< 1 s per hostile document); sibling tests stretch wall-clock time.
     public async Task EveryHostileDocumentIsRefusedWithItsReasonInUnderASecondAndChangesNothing()
     {
         using TempFolder settings = new();

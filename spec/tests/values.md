@@ -211,7 +211,7 @@ arithmetic, and cost. Every card runs in process through the public API (Contain
 - **Proves:** REQ-VALUES-TIME-PARSE
 - **Class:** boundary
 - **Layer:** unit
-- **Content:** `2024-02-29T00:00:00.000000000Z` and `2262-04-11T23:47:16.854775807Z` parse; `2023-02-29T00:00:00.000000000Z`, `1970-01-01T24:00:00.000000000Z`, `1970-01-01T00:00:60.000000000Z`, `0000-01-01T00:00:00.000000000Z`, `1970-01-01 00:00:00.000000000Z`, and `2262-04-11T23:47:16.854775808Z` are refused. Catches a calendar or range check that is missing.
+- **Content:** `2024-02-29T00:00:00.000000000Z`, `2023-11-14T22:13:20.5Z`, `2262-04-12T00:30:00+01:00`, and `2262-04-11T23:47:16.854775807Z` parse (and `2023-11-14 22:13:20.5` parses under `TimeParseOptions.ShortForms`); `2023-02-29T00:00:00.000000000Z`, `1970-01-01T24:00:00.000000000Z`, `1970-01-01T00:00:60.000000000Z`, `0000-01-01T00:00:00.000000000Z`, `1970-01-01 00:00:00.000000000Z` under default `Rfc3339`, ten fractional digits, and `2262-04-12T00:47:17+01:00` are refused. Catches a calendar, offset, or range check that is missing.
 - **State:** active · **Status:** ✅
 
 ### TEST-VALUES-PARSE-FAIL
@@ -227,7 +227,7 @@ arithmetic, and cost. Every card runs in process through the public API (Contain
 - **Proves:** REQ-VALUES-PARSE-QUOTE
 - **Class:** trust-boundary
 - **Layer:** unit
-- **Content:** For each type, through the string and the span parse interface, the format error for `x`, the escape sequence `ESC[2J`, and 100 further characters holds no control character and quotes `x`, U+FFFD, `[2J`, and 27 characters, then `…`. Catches a log line forged through the error text or a message that grows with the input.
+- **Content:** For each type, through the string and the span parse interface, the format error for `x`, the escape sequence `ESC[2J`, line/paragraph separators (`U+2028`/`U+2029`), bidi controls, surrogate pairs at the cut, and 100 further characters holds no control or bidi character and quotes at most 32 scalar values (`Rune`), then `…`. Catches a log line forged through the error text, split surrogate pairs, or a message that grows with the input.
 - **State:** active · **Status:** ✅
 
 ### TEST-VALUES-MAC-CLASS

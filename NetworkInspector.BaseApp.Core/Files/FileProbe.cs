@@ -30,13 +30,30 @@ internal readonly record struct PathFact(PathFactKind Kind, string? LinkTarget =
 /// <param name="Name">Entry name.</param>
 /// <param name="Folder">Whether the entry is a folder.</param>
 /// <param name="Size">File size in bytes, or <see langword="null"/> for folders.</param>
-/// <param name="LastWriteUtc">Last write timestamp in UTC.</param>
-internal readonly record struct ProbeEntry(string Name, bool Folder, long? Size, DateTimeOffset LastWriteUtc);
+/// <param name="LastWriteUtc">Last write timestamp in UTC, or <see langword="null"/> when unavailable.</param>
+internal readonly record struct ProbeEntry(string Name, bool Folder, long? Size, DateTimeOffset? LastWriteUtc);
 
-/// <summary>Internal file-system seam used by <see cref="NetworkPaths"/>, <see cref="FileListing"/>, and
-/// <see cref="FileBrowserRules"/> so tests can record every call and prove no network path is ever contacted.</summary>
+/// <summary>One drive returned by <see cref="IFileProbe.ListDrives"/>.</summary>
+/// <param name="Path">Drive root path (for example <c>C:\</c>).</param>
+/// <param name="Kind">Operating-system drive classification.</param>
+/// <param name="Label">Optional volume label; always <see langword="null"/> for network drives or unready
+/// media.</param>
+internal readonly record struct ProbeDrive(string Path, DriveType Kind, string? Label);
+
+/// <summary>Internal file-system seam used by <see cref="NetworkPaths"/>, <see cref="FileListing"/>,
+/// <see cref="DriveListing"/>, and <see cref="FileBrowserRules"/> so tests can record every call and prove no network
+/// path is ever contacted.</summary>
 internal interface IFileProbe
 {
+    /// <summary>Whether Windows path and drive semantics apply (defaults to
+    /// <see cref="OperatingSystem.IsWindows"/>).</summary>
+    bool IsWindows => OperatingSystem.IsWindows();
+
+    /// <summary>Enumerates operating-system drives without probing network share readiness or volume labels; returns
+    /// empty outside Windows.</summary>
+    /// <returns>The discovered drives.</returns>
+    IReadOnlyList<ProbeDrive> ListDrives();
+
     /// <summary>Returns the drive type of a Windows drive root (for example <c>C:\</c>).</summary>
     /// <param name="driveRoot">The drive root.</param>
     /// <returns>The drive type.</returns>
@@ -74,6 +91,59 @@ internal sealed class SystemFileProbe : IFileProbe
 {
     /// <summary>Shared singleton instance.</summary>
     internal static SystemFileProbe Instance { get; } = new();
+
+    /// <inheritdoc/>
+    public bool IsWindows => OperatingSystem.IsWindows();
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ProbeDrive> ListDrives()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return [];
+        }
+
+        DriveInfo[] drives = DriveInfo.GetDrives();
+        List<ProbeDrive> result = new(drives.Length);
+        foreach (DriveInfo drive in drives)
+        {
+            DriveType kind;
+            try
+            {
+                kind = drive.DriveType;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Fail closed: an unreadable drive root is treated as network (matches DriveTypeOf).
+                kind = DriveType.Network;
+            }
+
+            // Security and responsiveness: read IsReady and VolumeLabel only for known local drive kinds so
+            // DriveType.Network, Unknown, and NoRootDirectory roots are never probed over SMB.
+            string? label = null;
+            if (kind is DriveType.Fixed or DriveType.Removable or DriveType.CDRom or DriveType.Ram)
+            {
+                try
+                {
+                    if (drive.IsReady)
+                    {
+                        string rawLabel = drive.VolumeLabel;
+                        label = string.IsNullOrEmpty(rawLabel) ? null : rawLabel;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException
+                    or UnauthorizedAccessException
+                    or DriveNotFoundException)
+                {
+                    label = null;
+                }
+            }
+
+            result.Add(new ProbeDrive(drive.Name, kind, label));
+        }
+
+        return result;
+    }
 
     /// <inheritdoc/>
     public DriveType DriveTypeOf(string driveRoot)
@@ -156,11 +226,35 @@ internal sealed class SystemFileProbe : IFileProbe
             long? size = info is FileInfo file
                 ? file.Length
                 : null;
-            yield return new ProbeEntry(info.Name, isFolder, size,
-                new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero));
+            DateTimeOffset? modified = _TryReadModifiedUtc(info);
+            yield return new ProbeEntry(info.Name, isFolder, size, modified);
         }
     }
 
     /// <inheritdoc/>
     public DateTime FolderWrittenUtc(string folder) => new DirectoryInfo(folder).LastWriteTimeUtc;
+
+    /// <summary>Reads <see cref="FileSystemInfo.LastWriteTimeUtc"/> safely, returning <see langword="null"/> when the
+    /// timestamp is unavailable.</summary>
+    /// <param name="info">The entry info.</param>
+    /// <returns>The UTC timestamp, or <see langword="null"/>.</returns>
+    private static DateTimeOffset? _TryReadModifiedUtc(FileSystemInfo info)
+    {
+        try
+        {
+            DateTime utc = info.LastWriteTimeUtc;
+            if (utc == DateTime.MinValue)
+            {
+                return null;
+            }
+
+            return new DateTimeOffset(utc, TimeSpan.Zero);
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
 }

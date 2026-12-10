@@ -67,4 +67,56 @@ public sealed class FileBrowserCodeTests
         await Assert.That(_De.FilesHiddenByFilter(1, "*.dll")).IsEqualTo("1 Datei ist durch den Typfilter *.dll ausgeblendet");
         await Assert.That(_De.FilesHiddenByFilter(3, "*.dll")).IsEqualTo("3 Dateien sind durch den Typfilter *.dll ausgeblendet");
     }
+
+    [Test]
+    public async Task FileSizeFormatsIecBoundariesPromotionAndMissingValues()
+    {
+        await Assert.That(DisplayFormat.FileSize(null)).IsEqualTo("—");
+        await Assert.That(DisplayFormat.FileSize(-1)).IsEqualTo("—");
+        await Assert.That(DisplayFormat.FileSize(0)).IsEqualTo("0 B");
+        await Assert.That(DisplayFormat.FileSize(1_023)).IsEqualTo("1023 B");
+        await Assert.That(DisplayFormat.FileSize(1_024)).IsEqualTo("1.0 KiB");
+        await Assert.That(DisplayFormat.FileSize(2_048)).IsEqualTo("2.0 KiB");
+        await Assert.That(DisplayFormat.FileSize(1_048_524)).IsEqualTo("1023.9 KiB");
+        await Assert.That(DisplayFormat.FileSize(1_048_525)).IsEqualTo("1.0 MiB");
+        await Assert.That(DisplayFormat.FileSize(1_572_864)).IsEqualTo("1.5 MiB");
+        await Assert.That(DisplayFormat.FileSize(1L << 30)).IsEqualTo("1.0 GiB");
+        await Assert.That(DisplayFormat.FileSize(1L << 40)).IsEqualTo("1.0 TiB");
+        await Assert.That(DisplayFormat.FileSize(1L << 50)).IsEqualTo("1.0 PiB");
+        await Assert.That(DisplayFormat.FileSize(1L << 60)).IsEqualTo("1.0 EiB");
+        await Assert.That(DisplayFormat.FileSize(long.MaxValue)).IsEqualTo("8.0 EiB");
+    }
+
+    [Test]
+    public async Task DriveKindLabelCoversAllWireKindsInEnglishAndGerman()
+    {
+        await Assert.That(FileBrowser.DriveKindLabel("fixed", _En)).IsEqualTo("Fixed");
+        await Assert.That(FileBrowser.DriveKindLabel("removable", _En)).IsEqualTo("Removable");
+        await Assert.That(FileBrowser.DriveKindLabel("network", _En)).IsEqualTo("Network");
+        await Assert.That(FileBrowser.DriveKindLabel("cdRom", _En)).IsEqualTo("CD-ROM");
+        await Assert.That(FileBrowser.DriveKindLabel("ram", _En)).IsEqualTo("RAM");
+        await Assert.That(FileBrowser.DriveKindLabel("unknown", _En)).IsEqualTo("Unknown");
+        await Assert.That(FileBrowser.DriveKindLabel("fixed", _De)).IsEqualTo("Festplatte");
+        await Assert.That(FileBrowser.DriveKindLabel("removable", _De)).IsEqualTo("Wechseldatenträger");
+        await Assert.That(FileBrowser.DriveKindLabel("network", _De)).IsEqualTo("Netzwerk");
+        await Assert.That(FileBrowser.DriveKindLabel("cdRom", _De)).IsEqualTo("CD-ROM");
+        await Assert.That(FileBrowser.DriveKindLabel("ram", _De)).IsEqualTo("RAM");
+        await Assert.That(FileBrowser.DriveKindLabel("unknown", _De)).IsEqualTo("Unbekannt");
+    }
+
+    [Test]
+    public async Task FilterDrivesHidesNetworkDrivesWhenCallerDeniesNetwork()
+    {
+        DriveEntry[] drives =
+        [
+            new DriveEntry(@"C:\", "fixed", "System"),
+            new DriveEntry(@"Z:\", "network", null),
+        ];
+
+        IReadOnlyList<DriveEntry> follow = FileBrowser.FilterDrives(drives, NetworkPermission.FollowSwitch);
+        IReadOnlyList<DriveEntry> deny = FileBrowser.FilterDrives(drives, NetworkPermission.Deny);
+
+        await Assert.That(follow.Select(static d => d.Path)).IsEquivalentTo([@"C:\", @"Z:\"], CollectionOrdering.Matching);
+        await Assert.That(deny.Select(static d => d.Path)).IsEquivalentTo([@"C:\"], CollectionOrdering.Matching);
+    }
 }

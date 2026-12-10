@@ -274,17 +274,23 @@ first edited key as the search; `{"id":3,"button":"Close"}` ends the application
 `KeepButton`, `ReviewButton`, and `CloseQuestionResult` in [BasePopups.cs](../NetworkInspector.BaseApp.Core/Ui/BasePopups.cs).
 
 `files.list` `{"path":"C:\\data","filter":"*.json"}` lists one folder: folders first, then files, one page at a time with a
-cursor; the names in `entries` are untrusted. A folder with more entries than `ui.fileListEntries` answers `LimitExceeded` with
-the limit's sentence, never a cut list.
+cursor; the names in `entries` are untrusted, and `modified` is UTC ISO 8601 or `null` when unavailable. A folder with more
+entries than `ui.fileListEntries` answers `LimitExceeded` with the limit's sentence, never a cut list.
+`files.drives` `{}` returns an unpaged array of permitted Windows drives (`drives`, sorted by `path`, with stable lowercase
+`kind` in `fixed`, `removable`, `network`, `cdRom`, `ram`, `unknown` and nullable untrusted `label`; empty on Linux and macOS),
+omitting network drives while `access.networkPaths` is off and filtering by `access.agentReadFolders` when
+`access.restrictAgentFiles` is on without probing network shares. Every `files.drives`, `files.list`, and `base.fileBrowser`
+`ui.popup.answer` path check is bounded by `ui.fileListTimeout` (default `30 s`, `1 s`–`5 min`, `off` allowed), answering
+`LimitExceeded` (HTTP 429) with the hit sentence on timeout.
 
 Agent file access is open by default for local paths. On Windows, while `access.networkPaths` is off (the base default),
-every agent command that reads, writes, or lists a file or folder (`files.list`, file browser answers, `dashboard.export`,
-`dashboard.import`, `journal.replay`, and application commands using `AgentFileAccess`) refuses network paths (UNC shares,
-network drives, links to shares, and unknown device forms) with `NotAllowed` naming `access.networkPaths` before touching the
-path, whatever `access.restrictAgentFiles` says. When the user turns on `access.restrictAgentFiles`, a path you give must also
-lie in `access.agentReadFolders` (reading) or `access.agentWriteFolders` (writing), else the command answers `NotAllowed`
-(HTTP 403) with `{path} is outside the folders of access.agentReadFolders.`. Agents cannot change or restore any `access.*`
-setting (`NotAllowed` naming `key`), whatever origin label they send.
+every agent command that reads, writes, or lists a file, folder, or drive (`files.list`, `files.drives`, file browser answers,
+`dashboard.export`, `dashboard.import`, `journal.replay`, and application commands using `AgentFileAccess`) refuses or omits
+network paths (UNC shares, network drives, links to shares, and unknown device forms) with `NotAllowed` naming
+`access.networkPaths` before touching the path, whatever `access.restrictAgentFiles` says. When the user turns on
+`access.restrictAgentFiles`, a path you give must also lie in `access.agentReadFolders` (reading) or `access.agentWriteFolders`
+(writing), else the command answers `NotAllowed` (HTTP 403) with `{path} is outside the folders of access.agentReadFolders.`.
+Agents cannot change or restore any `access.*` setting (`NotAllowed` naming `key`), whatever origin label they send.
 
 ## Dashboard layouts
 
@@ -369,3 +375,11 @@ RawAnswer rest = await sample.SendAsync(HttpMethod.Post, "/api/commands/app.stat
 ProcessResult status = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"), "run", "app.status", "--json",
     "--token-stdin");
 ```
+
+## Library guides
+
+- [NetworkInspector.Core](agents/core.md) — building stacks, parsing frames into field trees, columnar `ValueCache`, and tree-free `IFieldObserver` extraction.
+- [NetworkInspector.Sources](agents/sources.md) — reading PCAP/PCAPNG, BLF, ASC, cached/spilling, and synthetic frame sources with limits and random access.
+- [NetworkInspector.Filter](agents/filter.md) — compiling field-tree filters, streaming skip-parse observers, and editor completions directly from .NET code.
+- [NetworkInspector.Jobs](agents/jobs.md) — starting async/blocking jobs, reporting zero-allocation progress, cooperative cancellation, display text bounding, and bounded shutdown.
+- [NetworkInspector.Licensing](agents/licensing.md) — reading, merging, hashing, summarizing, filtering license inventories, running standalone consent gates, and invoking the offline build collector CLI.

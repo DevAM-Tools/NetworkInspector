@@ -188,7 +188,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// </param>
     /// <returns><see langword="true"/> when the buffer was stored; a refused bind changes nothing.</returns>
     /// <remarks>
-    /// <para>The packet decides only whether a slot is free (255, the effect-layer key packs the index in bits 31–24).
+    /// <para>The packet decides only whether a slot is free (255, the effect-layer key packs the index in bits 63–56).
     /// It does not
     /// know the calling protocol and has no byte limit. A protocol that derives bytes from untrusted input, where one
     /// packet can
@@ -235,7 +235,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// </summary>
     /// <param name="data">A slice of the frame or of a buffer bound with <see cref="TryBindBuffer"/>, typically the
     /// <c>data</c> argument of Parse.</param>
-    /// <param name="key">The packed layer key (buffer index in bits 31–24, byte offset below) on success; 0 on a
+    /// <param name="key">The packed layer key (buffer index in bits 63–56, byte offset in bits 55–0) on success; 0 on a
     /// miss.</param>
     /// <returns><see langword="true"/> when <paramref name="data"/> is a packable packet slice.</returns>
     /// <remarks>
@@ -244,7 +244,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// invariant on <see cref="TryBindBuffer"/>).
     /// </remarks>
     /// <seealso cref="TryBindBuffer"/>
-    public readonly bool TryGetEffectLayerKey(ReadOnlyMemory<byte> data, out int key)
+    public readonly bool TryGetEffectLayerKey(ReadOnlyMemory<byte> data, out ulong key)
         => Packet.TryGetEffectLayerKey(data, out key);
 
     /// <summary>
@@ -1221,6 +1221,12 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
         // The "Choice: " prefix makes the wrapper visually distinct from regular field entries.
         FieldId choiceFieldId = context.Stack!
             .PacketChoiceFieldId; // Invariant: every caller resolved the stack in _TryResolveDispatchTable.
+        IndexGroupId choiceGroup = context.Stack.GetFieldIndexGroup(choiceFieldId);
+        if (choiceGroup.IsValid)
+        {
+            context.RecordGroupPresence(choiceGroup);
+        }
+
         MutField choiceField = Packet.WantsCustomText(choiceFieldId)
             ? AppendWithCustomText(choiceFieldId, FieldValue.None, "Choice: ", tableName, ": ", keyDisplay)
             : Append(choiceFieldId, FieldValue.None);

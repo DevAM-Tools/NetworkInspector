@@ -377,6 +377,7 @@ public sealed class BaseBadgesTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
+        await sample.WaitJobsEndedAsync();
         int before = BaseBadges.RunningJobs(sample.Composition);
         (int status, JsonDocument body) = await sample.PostCommandAsync("sample.job.count", "{\"to\":0,\"stepMilliseconds\":50}");
         body.Dispose();

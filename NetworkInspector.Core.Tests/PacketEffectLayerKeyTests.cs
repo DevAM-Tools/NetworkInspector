@@ -30,10 +30,10 @@ internal sealed class PacketEffectLayerKeyTests
             packet = parsed;
         }
 
-        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 8), out int key);
+        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 8), out ulong key);
 
         await Assert.That(ok).IsTrue();
-        await Assert.That(key).IsEqualTo(14);
+        await Assert.That(key).IsEqualTo(14UL);
     }
 
     [Test]
@@ -62,8 +62,8 @@ internal sealed class PacketEffectLayerKeyTests
         }
 
         await Assert.That(proto.KeyOk).IsTrue();
-        await Assert.That(proto.Key).IsEqualTo(14);
-        await Assert.That(proto.Key).IsNotEqualTo(1 << 24);
+        await Assert.That(proto.Key).IsEqualTo(14UL);
+        await Assert.That(proto.Key).IsNotEqualTo(1UL << 56);
         await Assert.That(packet.BufferCount).IsEqualTo(2);
     }
 
@@ -91,7 +91,7 @@ internal sealed class PacketEffectLayerKeyTests
         }
 
         await Assert.That(proto.KeyOk).IsTrue();
-        await Assert.That(proto.Key).IsEqualTo((1 << 24) | 2);
+        await Assert.That(proto.Key).IsEqualTo((1UL << 56) | 2UL);
     }
 
     [Test]
@@ -119,7 +119,7 @@ internal sealed class PacketEffectLayerKeyTests
         }
 
         await Assert.That(proto.KeyOk).IsTrue();
-        await Assert.That(proto.Key).IsEqualTo((1 << 24) | 2);
+        await Assert.That(proto.Key).IsEqualTo((1UL << 56) | 2UL);
     }
 
     [Test]
@@ -143,11 +143,11 @@ internal sealed class PacketEffectLayerKeyTests
             packet = parsed;
         }
 
-        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 0), out int key);
+        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 0), out ulong key);
 
         await Assert.That(ok).IsTrue();
-        await Assert.That(key).IsEqualTo(14);
-        await Assert.That(key).IsNotEqualTo(0);
+        await Assert.That(key).IsEqualTo(14UL);
+        await Assert.That(key).IsNotEqualTo(0UL);
     }
 
     [Test]
@@ -171,10 +171,10 @@ internal sealed class PacketEffectLayerKeyTests
             packet = parsed;
         }
 
-        bool ok = packet.TryGetEffectLayerKey(ReadOnlyMemory<byte>.Empty, out int key);
+        bool ok = packet.TryGetEffectLayerKey(ReadOnlyMemory<byte>.Empty, out ulong key);
 
         await Assert.That(ok).IsFalse();
-        await Assert.That(key).IsEqualTo(0);
+        await Assert.That(key).IsEqualTo(0UL);
     }
 
     [Test]
@@ -202,7 +202,7 @@ internal sealed class PacketEffectLayerKeyTests
         }
 
         await Assert.That(proto.KeyOk).IsTrue();
-        await Assert.That(proto.Key).IsEqualTo((1 << 24) | 2);
+        await Assert.That(proto.Key).IsEqualTo((1UL << 56) | 2UL);
     }
 
     [Test]
@@ -225,8 +225,8 @@ internal sealed class PacketEffectLayerKeyTests
 
             packet = parsed;
         }
-        bool ok14 = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 0), out int key14);
-        bool ok20 = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(20, 0), out int key20);
+        bool ok14 = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(14, 0), out ulong key14);
+        bool ok20 = packet.TryGetEffectLayerKey(packet.Frame.Data.Slice(20, 0), out ulong key20);
         EffectStore<int> store = new();
         store.Record(0, key14, 1);
         store.Record(0, key20, 2);
@@ -258,35 +258,52 @@ internal sealed class PacketEffectLayerKeyTests
         }
         byte[] copy = packet.Frame.Data.ToArray();
 
-        bool ok = packet.TryGetEffectLayerKey(copy, out int key);
+        bool ok = packet.TryGetEffectLayerKey(copy, out ulong key);
 
         await Assert.That(ok).IsFalse();
-        await Assert.That(key).IsEqualTo(0);
+        await Assert.That(key).IsEqualTo(0UL);
     }
 
 
     [Test]
-    public async Task TryGetEffectLayerKey_OffsetBeyond24Bits_ReturnsFalse()
+    [Property("Card", "TEST-PACKET-BUFFERS-KEYS")]
+    public async Task TryGetEffectLayerKey_OffsetAtOrAbove16MiB_PacksWithoutCorruptingBufferIndex()
     {
         using Stack stack = _BuildStack();
-        Packet packet = _ParseFrameOfLength(stack, 0x1000000 + 16);
+        Packet packet = _ParseFrameOfLength(stack, 0x1000000 + 32);
 
-        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data[0x1000000..], out int key);
+        bool frameOk = packet.TryGetEffectLayerKey(packet.Frame.Data[0x1000000..], out ulong frameKey);
 
-        await Assert.That(ok).IsFalse();
-        await Assert.That(key).IsEqualTo(0);
+        await Assert.That(frameOk).IsTrue();
+        await Assert.That(frameKey).IsEqualTo(0x1000000UL);
+
+        // Derived buffer (index 1) at offset 16 MiB + 16 bytes must pack into bits 63..56 = 1 without colliding with
+        // buffer index 2.
+        byte[] largeDerived = new byte[0x1000000 + 32];
+        using SettingsManager settingsManager = new();
+        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
+        BindDuringParseProtocol proto = new(extra: largeDerived, sliceStart: 0x1000010, sliceLength: 8);
+        ProtocolId protoId = builder.RegisterProtocol(proto);
+        using Stack derivedStack = builder.Build();
+        ParseOptions options = new(firstProtocol: protoId);
+        bool parsed = Packet.TryParse(0, derivedStack, _MakeFrame(derivedStack), in options, out _, out _);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(proto.KeyOk).IsTrue();
+        await Assert.That(proto.Key).IsEqualTo((1UL << 56) | 0x1000010UL);
+        await Assert.That(proto.Key >> 56).IsEqualTo(1UL);
     }
 
     [Test]
-    public async Task TryGetEffectLayerKey_LargestOffset_Packs()
+    public async Task TryGetEffectLayerKey_Largest24BitOffset_Packs()
     {
         using Stack stack = _BuildStack();
         Packet packet = _ParseFrameOfLength(stack, 0x1000000);
 
-        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data[0xFFFFFF..], out int key);
+        bool ok = packet.TryGetEffectLayerKey(packet.Frame.Data[0xFFFFFF..], out ulong key);
 
         await Assert.That(ok).IsTrue();
-        await Assert.That(key).IsEqualTo(0xFFFFFF);
+        await Assert.That(key).IsEqualTo(0xFFFFFFUL);
     }
 
     /// <summary>Parses a frame of <paramref name="length"/> zero bytes (EtherType 0) with the standard protocols and
@@ -354,7 +371,7 @@ internal sealed class PacketEffectLayerKeyTests
 
         public string Name => "bind.parse";
         public string UiName => "Bind Parse";
-        public int Key { get; private set; }
+        public ulong Key { get; private set; }
         public bool KeyOk { get; private set; }
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
@@ -363,13 +380,13 @@ internal sealed class PacketEffectLayerKeyTests
             {
                 ReadOnlyMemory<byte> slice = data.Slice(14, 8);
                 _ = parentField.TryBindBuffer(slice, out _, out _);
-                KeyOk = parentField.TryGetEffectLayerKey(slice, out int key);
+                KeyOk = parentField.TryGetEffectLayerKey(slice, out ulong key);
                 Key = key;
                 return data.Length;
             }
 
             _ = parentField.TryBindBuffer(_Extra, out ReadOnlyMemory<byte> bound, out _);
-            KeyOk = parentField.TryGetEffectLayerKey(bound.Slice(_SliceStart, _SliceLength), out int extraKey);
+            KeyOk = parentField.TryGetEffectLayerKey(bound.Slice(_SliceStart, _SliceLength), out ulong extraKey);
             Key = extraKey;
             return data.Length;
         }

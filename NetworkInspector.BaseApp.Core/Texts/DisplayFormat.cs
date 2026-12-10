@@ -67,6 +67,45 @@ public static class DisplayFormat
             : local.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The IEC binary units above bytes.</summary>
+    private static readonly string[] _IecUnits = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+
+    /// <summary>Compact IEC binary file size: <c>0 B</c>–<c>1023 B</c> as ungrouped whole bytes,
+    /// <c>KiB</c>/<c>MiB</c>/<c>GiB</c>/<c>TiB</c>/<c>PiB</c>/<c>EiB</c> with one invariant decimal digit rounded away
+    /// from zero and promoted when rounding reaches <c>1024.0</c>, or <c>—</c> for <see langword="null"/> or negative
+    /// values (for example folders).</summary>
+    /// <param name="bytes">The file size in bytes, or <see langword="null"/>.</param>
+    /// <returns>The compact size text.</returns>
+    public static string FileSize(long? bytes)
+    {
+        if (bytes is null or < 0)
+        {
+            return "—";
+        }
+
+        if (bytes.Value < 1_024)
+        {
+            return Invariant($"{bytes.Value} B");
+        }
+
+        double value = bytes.Value / 1_024.0;
+        int unit = 0;
+        while (unit < _IecUnits.Length - 1)
+        {
+            double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
+            if (rounded < 1_024.0)
+            {
+                return Invariant($"{rounded:0.0} {_IecUnits[unit]}");
+            }
+
+            value /= 1_024.0;
+            unit++;
+        }
+
+        double finalValue = Math.Round(value, 1, MidpointRounding.AwayFromZero);
+        return Invariant($"{finalValue:0.0} {_IecUnits[unit]}");
+    }
+
     /// <summary><c>m:ss</c> below one hour, else <c>h:mm:ss</c>; a negative duration shows as <c>0:00</c>.</summary>
     /// <param name="duration">The duration; fractions of a second are cut.</param>
     /// <returns>The display text.</returns>

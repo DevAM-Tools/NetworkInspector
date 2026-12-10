@@ -90,7 +90,7 @@ public sealed partial class Packet
     /// <remarks>
     /// <para><b>What the packet decides.</b> Only whether a slot is free. The cap of 255 is a constant, not a setting:
     /// the
-    /// effect-layer key packs the buffer index in bits 31–24 (index 0 is the frame, 1..255 are additional). The packet
+    /// effect-layer key packs the buffer index in bits 63–56 (index 0 is the frame, 1..255 are additional). The packet
     /// knows no
     /// protocol and has no byte limit; a protocol that derives bytes from untrusted input applies its own per-packet
     /// total by
@@ -164,7 +164,7 @@ public sealed partial class Packet
 
     /// <summary>
     /// Packs the location of <paramref name="data"/> inside this packet's frame or additional
-    /// buffers into an effect-store layer key (buffer index in bits 31–24, byte offset in bits 23–0).
+    /// buffers into an effect-store layer key (buffer index in bits 63–56, byte offset in bits 55–0).
     /// <para>
     /// <paramref name="data"/> must be a slice of <see cref="Frame.Data"/> or of a memory previously
     /// passed to <see cref="TryBindBuffer"/> — the <c>data</c> argument of
@@ -188,7 +188,7 @@ public sealed partial class Packet
     /// <param name="data">Slice of a packet buffer, typically the <c>data</c> argument of Parse.</param>
     /// <param name="key">Packed layer key on success; 0 on miss.</param>
     /// <returns><see langword="true"/> when <paramref name="data"/> is a packable packet slice.</returns>
-    internal bool TryGetEffectLayerKey(ReadOnlyMemory<byte> data, out int key)
+    internal bool TryGetEffectLayerKey(ReadOnlyMemory<byte> data, out ulong key)
     {
         int bufferCount = BufferCount;
         for (int i = 0; i < bufferCount; i++)
@@ -201,9 +201,9 @@ public sealed partial class Packet
 
             if (_TryGetSliceOffset(buffer.Value, data, out int offset)
                 && (uint)i <= 0xFFu
-                && (uint)offset <= 0xFFFFFFu)
+                && offset >= 0)
             {
-                key = (i << 24) | offset;
+                key = ((ulong)(uint)i << 56) | (uint)offset;
                 return true;
             }
         }

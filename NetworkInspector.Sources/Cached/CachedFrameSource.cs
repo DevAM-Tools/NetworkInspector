@@ -272,6 +272,10 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// mode).</summary>
     public long CacheMissCount => _Store.CacheMissCount;
 
+    /// <summary>Number of spilled disk blocks rejected due to CRC32C integrity failure (<c>0</c> in RAM-only
+    /// mode).</summary>
+    public long CorruptedBlockCount => _Store.CorruptedBlockCount;
+
     /// <summary>Internal access to the active store for white-box diagnostics in tests.</summary>
     internal ICachedFrameStore Store => _Store;
 
@@ -431,7 +435,7 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         FrameInterfaceRegistry? registry = Volatile.Read(ref _Registry);
         if (registry is not null)
         {
-            Frame? held = _Store.TryGet(id, registry, cancellationToken);
+            Frame? held = _Store.TryGet(id, registry, out _, cancellationToken);
             if (held is not null)
             {
                 return held;
@@ -439,6 +443,55 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         return _TryInnerFrameById(id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads a cached frame by <paramref name="id"/>, distinguishing a CRC32C-corrupted spilled block
+    /// (<paramref name="corrupted"/> is <see langword="true"/>) from an absent or out-of-range frame ID.
+    /// </summary>
+    /// <param name="id">Requested frame identifier.</param>
+    /// <param name="frame">The frame when returning <see langword="true"/>; <see langword="null"/> otherwise.</param>
+    /// <param name="corrupted"><see langword="true"/> when the frame's spilled block failed CRC32C
+    /// verification.</param>
+    /// <param name="cancellationToken">Cancellation token observed before disk I/O.</param>
+    /// <returns><see langword="true"/> when a valid frame was returned; <see langword="false"/> when absent or
+    /// corrupted.</returns>
+    public bool TryFrameById(
+        FrameId id,
+        [NotNullWhen(true)] out Frame? frame,
+        out bool corrupted,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        corrupted = false;
+
+        if (!id.IsValid)
+        {
+            frame = null;
+            return false;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        FrameInterfaceRegistry? registry = Volatile.Read(ref _Registry);
+        if (registry is not null)
+        {
+            Frame? held = _Store.TryGet(id, registry, out corrupted, cancellationToken);
+            if (held is not null)
+            {
+                frame = held;
+                return true;
+            }
+
+            if (corrupted)
+            {
+                frame = null;
+                return false;
+            }
+        }
+
+        frame = _TryInnerFrameById(id, cancellationToken);
+        return frame is not null;
     }
 
     /// <inheritdoc/>

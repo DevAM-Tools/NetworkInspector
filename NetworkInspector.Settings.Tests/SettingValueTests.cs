@@ -11,7 +11,7 @@ internal sealed class SettingValueTests
 {
     // === Bool ===
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-VALUE-TYPES")]
     public async Task BoolTrueRoundtrip()
     {
         SettingValue v = SettingValue.Bool(true);
@@ -673,7 +673,7 @@ internal sealed class SettingValueTests
 
     // === TryFormat (char) ===
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-VALUE-LABEL")]
     public async Task TryFormatAllTypesWriteExpectedText()
     {
         await _AssertTryFormat(SettingValue.Bool(true), "True");

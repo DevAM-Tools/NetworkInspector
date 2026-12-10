@@ -227,5 +227,102 @@ internal sealed class PcapngHardeningTests
             .Throws<ArgumentNullException>();
     }
 
+    [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-BLOCKS")]
+    public async Task HostileInterfaceDescriptionAndBinaryFilterDoNotThrowOrLeak()
+    {
+        // Build a valid PCAPNG with an IDB containing a control+bidi if_description and a binary (kind=1) if_filter.
+        byte[] shb = _BuildRawBlock(0x0A0D_0D0Au, [
+            0x4D, 0x3C, 0x2B, 0x1A, // byte-order magic (LE)
+            0x01, 0x00, 0x00, 0x00, // version 1.0
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // section length = -1
+        ]);
+
+        byte[] descBytes = Encoding.UTF8.GetBytes("eth0\0\x1B[31m\u202Edesc");
+        byte[] binaryFilter = [0x01, 0xDE, 0xAD, 0xBE, 0xEF]; // kind=1 (BPF bytecode, not UTF-8 text)
+        using MemoryStream idbBody = new();
+        idbBody.Write([0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00]); // linkType=1, reserved=0, snapLen=65535
+        _WriteOption(idbBody, 3, descBytes); // opt_if_description
+        _WriteOption(idbBody, 11, binaryFilter); // opt_if_filter
+        _WriteOption(idbBody, 0, []); // opt_endofopt
+        byte[] idb = _BuildRawBlock(0x0000_0001u, idbBody.ToArray());
+
+        byte[] capture = [.. shb, .. idb];
+
+        using PcapngSource fileSource = PcapngSource.FromData(capture, "hostile-idb.pcapng");
+        FrameInterfaceRegistry fileRegistry = new();
+        FrameSourceId fileSourceId = fileRegistry.RegisterSource(fileSource);
+        fileSource.Start(fileSourceId, fileRegistry);
+        await Assert.That(fileSource.NextFrame()).IsNull();
+        FrameInterfaceInfo iface = fileRegistry.Get(new FrameInterfaceId(0))!;
+        await Assert.That(iface.Description).IsNotNull();
+        await Assert.That(iface.Description!).DoesNotContain("\0");
+        await Assert.That(iface.Description!).DoesNotContain("\x1B");
+        await Assert.That(iface.Description!).DoesNotContain("\u202E");
+        await Assert.That(iface.Properties.ContainsKey("if.filter")).IsFalse();
+
+        using PcapngStreamSource streamSource = PcapngStreamSource.FromStream(new MemoryStream(capture), "hostile-idb");
+        FrameInterfaceRegistry streamRegistry = new();
+        FrameSourceId streamSourceId = streamRegistry.RegisterSource(streamSource);
+        streamSource.Start(streamSourceId, streamRegistry);
+        await Assert.That(streamSource.NextFrame()).IsNull();
+        FrameInterfaceInfo streamIface = streamRegistry.Get(new FrameInterfaceId(0))!;
+        await Assert.That(streamIface.Description!).DoesNotContain("\x1B");
+        await Assert.That(streamIface.Properties.ContainsKey("if.filter")).IsFalse();
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-LIMITS")]
+    public async Task ShrinkingLiveMaxBlockSizeAfterIndexingStillServesIndexedFrameById()
+    {
+        using PcapngCaptureBuilder writer = new();
+        writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true);
+        byte[] largePayload = new byte[5_000];
+        Array.Fill(largePayload, (byte)0xAB);
+        writer.WriteFrame(0, 1_000_000_000L, largePayload);
+        byte[] capture = writer.Build();
+
+        LimitWriter limitWriter = new(PcapngSource.MaxBlockSizeLimit);
+        PcapngSourceOptions options = new()
+        {
+            LiveLimits = def => def == limitWriter.Limit.Definition ? limitWriter.Limit : null,
+        };
+        using PcapngSource source = PcapngSource.FromData(capture, "live-shrink.pcapng", options);
+        SourceTestFixture.InitializeAndStartSource(source);
+
+        // Shrink the live limit below the already-indexed 5 KiB packet block.
+        await Assert.That(limitWriter.TrySet(LimitValue.Of(4096), out _)).IsTrue();
+
+        Frame? byId = source.FrameById(0);
+        await Assert.That(byId).IsNotNull();
+        await Assert.That(byId!.Value.Data.Length).IsEqualTo(5_000);
+    }
+
+    private static byte[] _BuildRawBlock(uint blockType, byte[] body)
+    {
+        int paddedBody = (body.Length + 3) & ~3;
+        uint totalLen = (uint)(12 + paddedBody);
+        byte[] block = new byte[totalLen];
+        BinaryPrimitives.WriteUInt32LittleEndian(block, blockType);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(4), totalLen);
+        body.CopyTo(block, 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan((int)totalLen - 4), totalLen);
+        return block;
+    }
+
+    private static void _WriteOption(MemoryStream stream, ushort code, byte[] value)
+    {
+        Span<byte> header = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt16LittleEndian(header, code);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[2..], (ushort)value.Length);
+        stream.Write(header);
+        stream.Write(value);
+        int pad = (4 - (value.Length & 3)) & 3;
+        for (int i = 0; i < pad; i++)
+        {
+            stream.WriteByte(0);
+        }
+    }
+
     #endregion
 }

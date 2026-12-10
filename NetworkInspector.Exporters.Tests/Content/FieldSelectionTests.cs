@@ -106,11 +106,10 @@ internal sealed class FieldSelectionTests
         _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.All, out FieldSelection? selection,
             out _);
 
-        // The extraction watch is widened to the owning protocol (so deferred containers expand); the display watch is
-        // not:
-        // texts are only built for the fields that are written.
+        // Both the extraction watch and the display watch accept strictly the selected fields (no sibling callbacks);
+        // lazy container expansion for Watch is handled separately by FieldWatch.ForExtraction.
         await Assert.That(selection!.Watch.Accepts(ipSrc)).IsTrue();
-        await Assert.That(selection.Watch.Accepts(ipDst)).IsTrue();
+        await Assert.That(selection.Watch.Accepts(ipDst)).IsFalse();
         await Assert.That(selection.DisplayWatch.Accepts(ipSrc)).IsTrue();
         await Assert.That(selection.DisplayWatch.Accepts(ipDst)).IsFalse();
     }

@@ -85,24 +85,21 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// <c>blf.containerCacheSize</c>).
     /// </summary>
     /// <remarks>
-    /// Limit record: 32 MiB, range 0 to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed; <c>0</c> is a value
-    /// (keep
+    /// Limit record: 32 MiB, range 0 to 64 GiB, <c>off</c> allowed; <c>0</c> is a value (keep
     /// nothing) · threat: containers decoded for <see cref="FrameById"/> stay in memory as long as the source is open ·
     /// RESOURCE,
     /// configurable by every front end and through <see cref="BlfSourceOptions.ContainerCacheSize"/> · secure by
     /// default: three
-    /// containers of the own writer's 10 MiB fit, so reads by id near each other hit the cache · read once when the
-    /// source
-    /// opens; not a refusal, so it has no hit sentence: a container larger than the budget is simply not kept.
-    /// <c>off</c> keeps
-    /// containers up to the largest weight the cache type holds (about 2 GiB per source).
+    /// containers of the own writer's 10 MiB fit, so reads by id near each other hit the cache · read at each use;
+    /// not a refusal, so it has no hit sentence: a container larger than the budget is simply not kept.
+    /// <c>off</c> keeps containers up to the cache capacity (about 2 TiB in KiB weights per source).
     /// </remarks>
     public static LimitDefinition ContainerCacheSizeLimit { get; } = new(
         "blf.containerCacheSize",
         LimitUnits.Bytes,
         defaultValue: 32L << 20,
         minimum: 0,
-        maximum: Array.MaxLength,
+        maximum: 64L << 30,
         new LimitTexts(
             Title: "BLF container cache",
             Description: "How many bytes of decompressed BLF containers one source keeps for reading frames by id; 0 keeps none.",
@@ -110,7 +107,7 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             Benefit: "Frames near each other are read by id without decompressing their container again, while the memory per source stays bounded.",
             SmallerValues: "More decompression when frames are read by id: 0 decompresses a container again whenever a reading thread moves to another one.",
             LargerValues: "More memory per open file: 1 GiB keeps up to 1 GiB of decompressed containers per source.",
-            OffEffect: "Decompressed containers are kept up to about 2 GiB per source, so a few open files can fill the memory."));
+            OffEffect: "Decompressed containers are kept without a byte budget, so open files can fill available memory."));
 
     /// <summary>
     /// How many containers of one file source are decompressed at the same time for random access (key
@@ -250,24 +247,24 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     // Container cache for random access (2Q algorithm from Stack project).
     // The cache itself is not thread-safe; all accesses are guarded by _ContainerCacheLock.
     private TwoQueueCache<long, byte[]> _ContainerCache;
-    private int _ContainerCacheBudget;
+    private int _ContainerCacheBudgetKiB;
     private TwoQueueCache<long, byte[]> _CurrentCache
     {
         get
         {
-            int budget = _Options.CacheBudget;
-            if (budget != _ContainerCacheBudget)
+            int budgetKiB = ContainerWeigher.BudgetToKiB(_Options.ContainerCacheSize);
+            if (budgetKiB != _ContainerCacheBudgetKiB)
             {
-                _ContainerCache = _CreateCache(budget);
-                _ContainerCacheBudget = budget;
+                _ContainerCache = _CreateCache(budgetKiB);
+                _ContainerCacheBudgetKiB = budgetKiB;
             }
             return _ContainerCache;
         }
     }
 
-    private static TwoQueueCache<long, byte[]> _CreateCache(int budget) => budget == 0
+    private static TwoQueueCache<long, byte[]> _CreateCache(int budgetKiB) => budgetKiB == 0
         ? TwoQueueCache.Create2Q<long, byte[]>(0, ContainerWeigher.Instance)
-        : TwoQueueCache.Create2QCustom<long, byte[]>(budget, a1InMaxWeight: budget, ghostMaxWeight: budget / 2,
+        : TwoQueueCache.Create2QCustom<long, byte[]>(budgetKiB, a1InMaxWeight: budgetKiB, ghostMaxWeight: budgetKiB / 2,
             ContainerWeigher.Instance);
 
     /// <summary>
@@ -485,8 +482,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
         // A1in gets the whole budget: with the standard 25 % share a single container larger than a quarter of the
         // budget is evicted by its own insertion. Sequential reads do not depend on this cache at all (they hold the
         // current container themselves); it serves FrameById and the first frames after a full scan.
-        _ContainerCacheBudget = options.CacheBudget;
-        _ContainerCache = _CreateCache(_ContainerCacheBudget);
+        _ContainerCacheBudgetKiB = ContainerWeigher.BudgetToKiB(options.ContainerCacheSize);
+        _ContainerCache = _CreateCache(_ContainerCacheBudgetKiB);
         _DecompressionSemaphore = new DecompressionGate(options);
     }
 
@@ -910,7 +907,7 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ReportFileChanged(int frameIndex)
     {
-        if (_Aborted)
+        if (_Aborted || _Disposed != 0)
         {
             return;
         }
@@ -1040,9 +1037,16 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// <exception cref="InvalidOperationException">The source has not been started.</exception>
     public int FramesById(FrameId first, Span<Frame?> frames, CancellationToken cancellationToken = default)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
         if (!_Started)
         {
             throw new InvalidOperationException("BlfSource has not been started.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (frames.IsEmpty)
+        {
+            return 0;
         }
 
         // One state for the whole range: the row cursor and the current container bytes carry over from id to id (and
@@ -1139,6 +1143,7 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             }
             _Scanner = null;
             _SequentialContainer = null;
+            _PendingScanDiagnostics = null;
             _Slabs = null;
 
             // Backend disposal failures are OS errors, not frame read errors: propagate like PcapngSource and

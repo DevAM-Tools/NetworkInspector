@@ -76,6 +76,7 @@ internal sealed class FieldObserverDisplayTextTests
     [Arguments("udp", "udp")]
     [Arguments("tcp", "tcp")]
     [Arguments("dns", "dns.qry.name")]
+    [Property("Card", "TEST-FIELD-OBSERVER-TEXT")]
     public async Task TreeFreeTextEqualsTreeTextWhenTheDisplayWatchAcceptsTheField(string kind, string fieldName)
     {
         using Stack stack = _Standard();

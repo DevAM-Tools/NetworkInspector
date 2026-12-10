@@ -5,9 +5,8 @@ namespace NetworkInspector.Settings;
 
 /// <summary>
 /// Merge saving, removal of stored values, and access to orphaned values (part of <see cref="SettingsManager"/>).
-/// Everything
-/// that writes the storage folder runs under the cross-process lock file of that folder
-/// (<see cref="SettingsStorageLayout.LockFileName"/>).
+/// Everything that writes to the backing store runs under an exclusive <see cref="ISettingsStoreLock"/> (for
+/// <see cref="FileSettingsStore"/>, the cross-process lock file <see cref="SettingsStorageLayout.LockFileName"/>).
 /// </summary>
 public sealed partial class SettingsManager
 {
@@ -36,32 +35,30 @@ public sealed partial class SettingsManager
     #region Merge saving
 
     /// <summary>
-    /// Merges the named keys into the storage folder: under the lock file
-    /// (<see cref="SettingsStorageLayout.LockFileName"/>) each affected group file is
-    /// read, the keys are set (a registered setting: its current value; an orphan: its JSON) or removed (a value equal
-    /// to its
-    /// default), and the file is replaced atomically (temporary file, then move). A group file that is left empty is
-    /// deleted.
+    /// Merges the named keys into the backing store: under an exclusive <see cref="ISettingsStoreLock"/> (for
+    /// <see cref="FileSettingsStore"/>, the cross-process lock file <see cref="SettingsStorageLayout.LockFileName"/>),
+    /// each affected group file is read, the keys are set (a registered setting: its current value; an orphan: its
+    /// JSON) or removed (a value equal to its default), and the file is replaced atomically. A group file that is left
+    /// empty is deleted.
     /// Other keys of the files, written by other managers or processes, stay, so two managers or processes that change
-    /// different keys never lose each other's changes. Names of several groups are written group by group; an error
-    /// stops at that
-    /// group, the groups before it stay written (and are recorded in the owned-group manifest).
+    /// different keys never lose each other's changes. Names of several groups are processed group by group; on
+    /// non-transactional stores (such as <see cref="FileSettingsStore"/>) an error stops at that group while earlier
+    /// groups stay written and recorded in the owned-group manifest, whereas transactional stores
+    /// (<see cref="ISettingsStore.IsTransactional"/>) roll back all staged mutations when the lock disposes without
+    /// commit.
     /// <para>
-    /// The lock is retried with a pause that grows from 1 to 64 ms for at most
-    /// <see cref="SettingsLimitValues.FolderLockTimeout"/>
-    /// (2 s by default); then the method throws a <see cref="PersistenceSettingsException"/> that names the folder, the
-    /// limit, and its key.
+    /// The write lock is awaited for at most <see cref="SettingsLimitValues.FolderLockTimeout"/> (2 s by default;
+    /// <see cref="FileSettingsStore"/> retries with a pause growing from 1 to 64 ms); then the method throws a
+    /// <see cref="PersistenceSettingsException"/> that names the store label, the limit, and its key.
     /// The wait blocks the calling thread; <see cref="SaveChangedAsync"/> waits without blocking one.
     /// </para>
     /// </summary>
     /// <param name="names">Names of registered settings or orphans; a name that is listed twice counts once.</param>
     /// <exception cref="ArgumentNullException"><paramref name="names"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A name is neither registered nor an orphan.</exception>
-    /// <exception cref="PersistenceSettingsException">No storage path is configured, the lock is not available, a file
-    /// that the
-    /// merge reads is too large, nested too deep, repeats a key, or is not valid JSON (the file stays as it is), or an
-    /// I/O or access
-    /// error occurred.</exception>
+    /// <exception cref="PersistenceSettingsException">No persistence store is configured (<see cref="Store"/> is
+    /// <see langword="null"/>), the lock is not available, a file that the merge reads is too large, nested too deep,
+    /// repeats a key, or is not valid JSON (the file stays as it is), or an I/O or access error occurred.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public void SaveChanged(IReadOnlyCollection<string> names)
     {
@@ -108,11 +105,9 @@ public sealed partial class SettingsManager
     /// <returns><see langword="false"/> when the name is neither registered nor an orphan (nothing is
     /// written).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="PersistenceSettingsException">No storage path is configured, the lock is not available, a file
-    /// that the
-    /// merge reads cannot be used (too large, nested too deep, repeats a key, or not valid JSON), or an I/O or access
-    /// error
-    /// occurred.</exception>
+    /// <exception cref="PersistenceSettingsException">No persistence store is configured (<see cref="Store"/> is
+    /// <see langword="null"/>), the lock is not available, a file that the merge reads cannot be used (too large,
+    /// nested too deep, repeats a key, or not valid JSON), or an I/O or access error occurred.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress when the call starts; nothing
     /// was written or
@@ -122,7 +117,7 @@ public sealed partial class SettingsManager
     public bool Unset(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
@@ -194,7 +189,8 @@ public sealed partial class SettingsManager
     /// <exception cref="ArgumentNullException"><paramref name="names"/> or one of its elements is
     /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A name is neither registered nor an orphan (nothing is touched).</exception>
-    /// <exception cref="PersistenceSettingsException">No storage path is configured.</exception>
+    /// <exception cref="PersistenceSettingsException">No persistence store is configured (<see cref="Store"/> is
+    /// <see langword="null"/>).</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     /// <remarks>
     /// Snapshot before the folder lock is taken, so the folder lock is held only for file work. The values written are
@@ -206,7 +202,7 @@ public sealed partial class SettingsManager
     private List<GroupEdit> _SnapshotEdits(IReadOnlyCollection<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
@@ -215,6 +211,7 @@ public sealed partial class SettingsManager
         string[] requested = names.ToArray();
         HashSet<string> seen = new(StringComparer.Ordinal);
         _ThrowIfDisposed();
+        _ThrowIfLoading();
         lock (_Lock)
         {
             foreach (string name in requested)
@@ -433,44 +430,18 @@ public sealed partial class SettingsManager
         return obj;
     }
 
-    /// <summary>
-    /// Creates the storage folder when it does not exist. A path the file system cannot use at all (empty, null
-    /// character,
-    /// unsupported form) is reported as a <see cref="PersistenceSettingsException"/> like every other file-system
-    /// failure of
-    /// the persistence members, not as the caller-bug exception the framework throws for it.
-    /// </summary>
-    /// <param name="storagePath">The configured storage path.</param>
-    /// <exception cref="PersistenceSettingsException">The path is invalid.</exception>
-    private static void _CreateStorageFolder(string storagePath)
+    /// <summary>Serializes a group object as indented UTF-8 without a byte-order mark.</summary>
+    /// <param name="group">The object to serialize.</param>
+    /// <returns>Complete UTF-8 JSON bytes.</returns>
+    private static byte[] _SerializeGroupObject(JsonObject group)
     {
-        try
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true, MaxDepth = int.MaxValue }))
         {
-            _ = Directory.CreateDirectory(storagePath);
+            group.WriteTo(writer);
         }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
-        {
-            throw PersistenceSettingsException.ForInvalidPath(ex);
-        }
-    }
 
-    /// <summary>Writes a group object to a new file as indented UTF-8 without a byte-order mark.</summary>
-    /// <param name="path">The temporary file to create; it must not exist (its name carries a unique id).</param>
-    /// <param name="group">The object to write.</param>
-    /// <exception cref="IOException">The file cannot be created or written.</exception>
-    /// <exception cref="UnauthorizedAccessException">The folder refuses the write.</exception>
-    /// <remarks>
-    /// Perf: the writer streams into the file, so no string or byte array of the whole file exists besides the object
-    /// itself.
-    /// Rejected: <c>ToJsonString</c> and <c>File.WriteAllText</c>, which hold the whole file twice. The encoder is the
-    /// default
-    /// one: non-ASCII characters are written as escapes.
-    /// </remarks>
-    private static void _WriteGroupFile(string path, JsonObject group)
-    {
-        using FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true, MaxDepth = int.MaxValue });
-        group.WriteTo(writer);
+        return stream.ToArray();
     }
 
     #endregion
@@ -478,17 +449,16 @@ public sealed partial class SettingsManager
     #region Merge into the group files
 
     /// <summary>
-    /// Applies edits to the group files under the folder lock: a removal edit deletes the key, and a stored JSON null
-    /// keeps the key. A file
-    /// that ends up empty is deleted. The owned-group manifest follows the written and deleted files, so a later
-    /// <see cref="Save"/> can clean up what this call created.
+    /// Applies edits to the group files under the store write lock: a removal edit deletes the key, and a stored JSON
+    /// null keeps the key. A file that ends up empty is deleted. The owned-group manifest follows the written and
+    /// deleted files, so a later <see cref="Save"/> can clean up what this call created.
     /// </summary>
     /// <param name="edits">The snapshot of <see cref="_SnapshotEdits"/>.</param>
-    /// <exception cref="PersistenceSettingsException">No storage path, no lock in time, an unusable file, or an I/O or
-    /// access error.</exception>
+    /// <exception cref="PersistenceSettingsException">No store, no lock in time, an unusable file, or an I/O or access
+    /// error.</exception>
     private void _MergeIntoFolder(IReadOnlyList<GroupEdit> edits)
     {
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
@@ -502,10 +472,8 @@ public sealed partial class SettingsManager
 
         try
         {
-            _CreateStorageFolder(StoragePath);
-            using FolderLock folderLock = FolderLock.Acquire(StoragePath, _PersistLayout.LockFileName,
-                _LiveFolderLockTimeout.Value);
-            _MergeUnderLock(StoragePath, edits);
+            using ISettingsStoreLock storeLock = _Store.AcquireWriteLock(_LiveFolderLockTimeout.Value);
+            _MergeUnderLock(storeLock, edits);
         }
         catch (JsonException ex)
         {
@@ -529,7 +497,7 @@ public sealed partial class SettingsManager
     /// <exception cref="PersistenceSettingsException">As <see cref="_MergeIntoFolder"/>.</exception>
     private async ValueTask _MergeIntoFolderAsync(IReadOnlyList<GroupEdit> edits, CancellationToken cancellationToken)
     {
-        if (StoragePath is null)
+        if (_Store is null)
         {
             throw PersistenceSettingsException.ForNoStoragePath();
         }
@@ -541,11 +509,10 @@ public sealed partial class SettingsManager
 
         try
         {
-            _CreateStorageFolder(StoragePath);
-            using FolderLock folderLock = await FolderLock
-                .AcquireAsync(StoragePath, _PersistLayout.LockFileName, _LiveFolderLockTimeout.Value, cancellationToken)
+            using ISettingsStoreLock storeLock = await _Store
+                .AcquireWriteLockAsync(_LiveFolderLockTimeout.Value, cancellationToken)
                 .ConfigureAwait(false);
-            _MergeUnderLock(StoragePath, edits);
+            _MergeUnderLock(storeLock, edits);
         }
         catch (JsonException ex)
         {
@@ -561,30 +528,28 @@ public sealed partial class SettingsManager
         }
     }
 
-    /// <summary>The merge itself; the caller holds the folder lock.</summary>
-    /// <param name="storagePath">The storage folder; it exists.</param>
+    /// <summary>The merge itself; the caller holds the store write lock.</summary>
+    /// <param name="storeLock">The held store write lock.</param>
     /// <param name="edits">The snapshot of <see cref="_SnapshotEdits"/>.</param>
     /// <exception cref="JsonException">A group file cannot be used; it stays as it is.</exception>
     /// <exception cref="IOException">A file cannot be read or written.</exception>
-    /// <exception cref="UnauthorizedAccessException">The folder refuses an access.</exception>
-    private void _MergeUnderLock(string storagePath, IReadOnlyList<GroupEdit> edits)
+    /// <exception cref="UnauthorizedAccessException">The store refuses an access.</exception>
+    private void _MergeUnderLock(ISettingsStoreLock storeLock, IReadOnlyList<GroupEdit> edits)
     {
         HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> deleted = new(StringComparer.OrdinalIgnoreCase);
-        string manifestPath = Path.Combine(storagePath, _PersistLayout.OwnedManifestFileName);
-        HashSet<string> owned = _ReadOwnedGroupFiles(manifestPath);
+        HashSet<string> owned = _ReadOwnedGroupFiles(storeLock);
         bool completed = false;
         try
         {
+            long maxBytes = _LiveMaxFileSize.Ceiling;
             foreach (IGrouping<string, GroupEdit> group in edits.GroupBy(static edit => edit.Stem, StringComparer
                 .Ordinal))
             {
                 // Per group file: read the current content (other managers may have changed it), apply this call's
-                // keys, and
-                // write back. Reading the file again under the lock is what makes this a merge instead of an overwrite.
+                // keys, and write back. Reading under the lock is what makes this a merge instead of an overwrite.
                 string fileName = group.Key + ".json";
-                string filePath = Path.Combine(storagePath, fileName);
-                JsonObject obj = _ReadGroupObject(filePath);
+                JsonObject obj = _ParseGroupObject(fileName, storeLock.ReadGroupFile(fileName, maxBytes));
                 foreach (GroupEdit edit in group)
                 {
                     if (edit.Remove)
@@ -602,34 +567,12 @@ public sealed partial class SettingsManager
 
                 if (obj.Count == 0)
                 {
-                    File.Delete(filePath);
+                    storeLock.DeleteGroupFile(fileName);
                     deleted.Add(fileName);
                 }
                 else
                 {
-                    // Atomic replace: readers see the old or the new file, never half of one.
-                    string tempPath = SettingsFileAccess.NewTempPath(filePath);
-                    try
-                    {
-                        _WriteGroupFile(tempPath, obj);
-                        SettingsFileAccess.ReplaceFile(tempPath, filePath);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // A failed replace must not leave the half of it behind; the original error is the one to
-                        // report.
-                        try
-                        {
-                            File.Delete(tempPath);
-                        }
-                        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-                        {
-                            // The next save overwrites or removes a stale temporary file of this name.
-                        }
-
-                        throw;
-                    }
-
+                    storeLock.WriteGroupFile(fileName, _SerializeGroupObject(obj));
                     written.Add(fileName);
                 }
             }
@@ -638,42 +581,63 @@ public sealed partial class SettingsManager
         }
         finally
         {
-            // The files are changed one by one; whatever was changed before an error is recorded, so a later Save can
-            // clean up.
-            _RecordOwnership(manifestPath, owned, written, deleted, completed);
+            // Record ownership for everything written or deleted; on success commit the store lock before updating
+            // in-memory known-file state.
+            _RecordOwnership(storeLock, owned, written, deleted, completed);
         }
     }
 
     /// <summary>
     /// Brings the owned-group manifest and the set of known group files in line with the files a merge wrote and
-    /// deleted. After
-    /// a failed merge a problem with the manifest itself is swallowed: the error of the merge is the one to report.
+    /// deleted. After a failed merge a problem with the manifest itself is swallowed: the error of the merge is the one
+    /// to report.
     /// </summary>
+    /// <param name="storeLock">The held store write lock.</param>
+    /// <param name="owned">Ownership read before any group mutation.</param>
     /// <param name="written">The file names the merge wrote.</param>
     /// <param name="deleted">The file names the merge deleted.</param>
     /// <param name="mergeCompleted">Whether the merge finished without an error.</param>
-    /// <param name="manifestPath">The locked folder's manifest.</param>
-    /// <param name="owned">Ownership read before any group mutation.</param>
-    private void _RecordOwnership(string manifestPath, HashSet<string> owned, HashSet<string> written,
-        HashSet<string> deleted, bool mergeCompleted)
+    private void _RecordOwnership(
+        ISettingsStoreLock storeLock,
+        HashSet<string> owned,
+        HashSet<string> written,
+        HashSet<string> deleted,
+        bool mergeCompleted)
     {
-        if (StoragePath is null || (written.Count == 0 && deleted.Count == 0))
+        if (_Store is null)
         {
             return;
         }
 
-        try
+        // Transactional stores discard all staged writes and deletes when Commit() is not called, so neither the
+        // ownership manifest nor _KnownGroupFiles should reflect uncommitted mutations.
+        if (!mergeCompleted && _Store.IsTransactional)
         {
-            owned.UnionWith(written);
-            owned.ExceptWith(deleted);
-            _WriteOwnedGroupFiles(manifestPath, owned);
-        }
-        catch (Exception ex) when (!mergeCompleted && ex is IOException or UnauthorizedAccessException)
-        {
-            // The merge already failed; its error reaches the caller. The next save rewrites the manifest.
+            return;
         }
 
-        _RecordKnownGroupFiles(loaded: false, written, deleted);
+        if (written.Count > 0 || deleted.Count > 0)
+        {
+            try
+            {
+                owned.UnionWith(written);
+                owned.ExceptWith(deleted);
+                storeLock.WriteOwnedManifest(_SerializeOwnedGroupFiles(owned));
+            }
+            catch (Exception ex) when (!mergeCompleted && ex is IOException or UnauthorizedAccessException)
+            {
+                // The merge already failed; its error reaches the caller. The next save rewrites the manifest.
+            }
+        }
+
+        if (mergeCompleted)
+        {
+            storeLock.Commit();
+            if (written.Count > 0 || deleted.Count > 0)
+            {
+                _RecordKnownGroupFiles(loaded: false, written, deleted);
+            }
+        }
     }
 
     /// <summary>
@@ -760,6 +724,8 @@ public sealed partial class SettingsManager
     /// <returns><see langword="true"/> when the merge would write and delete nothing.</returns>
     private bool _AllEditsAreNoOps(IReadOnlyList<GroupEdit> edits)
     {
+        ISettingsStore store = _Store!; // Invariant: callers verify _Store is non-null before checking no-ops.
+        long maxBytes = _LiveMaxFileSize.Ceiling;
         foreach (IGrouping<string, GroupEdit> group in edits.GroupBy(static edit => edit.Stem, StringComparer.Ordinal))
         {
             if (group.Any(static edit => !edit.Remove))
@@ -767,15 +733,15 @@ public sealed partial class SettingsManager
                 return false;
             }
 
-            string filePath = Path.Combine(StoragePath ?? string.Empty, group.Key + ".json");
-            if (!File.Exists(filePath))
-            {
-                continue;
-            }
-
+            string fileName = group.Key + ".json";
             try
             {
-                JsonObject obj = _ReadGroupObject(filePath);
+                if (!store.GroupFileExists(fileName))
+                {
+                    continue;
+                }
+
+                JsonObject obj = _ParseGroupObject(fileName, store.ReadGroupFile(fileName, maxBytes));
                 if (group.Any(edit => obj.ContainsKey(edit.Name)))
                 {
                     return false;
@@ -791,59 +757,42 @@ public sealed partial class SettingsManager
     }
 
     /// <summary>
-    /// Reads a group file as a JSON object for merging; a missing file is an empty object. A file that is too large,
-    /// nested
-    /// too deep, repeats a key, or is not an object is an error (<see cref="JsonException"/>): overwriting it would
-    /// destroy content that
-    /// <see cref="Load"/> had skipped with a warning. Fail closed on purpose: a refused merge loses nothing, a silent
-    /// overwrite would. The size cap is checked against the length the file system reports and against the bytes
-    /// actually read,
-    /// as in <see cref="Load"/>.
+    /// Parses a bounded store read result as a JSON object for merging or save preflight; a missing file yields an
+    /// empty object. A file that is too large, nested too deep, repeats a key, or is not an object throws
+    /// <see cref="JsonException"/>: overwriting it would destroy content that <see cref="Load"/> skipped with a
+    /// warning.
     /// </summary>
-    /// <param name="filePath">The group file.</param>
+    /// <param name="fileName">The group file name.</param>
+    /// <param name="readResult">The bounded read result from the store.</param>
     /// <returns>The root object of the file, or an empty object when the file does not exist.</returns>
-    /// <exception cref="JsonException">The file cannot be used; the message names the limit that was hit, or the
-    /// problem.</exception>
-    /// <exception cref="IOException">The file cannot be read.</exception>
-    /// <exception cref="UnauthorizedAccessException">The file cannot be accessed.</exception>
-    private JsonObject _ReadGroupObject(string filePath)
+    /// <exception cref="JsonException">The file cannot be used; the message names the limit or problem.</exception>
+    private JsonObject _ParseGroupObject(string fileName, SettingsStoreReadResult readResult)
     {
-        if (!File.Exists(filePath))
+        if (readResult.Kind == SettingsStoreReadKind.NotFound)
         {
             return [];
         }
 
-        using FileStream stream = SettingsFileAccess.OpenSharedRead(filePath);
-        string label = SettingsFileAccess.SafeFileLabel(filePath);
-        string oversizedMessage = _OversizedText(label);
-        long maxBytes = _LiveMaxFileSize.Ceiling;
-        if (stream.Length > maxBytes)
+        string label = SettingsFileAccess.SafeFileLabel(fileName);
+        if (readResult.Kind == SettingsStoreReadKind.TooLarge
+            || readResult.Bytes!.LongLength > _LiveMaxFileSize.Ceiling) // Invariant: Found carries non-null Bytes.
         {
-            throw new JsonException(oversizedMessage);
+            throw new JsonException(_OversizedText(label));
         }
 
-        // The cap also holds for the bytes actually read, as in Load: the reported length can be wrong for a file that
-        // grows
-        // after the check or for a file the system reports no useful length for, and the whole file is parsed into
-        // memory.
-        using BoundedReadStream bounded = new(stream, maxBytes);
+        byte[] payload = readResult.Bytes!; // Invariant: SettingsStoreReadKind.Found always carries non-null Bytes.
         JsonNode? root;
         try
         {
-            root = JsonNode.Parse(bounded, nodeOptions: null,
+            root = JsonNode.Parse(
+                payload,
+                nodeOptions: null,
                 documentOptions: new JsonDocumentOptions { MaxDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth.Value) });
-        }
-        catch (JsonException) when (bounded.Exceeded)
-        {
-            // Cut at the cap: report the size, not the syntax error the cut produced.
-            throw new JsonException(oversizedMessage);
         }
         catch (JsonException ex)
         {
-            // The parser does not say that the nesting was the cause; the probe counts it, so the message names the
-            // limit. The
-            // probe reads the file, so it runs here and not in an exception filter.
-            if (_IsTooDeep(filePath))
+            // The parser does not say that nesting was the cause; the probe counts it so the message names the limit.
+            if (JsonDepthProbe.Exceeds(payload, _LiveMaxJsonDepth.Value))
             {
                 throw new JsonException(_TooDeepText(label), ex);
             }
@@ -851,19 +800,13 @@ public sealed partial class SettingsManager
             throw;
         }
 
-        if (bounded.Exceeded)
-        {
-            throw new JsonException(oversizedMessage);
-        }
-
         if (root is not JsonObject obj)
         {
             throw new JsonException(Invariant($"Settings file '{SettingValidation.Quote(label)}' does not contain a JSON object."));
         }
 
-        // The object indexes its names on first use and throws for a repeated name; force that here, where a
-        // JsonException reaches
-        // the caller as a persistence failure and the file stays as it is. Load has the same guard and only warns.
+        // The object indexes its names on first use and throws for a repeated name; force that here so a JsonException
+        // reaches the caller as a persistence failure and the file stays as it is.
         try
         {
             _ = obj.Count;

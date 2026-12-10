@@ -841,10 +841,17 @@ public sealed partial class Packet
             throw new ArgumentException("ValueCache stack does not match packet stack.", nameof(cache));
         }
 
-        packet._Observers = observers;
+        ParseObserver[] stackObservers = packet.Stack.GetFieldObserversSnapshot();
+        ReadOnlyMemory<ParseObserver> effectiveObservers = stackObservers.Length == 0
+            ? observers
+            : observers.IsEmpty
+                ? stackObservers
+                : packet._CombineObservers(observers.Span, stackObservers);
+
+        packet._Observers = effectiveObservers;
         packet._ObserverFailed = false;
         packet._ObserversBegun = 0;
-        packet._ObserversWantDisplayText = _AnyDisplayText(observers.Span);
+        packet._ObserversWantDisplayText = _AnyDisplayText(effectiveObservers.Span);
         bool replay = false;
         bool indexing = false;
         try
@@ -856,6 +863,16 @@ public sealed partial class Packet
 
             // Replays never write the index, including when the first parse did not use one.
             indexing = !replay && index is not null && index.TryBeginPacket(packet.Id.Value);
+            if (indexing)
+            {
+                packet._ActiveIndex = index;
+                // The synthetic root has no append call; record its index group eagerly so root queries never miss.
+                IndexGroupId rootGroup = packet.Stack.GetFieldIndexGroup(packet.Stack.RootFieldId);
+                if (rootGroup.IsValid)
+                {
+                    index!.RecordGroupPresence(rootGroup);
+                }
+            }
             bool recording = cache is not null && (!replay || recordOnReplay);
             if (recording)
             {
@@ -863,7 +880,7 @@ public sealed partial class Packet
             }
 
             // Most parses have no consumers. A single flag skips notification after committing each field.
-            packet._HasParseHooks = recording || !observers.IsEmpty;
+            packet._HasParseHooks = recording || !effectiveObservers.IsEmpty;
 
             // indexing implies a non-null index; the null test lets the compiler see it.
             ParseContext context = indexing && index is not null
@@ -938,6 +955,7 @@ public sealed partial class Packet
                     // path, also if an end call let an unexpected exception through; the next parse of the stack relies
                     // on it.
                     packet._ActiveValueCache = null;
+                    packet._ActiveIndex = null;
                     if (indexing)
                     {
                         index!.EndPacket(); // Invariant: indexing is true only when index is not null.
@@ -953,6 +971,7 @@ public sealed partial class Packet
         finally
         {
             packet._Observers = default;
+            packet._ClearCombinedObservers();
             packet._ObserverFailed = false;
             packet._ObserversBegun = 0;
             packet._ObserversWantDisplayText = false;

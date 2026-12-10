@@ -51,6 +51,7 @@ internal sealed class FieldObserverEndPacketTests
     [Test]
     [Arguments(FieldTreeMode.Build)]
     [Arguments(FieldTreeMode.Skip)]
+    [Property("Card", "TEST-FIELD-OBSERVER-LIFECYCLE")]
     public async Task EveryBeginIsFollowedByOneEndAfterAllFields(FieldTreeMode tree)
     {
         (Stack stack, ProbeProtocol probe, ProtocolId id) = _Probe();
@@ -125,6 +126,7 @@ internal sealed class FieldObserverEndPacketTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-OBSERVER-FAULT")]
     public async Task AThrowingBeginSkipsTheParseAndEndsOnlyTheObserversThatBegan()
     {
         (Stack stack, ProbeProtocol _, ProtocolId id) = _Probe();
@@ -341,12 +343,8 @@ internal sealed class FieldObserverEndPacketTests
             parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext containerContext) =>
             {
                 MutField container = containerContext.Container;
-                _ = container.AppendLazy(_InnerId, FieldValue.None, (in LazyContext groupContext) =>
-                {
-                    MutField group = groupContext.Container;
-                    _ = group.Append(childId, FieldValue.NewU64(2));
-                    return 0;
-                });
+                MutField group = container.Append(_InnerId, FieldValue.None);
+                _ = group.Append(childId, FieldValue.NewU64(2));
                 return 0;
             });
             return data.Length;

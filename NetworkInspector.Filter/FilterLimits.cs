@@ -96,8 +96,16 @@ public static class FilterLimits
 
         string measured = Invariant($"Filter expression has {expression.Length} UTF-16 code units");
         int start = (int)limit.Value;
-        return FilterError.InvalidValue(MaxExpressionLength.HitMessage(measured, limit), start, expression.Length
-            - start);
+        // Keep UTF-16 surrogate pairs intact: if the ceiling lands on a low surrogate, step back one code unit.
+        if (start > 0 && start < expression.Length && char.IsLowSurrogate(expression[start]))
+        {
+            start--;
+        }
+
+        return FilterError.InvalidValue(
+            MaxExpressionLength.HitMessage(measured, limit),
+            start,
+            expression.Length - start);
     }
 
     /// <summary>Reads the timeout once, converting the off state to the regex engine's infinite timeout.</summary>

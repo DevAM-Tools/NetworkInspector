@@ -427,6 +427,7 @@ internal sealed class CliStopSignalTests
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
     [Test, Property("Card", "TEST-CLI-STOP-FORCE")]
+    [NotInParallel] // Asserts forced exit completes within 1 s; parallel CLI tests stretch wall-clock time.
     public async Task SecondStopSignalPrintsWaitingHintExitsOneHundredThirtyWithinOneSecondAndPreservesOverwriteTarget()
     {
         using CliSandbox sandbox = new();

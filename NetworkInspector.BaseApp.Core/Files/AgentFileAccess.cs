@@ -36,6 +36,9 @@ public sealed class AgentFileAccess
     /// <summary>The file-system probe seam used by the network classifier and file browser checks.</summary>
     private IFileProbe _Probe = SystemFileProbe.Instance;
 
+    /// <summary>The bounded file-access guard (<c>ui.fileListTimeout</c>), bound once by the composition.</summary>
+    private BoundedFileAccess? _Bounded;
+
     /// <summary>Creates the access rule; the composition binds the settings.</summary>
     /// <param name="probe">Optional file-system probe seam for tests.</param>
     internal AgentFileAccess(IFileProbe? probe = null)
@@ -48,6 +51,9 @@ public sealed class AgentFileAccess
 
     /// <summary>The active file-system probe seam.</summary>
     internal IFileProbe Probe => Volatile.Read(ref _Probe);
+
+    /// <summary>Whether the active platform supports Windows drive enumeration and drive roots.</summary>
+    public bool SupportsDrives => Probe.IsWindows;
 
     /// <summary>Whether the applied value of <c>access.networkPaths</c> is currently on.</summary>
     internal bool NetworkAllowed =>
@@ -68,6 +74,53 @@ public sealed class AgentFileAccess
         {
             throw new InvalidOperationException("The agent file access is bound already.");
         }
+    }
+
+    /// <summary>Binds the bounded file-access guard once.</summary>
+    /// <param name="bounded">The bounded guard.</param>
+    internal void BindBounded(BoundedFileAccess bounded)
+    {
+        ArgumentNullException.ThrowIfNull(bounded);
+        _ = Interlocked.CompareExchange(ref _Bounded, bounded, null);
+    }
+
+    /// <summary>Checks whether <paramref name="path"/> is allowed under the network-paths rule off the calling thread,
+    /// bounded by <c>ui.fileListTimeout</c> and <paramref name="cancellationToken"/>.</summary>
+    /// <param name="path">The path to check.</param>
+    /// <param name="permission">Whether to follow <c>access.networkPaths</c> or deny network paths outright.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns><see langword="null"/> when allowed; otherwise <c>NotAllowed</c>, <c>LimitExceeded</c>, or
+    /// <c>Cancelled</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    public ValueTask<CommandError?> CheckNetworkAsync(string path, NetworkPermission permission,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        BoundedFileAccess? bounded = Volatile.Read(ref _Bounded);
+        if (bounded is null)
+        {
+            if (TryCheckNetwork(path, permission, out string? syncRefusal))
+            {
+                return ValueTask.FromResult<CommandError?>(null);
+            }
+
+            return ValueTask.FromResult<CommandError?>(
+                new CommandError(CommandErrorCode.NotAllowed, syncRefusal, "path"));
+        }
+
+        return bounded.RunCheckAsync(
+            Invariant($"Checking {ClipPath(path)}"),
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (TryCheckNetwork(path, permission, out string? refusal))
+                {
+                    return null;
+                }
+
+                return new CommandError(CommandErrorCode.NotAllowed, refusal, "path");
+            },
+            cancellationToken);
     }
 
     /// <summary>Checks whether <paramref name="path"/> is allowed under the network-paths rule for a window caller
@@ -95,7 +148,7 @@ public sealed class AgentFileAccess
     {
         ArgumentNullException.ThrowIfNull(path);
         _ = origin;
-        if (!NetworkPaths.IsNetworkPath(path, Probe))
+        if (!NetworkPaths.IsNetworkPath(path, Probe, Probe.IsWindows))
         {
             refusal = null;
             return true;
@@ -318,7 +371,7 @@ public sealed class AgentFileAccess
         IFileProbe probe = Probe;
         foreach (string folder in settings.GetStringArraySetting(listKey) ?? [])
         {
-            if (!networkAllowed && NetworkPaths.IsNetworkPath(folder, probe))
+            if (!networkAllowed && NetworkPaths.IsNetworkPath(folder, probe, probe.IsWindows))
             {
                 // Skip stored network folders while the switch is off so Resolve never contacts them.
                 continue;
@@ -341,6 +394,88 @@ public sealed class AgentFileAccess
         }
 
         error = new CommandError(CommandErrorCode.NotAllowed, Invariant($"{clipped} is outside the folders of {listKey}."), parameter);
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="driveRoot"/> may appear in <c>files.drives</c> for <paramref name="origin"/>
+    /// under <c>access.restrictAgentFiles</c> and <c>access.agentReadFolders</c>.</summary>
+    /// <param name="driveRoot">The Windows drive root (for example <c>C:\</c>).</param>
+    /// <param name="kind">The drive's OS classification.</param>
+    /// <param name="origin">The command origin.</param>
+    /// <returns><see langword="true"/> when the drive is permitted for <paramref name="origin"/>.</returns>
+    internal bool IsDriveReadable(string driveRoot, DriveType kind, CommandOrigin origin)
+    {
+        ArgumentNullException.ThrowIfNull(driveRoot);
+        if (!IsAgent(origin))
+        {
+            return true;
+        }
+
+        SettingsManager? settings = Volatile.Read(ref _Settings);
+        if (settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles) != true)
+        {
+            return true;
+        }
+
+        string[] allowed = settings.GetStringArraySetting(ValueRules.AgentReadFolders) ?? [];
+        if (allowed.Length == 0)
+        {
+            return false;
+        }
+
+        bool networkAllowed = NetworkAllowed;
+        IFileProbe probe = Probe;
+        foreach (string folder in allowed)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                continue;
+            }
+
+            bool folderIsNetwork = NetworkPaths.IsNetworkPath(folder, probe, probe.IsWindows);
+            if (!networkAllowed && folderIsNetwork)
+            {
+                continue;
+            }
+
+            // Never contact a network drive or share during enumeration: compare the normalized prefix directly.
+            if (kind == DriveType.Network || folderIsNetwork)
+            {
+                try
+                {
+                    if (IsInside(Path.GetFullPath(folder), driveRoot))
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception exception) when (exception is ArgumentException
+                    or NotSupportedException
+                    or PathTooLongException)
+                {
+                    // Skip malformed configured paths so one bad entry does not break drive enumeration.
+                    continue;
+                }
+
+                continue;
+            }
+
+            try
+            {
+                if (IsInside(Resolve(folder), driveRoot))
+                {
+                    return true;
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException
+                or IOException
+                or UnauthorizedAccessException
+                or NotSupportedException)
+            {
+                // Skip unreadable or malformed configured paths; fail closed for this entry.
+                continue;
+            }
+        }
+
         return false;
     }
 }

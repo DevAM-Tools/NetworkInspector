@@ -26,13 +26,10 @@ namespace NetworkInspector.Exporters;
 /// a misspelled field would then produce an export that silently lacks the column the user asked for.
 /// </para>
 /// <para>
-/// <b>Watch:</b> <see cref="Watch"/> is built with <see cref="FieldWatch.ForExtraction"/>, which also accepts the other
-/// fields of
-/// the owning protocols. That expands every deferred container that can hold a selected field during a tree-free parse;
-/// a plain
-/// <see cref="FieldWatch.Only(IStack, ReadOnlySpan{FieldId})"/> would miss a field inside a lazy container outside its
-/// index
-/// group. The extra fields reach the collector and are dropped there by one array lookup.
+/// <b>Watch:</b> <see cref="Watch"/> is built with <see cref="FieldWatch.ForExtraction"/>, which accepts strictly the
+/// selected field ids while expanding every deferred container that can hold a selected field during a tree-free
+/// parse; a plain <see cref="FieldWatch.Only(IStack, ReadOnlySpan{FieldId})"/> would miss a field inside a lazy
+/// container outside its index group.
 /// </para>
 /// </remarks>
 public sealed class FieldSelection

@@ -183,9 +183,10 @@ internal static class StyleSheetWriter
             _ = css.Append(CultureInfo.InvariantCulture, $"  --{value.Name}: {text};\n");
         }
 
+        bool customAccent = overrides.ContainsKey("accent");
         foreach (ThemeToken color in StyleValues.Colors)
         {
-            string text = overrides.TryGetValue(color.Name, out ThemeToken changed) ? changed.Dark : color.Dark;
+            string text = _ColorValue(color, overrides, customAccent, light: false);
             _ = css.Append(CultureInfo.InvariantCulture, $"  --{color.Name}: {text};\n");
         }
 
@@ -193,7 +194,7 @@ internal static class StyleSheetWriter
         _ = css.Append("}\n:root[data-theme=\"light\"] {\n  color-scheme: light;\n");
         foreach (ThemeToken color in StyleValues.Colors)
         {
-            string text = overrides.TryGetValue(color.Name, out ThemeToken changed) ? changed.Light : color.Light;
+            string text = _ColorValue(color, overrides, customAccent, light: true);
             _ = css.Append(CultureInfo.InvariantCulture, $"  --{color.Name}: {text};\n");
         }
 
@@ -208,6 +209,39 @@ internal static class StyleSheetWriter
         _ = css.Append("}\n");
         _ = css.Append(CoarsePointerBlock);
         return css.ToString();
+    }
+
+    /// <summary>Resolves one color token value, deriving <c>accent-hover</c> and <c>accent-active</c> from a custom
+    /// <c>accent</c> override when the application did not override those derived tokens explicitly.</summary>
+    private static string _ColorValue(
+        ThemeToken color,
+        Dictionary<string, ThemeToken> overrides,
+        bool customAccent,
+        bool light)
+    {
+        if (overrides.TryGetValue(color.Name, out ThemeToken changed))
+        {
+            return light
+                ? changed.Light
+                : changed.Dark;
+        }
+
+        if (customAccent)
+        {
+            if (color.Name == "accent-hover")
+            {
+                return "color-mix(in srgb, var(--accent) 88%, black)";
+            }
+
+            if (color.Name == "accent-active")
+            {
+                return "color-mix(in srgb, var(--accent) 76%, black)";
+            }
+        }
+
+        return light
+            ? color.Light
+            : color.Dark;
     }
 
     /// <summary>The last block of the token sheet: on a coarse pointer the one-line row and the two-line entry take

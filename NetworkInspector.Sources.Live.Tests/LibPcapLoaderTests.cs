@@ -30,8 +30,13 @@ internal sealed class LibPcapLoaderTests
         await Assert.That(order.Count).IsEqualTo(2);
         await Assert.That(order[0].PathOrName).IsEqualTo(expectedNpcapPath);
         await Assert.That(order[0].SearchPath).IsNull();
+        await Assert.That(LibPcapLoader.GetWindowsLoadFlags(order[0].SearchPath))
+            .IsEqualTo(LibPcapLoader.WindowsNpcapLoadFlags);
         await Assert.That(order[1].PathOrName).IsEqualTo(LibPcapLoader.WindowsLibraryName);
         await Assert.That(order[1].SearchPath).IsEqualTo(DllImportSearchPath.System32);
+        await Assert.That(LibPcapLoader.GetWindowsLoadFlags(order[1].SearchPath))
+            .IsEqualTo(LibPcapLoader.WindowsSystem32LoadFlags);
+        await Assert.That(LibPcapNative.NativePcapStatStructSize).IsEqualTo(24);
 
         foreach ((string pathOrName, _) in order)
         {

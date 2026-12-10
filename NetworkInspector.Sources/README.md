@@ -20,9 +20,9 @@ NetworkInspector parser, exporters, and sessions.
   while you read.
 - **Random access while reading.** `FrameById` is thread-safe and works during the lazy scan.
 - **Huge captures, tiny index.** Random access to every frame costs well under 2 bytes of RAM per frame (0.4 B for
-  64-byte PCAPNG frames, 0.7 B for CAN in BLF, 0.4 B for ASC), down from 24–38 B. A billion-frame capture stays
-  browsable in about 1 GB instead of 24–38 GB. `FrameById` still returns exactly the frame the sequential read
-  returned (see [Open Very Large Captures](#open-very-large-captures)).
+  64-byte PCAPNG frames, 0.7 B for CAN in BLF, 0.4 B for ASC). A billion-frame capture stays browsable in about 1 GB
+  of index RAM. `FrameById` returns the exact frame the sequential read returned (see
+  [Open Very Large Captures](#open-very-large-captures)).
 - **Large files.** Small files are loaded into memory and served as zero-copy slices; larger files are memory
   mapped; files above 2 GiB are scanned in windows.
 - **Files stay unchanged while read.** An open file source denies writers on Windows and detects changes on Linux
@@ -176,54 +176,26 @@ or `null` when the bytes at that position no longer form that frame. Nothing nee
 Retained managed memory per frame after a full scan with the file memory-mapped (`PreloadBudget = null`; scenarios
 `footprint-*` of `NetworkInspector.Profiling`):
 
-| Capture | Before | Now |
-| --- | --- | --- |
-| PCAPNG, 1 M × 64-byte frames | 24.1 B | 0.40 B |
-| PCAPNG, 500 k IMIX frames (64/594/1518 B) | 24.2 B | 1.58 B |
-| BLF, 1 M CAN frames (container cache off) | 38.2 B | 0.67 B |
-| ASC, 1 M CAN lines, absolute time | 32.0 B | 0.40 B |
-| ASC, 1 M CAN lines, relative time | 32.0 B | 1.71 B |
+| Capture | Index memory per frame |
+| --- | --- |
+| PCAPNG, 1 M × 64-byte frames | 0.40 B |
+| PCAPNG, 500 k IMIX frames (64/594/1518 B) | 1.58 B |
+| BLF, 1 M CAN frames (container cache off) | 0.67 B |
+| ASC, 1 M CAN lines, absolute time | 0.40 B |
+| ASC, 1 M CAN lines, relative time | 1.71 B |
 
 The file bytes themselves are not on the managed heap when the file is memory-mapped (`PreloadBudget = null`, or
-any file above the budget). The BLF container cache (`CacheBudget`) is separate from the index and bounded by its
-budget. Hostile PCAPNG and BLF files never need more than the old fixed-size index (24 B per PCAPNG frame, 32 B per BLF
-frame). An ASC file whose timestamps do not parse adds one 24 B clock override per such frame (the list can hold up to
-twice that), so its index can exceed the old 32 B per frame.
+any file above the budget). The BLF container cache (`ContainerCacheSize`) is separate from the index and bounded by
+its budget. Unparseable timestamps in absolute-mode ASC files add zero clock-override entries to the index.
 
-Speed against the previous fixed-size index (same machine, median of five interleaved runs, scenarios `read-*` and
-`access-*`):
+The disk-backed ASC source (files above `MaxPreloadSize`) reads each frame with one positional read whose size the
+open-time scan stores per group of 64 frames (a power of two that covers every record of the group, 1/64 B per
+frame), and a thread that reads ids in order is served from a 64 KiB read-ahead window.
 
-| Path | PCAPNG | BLF | ASC |
-| --- | --- | --- | --- |
-| `NextFrame` | +2 … +23 % | +3 % | +75 % |
-| `FrameById`, ids in order, 1 thread | −19 % | +3 % | +70 % |
-| `FrameById`, ids in order, 4 threads | −4 % | +82 % | +54 % |
-| `FrameById`, random ids | −36 % | +18 % | +183 % |
-
-The disk-backed ASC source (files above `PreloadBudget`) reads each frame with one positional read whose size the
-open-time scan stored per group of 64 frames (a power of two that covers every record of the group, 1/64 B per
-frame), and a thread that reads ids in order is served from a 64 KiB read-ahead window. Against the same compact index
-with the earlier per-line reads (best of ten runs each): `NextFrame` +297 % for CAN, +82 % for Ethernet, +154 % for
-CAN with every 16th frame Ethernet; `FrameById` in order +526 % (CAN, 1 thread), +3 534 % (CAN, 4 threads), +140 %
-(Ethernet); random `FrameById` +1 % (CAN), +97 % (Ethernet).
-
-PCAPNG `FrameById` re-parses the block header that the old 24-byte entry cached; that check is what makes a changed
-or corrupt block return `null` instead of a wrong frame. Reading ids in order (forward or backward) decodes each
-group of 64 positions once per thread through a small per-thread cache (2 KiB per reading thread), so several
-threads can walk one source at the same time without a lock.
-
-Random access then got faster again without memory per frame (median of five interleaved runs against the build with
-the compact index, `NetworkInspector.Profiling --ab`): reads by id no longer share a written cache line between
-threads, a PCAPNG re-read requests the lines of its block at once, and BLF keeps the last container per reading
-thread.
-
-| Path | PCAPNG | BLF |
-| --- | --- | --- |
-| `FrameById`, ids in order, 1 thread | +10.5 % | +30 % |
-| `FrameById`, ids in reverse order, 1 thread | +14.6 % | — |
-| `FrameById`, random ids, 1 thread | +10.6 % | +18.7 % |
-| `FrameById`, ids in order, 4 threads | +209 % | +288 % |
-| `FrameById`, random ids, 4 threads | +36 % | — |
+PCAPNG `FrameById` re-parses the block header on every read so a changed or corrupt block returns `null` instead of a
+wrong frame. Reading ids in order (forward or backward) decodes each group of 64 positions once per thread through a
+small per-thread cache (2 KiB per reading thread), so several threads can walk one source concurrently without a
+lock; PCAPNG prefetches block cache lines ahead, and BLF holds a weak per-thread memo of the last container.
 
 ### Source limits and existing options
 

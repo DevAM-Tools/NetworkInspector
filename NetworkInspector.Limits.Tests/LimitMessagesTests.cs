@@ -10,7 +10,7 @@ internal sealed class LimitMessagesTests
 
     private const string _Hint = "Change it with app set archive.maxEntrySize <value>.";
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-HIT")]
     public async Task TheHitTextNamesTheValueTheKeyAndTheHintOfTheApplication()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes(key: "archive.maxEntrySize");
@@ -37,7 +37,7 @@ internal sealed class LimitMessagesTests
     /// period.</summary>
     [Test]
     [Arguments("x. .")]
-    [Arguments("x .\t")]
+    [Arguments("x . ")]
     [Arguments("x .")]
     public async Task AnyMixOfFinalPeriodsAndWhiteSpaceIsDropped(string eventText)
     {
@@ -46,6 +46,48 @@ internal sealed class LimitMessagesTests
         string message = definition.HitMessage(eventText, LimitValue.Of(128 * _MiB), _Hint);
 
         await Assert.That(message).StartsWith("x. Limit: 128 MiB");
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-HIT-EVENT-END")]
+    [Arguments("  Entry is 300 MiB")]
+    [Arguments("  Entry is 300 MiB.")]
+    public async Task LeadingWhiteSpaceIsDroppedFromTheEventText(string eventText)
+    {
+        LimitDefinition definition = LimitTestDefinitions.Bytes();
+
+        string message = definition.HitMessage(eventText, LimitValue.Of(128 * _MiB), _Hint);
+
+        await Assert.That(message).StartsWith("Entry is 300 MiB. Limit: 128 MiB");
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-HIT-REFUSED")]
+    [Arguments("Entry\nline")]
+    [Arguments("Entry\tline")]
+    [Arguments("Entry\u2028line")]
+    [Arguments("Entry\u2029line")]
+    public async Task AnEventTextWithAControlOrLineSeparatorCharacterIsRefused(string eventText)
+    {
+        LimitDefinition definition = LimitTestDefinitions.Bytes();
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => definition.HitMessage(eventText, LimitValue.Of(1), _Hint));
+
+        await Assert.That(exception.Message).Contains("The event text contains a control character.");
+    }
+
+    [Test]
+    [Arguments("Change it\nnow.")]
+    [Arguments("Change it\tnow.")]
+    [Arguments("Change it\u2028now.")]
+    [Arguments("Change it\u2029now.")]
+    public async Task AChangeHintWithAControlOrLineSeparatorCharacterIsRefused(string hint)
+    {
+        LimitDefinition definition = LimitTestDefinitions.Bytes();
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => definition.HitMessage("Entry is 300 MiB", LimitValue.Of(1), hint));
+
+        await Assert.That(exception.Message).Contains("The change hint contains a control character.");
     }
 
     [Test]

@@ -297,9 +297,9 @@ public sealed partial class SomeIpProtocol : IProtocol
         // of the packet's buffers (or lies beyond the 16 MiB offset range of a key) cannot be keyed; such a unit takes
         // the
         // stateless path, where the decision depends on immutable state alone.
-        int unitKey = parentField.TryGetEffectLayerKey(data, out int key)
+        ulong unitKey = parentField.TryGetEffectLayerKey(data, out ulong key)
             ? key
-            : -1;
+            : _NoLayerKey;
 
         // Acceptance gate. Whether a unit is SOME/IP depends on how it reached the parser, and the parse context cannot
         // tell: most of the
@@ -437,7 +437,7 @@ public sealed partial class SomeIpProtocol : IProtocol
     /// parse, recorded, and replayed, so the answer of the first parse never changes afterwards even if the facts it
     /// depended on do.
     /// </summary>
-    private bool _Accept(in MutField parentField, int unitKey, bool isReplay, out bool learned,
+    private bool _Accept(in MutField parentField, ulong unitKey, bool isReplay, out bool learned,
         out AcceptanceRecord pending)
     {
         learned = false;
@@ -455,7 +455,7 @@ public sealed partial class SomeIpProtocol : IProtocol
             // such a unit was decided without the learned ports (see below), so the decision rests on immutable state
             // alone and
             // is evaluated again with the same result.
-            if (unitKey >= 0 && _TryGetEffect(id, unitKey, out SomeIpMessageEffect recorded))
+            if (unitKey != _NoLayerKey && _TryGetEffect(id, unitKey, out SomeIpMessageEffect recorded))
             {
                 learned = recorded.Learned;
                 return recorded.Accepted;
@@ -471,7 +471,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         // decision can be recorded (the unit has an effect key): a unit without one would be decided again on a replay,
         // after more
         // ports were learned, and could change. UDP only: the ports of a TCP segment are not announced datagram ports.
-        if (!accepted && unitKey >= 0 && _LearnedPorts is not null && _IsLearnedPort(parentField.Packet))
+        if (!accepted && unitKey != _NoLayerKey && _LearnedPorts is not null && _IsLearnedPort(parentField.Packet))
         {
             accepted = true;
             learned = true;
@@ -482,7 +482,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         // segment or timing fact of that message must share one record with the decision (the store refuses a second
         // record for a
         // key). The unit loop flushes the record after the messages, when no message claimed it.
-        if (unitKey >= 0)
+        if (unitKey != _NoLayerKey)
         {
             pending = new AcceptanceRecord(unitKey, accepted, learned);
         }
@@ -490,14 +490,17 @@ public sealed partial class SomeIpProtocol : IProtocol
         return accepted;
     }
 
+    /// <summary>Sentinel layer key meaning "slice could not be keyed".</summary>
+    private const ulong _NoLayerKey = ulong.MaxValue;
+
     /// <summary>
     /// The acceptance decision of a unit that still has to be recorded. A message effect whose key equals the unit key
     /// takes it over
     /// (<see cref="_RecordMessageEffect"/>); otherwise <see cref="_FlushAcceptance"/> records it alone.
     /// </summary>
-    private struct AcceptanceRecord(int unitKey, bool accepted, bool learned)
+    private struct AcceptanceRecord(ulong unitKey, bool accepted, bool learned)
     {
-        internal readonly int UnitKey = unitKey;
+        internal readonly ulong UnitKey = unitKey;
         internal readonly bool Accepted = accepted;
         internal readonly bool Learned = learned;
         internal bool Open = true;
@@ -518,7 +521,7 @@ public sealed partial class SomeIpProtocol : IProtocol
     /// unit, the
     /// unit's acceptance decision is stored in the same record, because a key holds one record.
     /// </summary>
-    private void _RecordMessageEffect(PacketId id, int messageKey, ref AcceptanceRecord pending,
+    private void _RecordMessageEffect(PacketId id, ulong messageKey, ref AcceptanceRecord pending,
         SomeIpMessageEffect effect)
     {
         if (pending.Open && pending.UnitKey == messageKey)
@@ -822,7 +825,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         // way the
         // payload branch below returns.
         TimingFact timing = default;
-        int timingKey = -1;
+        ulong timingKey = _NoLayerKey;
         if (_TimingTracker is not null && !header.IsTp)
         {
             timing = _TimePlainMessage(in parentField, messageData, in header, isReplay, ref pending, out timingKey);
@@ -847,7 +850,7 @@ public sealed partial class SomeIpProtocol : IProtocol
             }
 
             _AppendIdentity(in container, in names, ReadOnlyMemory<byte>.Empty, populator: null);
-            if (timing.Present && timingKey >= 0)
+            if (timing.Present && timingKey != _NoLayerKey)
             {
                 _AppendTiming(in container, timingKey, in context);
             }
@@ -870,9 +873,9 @@ public sealed partial class SomeIpProtocol : IProtocol
         // shows its TP header fields and nothing of its own bytes.
         if (tpBranch)
         {
-            int messageKey = parentField.TryGetEffectLayerKey(messageData, out int key)
+            ulong messageKey = parentField.TryGetEffectLayerKey(messageData, out ulong key)
                 ? key
-                : -1;
+                : _NoLayerKey;
             ParseResult segment = _AppendTp(
                 in container,
                 payload,
@@ -902,7 +905,7 @@ public sealed partial class SomeIpProtocol : IProtocol
                 return handOffError;
             }
 
-            if (segmentTiming.Present && messageKey >= 0)
+            if (segmentTiming.Present && messageKey != _NoLayerKey)
             {
                 _AppendTiming(in container, messageKey, in context);
             }
@@ -917,7 +920,7 @@ public sealed partial class SomeIpProtocol : IProtocol
             return resultError;
         }
 
-        if (timing.Present && timingKey >= 0)
+        if (timing.Present && timingKey != _NoLayerKey)
         {
             _AppendTiming(in container, timingKey, in context);
         }

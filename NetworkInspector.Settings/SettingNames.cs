@@ -152,5 +152,30 @@ public static class SettingNames
         return true;
     }
 
+    /// <summary>
+    /// Checks whether a description is valid: arbitrary-length UI/tooltip prose allowing line breaks (<c>\n</c>,
+    /// <c>\r</c>), punctuation, and Unicode text, while refusing all other Unicode control characters (category
+    /// <c>Cc</c>, such as <c>\0</c>, <c>\t</c>, <c>\x1B</c>, <c>U+007F</c>, <c>U+0080</c>–<c>U+009F</c>).
+    /// </summary>
+    /// <param name="description">The description text to check; empty is allowed.</param>
+    /// <returns><see langword="true"/> when every character is allowed in a description.</returns>
+    /// <remarks>
+    /// Sync: <c>NetworkInspector.Core.NameValidation.IsValidDescription</c> holds the exact same rule; a change is
+    /// made in both.
+    /// </remarks>
+    public static bool IsValidDescription(ReadOnlySpan<char> description)
+    {
+        for (int index = 0; index < description.Length; index++)
+        {
+            char character = description[index];
+            if (char.IsControl(character) && character is not ('\n' or '\r'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     #endregion
 }

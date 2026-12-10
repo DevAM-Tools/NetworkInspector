@@ -161,6 +161,8 @@ public sealed class LayoutTransferTests : JourneyTest
     private static async Task _SaveAsAsync(IPage page, string folder, string name)
     {
         ILocator browser = page.Locator("[data-test=file-browser]");
+        await Assertions.Expect(browser).ToBeVisibleAsync();
+        await Assertions.Expect(browser.Locator("[data-test=file-loading]")).ToHaveCountAsync(0);
         await browser.Locator("[data-test=file-path]").FillAsync(folder);
         await browser.Locator("[data-test=file-path]").PressAsync("Enter");
         await browser.Locator("[data-test=file-name]").FillAsync(name);
@@ -174,6 +176,8 @@ public sealed class LayoutTransferTests : JourneyTest
     private static async Task _OpenFileAsync(IPage page, string path)
     {
         ILocator browser = page.Locator("[data-test=file-browser]");
+        await Assertions.Expect(browser).ToBeVisibleAsync();
+        await Assertions.Expect(browser.Locator("[data-test=file-loading]")).ToHaveCountAsync(0);
         await browser.Locator("[data-test=file-path]").FillAsync(path);
         await browser.Locator("[data-test=file-path]").PressAsync("Enter");
         await Assertions.Expect(browser.Locator(Invariant($"[data-file='{Path.GetFileName(path)}']"))).ToHaveAttributeAsync("aria-selected", "true");

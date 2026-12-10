@@ -393,6 +393,7 @@ internal sealed class PacketRecycleTests
     // ── Multiple sequential recycles ─────────────────────────────────────────────────
 
     [Test]
+    [Property("Card", "TEST-PACKET-PARSE-RECYCLE")]
     public async Task MultipleRecycles_ProduceCorrectResultsEachTime()
     {
         using Stack stack = _BuildStack();

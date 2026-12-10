@@ -108,4 +108,19 @@ public sealed class TestRunBudgetTests
     [Test]
     public async Task ProcessLimitIsTwo() => await Assert.That(new NetworkInspector.Testing.TestRun.ProcessTestLimit()
         .Limit).IsEqualTo(2);
+
+    [Test]
+    [Arguments(24, 4)]
+    [Arguments(16, 3)]
+    [Arguments(8, 2)]
+    [Arguments(4, 2)]
+    [Arguments(1, 2)]
+    public async Task ModuleParallelLimitSplitsUsableProcessorsAcrossSlots(int processors, int expected) =>
+        await Assert.That(NetworkInspector.Testing.TestRun.TestRunBudget.ModuleParallelLimit(processors)).IsEqualTo(
+            expected);
+
+    [Test]
+    public async Task ModuleParallelLimitRejectsZero() =>
+        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunBudget.ModuleParallelLimit(0))
+            .Throws<ArgumentOutOfRangeException>();
 }

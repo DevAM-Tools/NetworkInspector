@@ -37,9 +37,14 @@ global using TUnit.Playwright;
 #endregion
 
 #region Project
+global using NetworkInspector.BaseApp.Core.Commands.Base;
+global using NetworkInspector.BaseApp.Core.Files;
+global using NetworkInspector.BaseApp.Core.Texts;
+global using NetworkInspector.BaseApp.Core.Ui;
 global using NetworkInspector.BaseApp.Tests.Helpers;
 global using NetworkInspector.BaseApp.UiTest.Desktop;
 global using NetworkInspector.BaseApp.UiTest.Infrastructure;
+global using NetworkInspector.BaseApp.UiTest.Settings;
 global using NetworkInspector.Testing.TestRun;
 #endregion
 

@@ -71,6 +71,12 @@ label:has(> input[type="checkbox"], > input[type="radio"]) {
   border-color: var(--bad-line);
 }
 
+.ni-input:disabled,
+.ni-input[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
 .ni-input-row, .ni-list-editor-add {
   display: flex;
   flex-wrap: wrap;
@@ -98,6 +104,20 @@ label:has(> input[type="checkbox"], > input[type="radio"]) {
   background: var(--panel2);
   color: var(--text);
   cursor: pointer;
+  transition: none;
+}
+
+.ni-switch:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+.ni-switch:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
+}
+
+.ni-switch[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
 }
 
 .ni-switch-knob {
@@ -146,4 +166,14 @@ label:has(> input[type="checkbox"], > input[type="radio"]) {
   border: 0;
   background: transparent;
   color: var(--accent-text);
+  cursor: pointer;
+  transition: none;
+}
+
+.ni-link-button:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+.ni-link-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }

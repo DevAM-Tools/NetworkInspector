@@ -15,7 +15,7 @@ internal sealed class LimitTests
 
     #region Start and change
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-LIVE-START")]
     public async Task AFreshHolderShowsTheDefaultAsValueAndAsCeiling()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes();
@@ -57,7 +57,7 @@ internal sealed class LimitTests
         await Assert.That(limit.Limit.Value).IsEqualTo(LimitValue.Off);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-WRITE")]
     [Arguments(_KiB - 1)]
     [Arguments(_GiB + 1)]
     public async Task AValueOutsideTheRangeIsRefusedWithTheKeyAndTheRangeAndTheValueStays(long number)
@@ -133,7 +133,7 @@ internal sealed class LimitTests
 
     #region Read-only
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-WRITE-READ-ONLY")]
     public async Task AReadOnlyHolderRefusesEveryValueButTheDefault()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes(readOnly: true);
@@ -209,7 +209,7 @@ internal sealed class LimitTests
 
     #region Concurrency
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-LIVE-READ")]
     public async Task ReadersNeverSeeATornOrInvalidValueWhileAWriterAlternates()
     {
         const long valueA = 4 * _MiB;
@@ -257,6 +257,59 @@ internal sealed class LimitTests
 
         await Assert.That(invalidCounts.Sum()).IsEqualTo(0L);
         await Assert.That(limit.Limit.Ceiling).IsEqualTo(valueB);
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-LIVE-READ-32BIT")]
+    public async Task ReadersNeverSeeATornSixtyFourBitValueAcrossBothThirtyTwoBitHalves()
+    {
+        // All three published values differ in both upper and lower 32-bit halves so a torn 64-bit read on a 32-bit
+        // runtime would produce an unconfigured value or an invalid negative number.
+        const long low = _KiB;
+        const long high = (1L << 40) + 1;
+        const int writes = 100_000;
+        LimitDefinition definition = LimitTestDefinitions.Bytes(minimum: _KiB, maximum: 2L << 40);
+        LimitWriter limit = new(definition);
+        using ManualResetEventSlim start = new(false);
+
+        Task writer = Task.Run(() =>
+        {
+            start.Wait();
+            for (int index = 0; index < writes; index++)
+            {
+                LimitValue next = (index % 3) switch
+                {
+                    0 => LimitValue.Of(low),
+                    1 => LimitValue.Of(high),
+                    _ => LimitValue.Off,
+                };
+                limit.TrySet(next, out _);
+            }
+        });
+
+        Task<long>[] readers = [.. Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            start.Wait();
+            long invalid = 0;
+            for (int index = 0; index < writes; index++)
+            {
+                LimitValue observed = limit.Limit.Value;
+                bool ok = observed == LimitValue.Off
+                    || observed.Value == low
+                    || observed.Value == high
+                    || observed.Value == definition.Default;
+                if (!ok)
+                {
+                    invalid++;
+                }
+            }
+
+            return invalid;
+        }))];
+        start.Set();
+        await writer;
+        long[] invalidCounts = await Task.WhenAll(readers);
+
+        await Assert.That(invalidCounts.Sum()).IsEqualTo(0L);
     }
 
     #endregion

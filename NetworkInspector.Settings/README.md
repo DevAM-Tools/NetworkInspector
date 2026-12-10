@@ -15,6 +15,7 @@ package keeps them in one place with a type, a default, a range, and a text a us
 | One text form and one JSON form | `SettingValueText` for command lines and text boxes, `SettingValueJson` for files and remote clients, with the same refusals |
 | Sparse files | Ordinary settings store values that differ from their defaults. Inherited limits preserve an explicitly applied default as an override until reset or unset |
 | Safe saving | Atomic file replacement and a cross-process lock; two processes that change different keys with `SaveChanged` never lose each other's changes |
+| Pluggable stores | `ISettingsStore` and `ISettingsStoreLock` with built-in `FileSettingsStore` and transactional `MemorySettingsStore` so tests and non-filesystem hosts persist without touching disk |
 | Profiles | `SettingsProfiles`: list, create, copy, rename, and delete named profile folders under `<base>/profiles/` |
 | Limits as settings | `SettingsRegistrar.RegisterLimit` registers a limit of `NetworkInspector.Limits` as a setting that accepts `256 MiB` or `off`, refuses `off` and every change where the definition says so, and keeps a live holder (`GetLiveLimit`, read side only: it cannot change the limit) for hot loops |
 | Inherited limits | `RegisterInheritedLimit` distinguishes a missing override from an explicitly applied value, including the displayed default. `ReadOnlySettingView.GetLimitOverride()` returns that applied value. |
@@ -132,13 +133,14 @@ bookkeeping files whose names the layout chooses:
 | Ownership manifest | `SettingsStorageLayout.OwnedManifestFileName` | The group files this library wrote, so that cleanup never deletes an unrelated JSON file |
 
 Both bookkeeping names are part of the format on disk. A manager that wrote other names than an earlier run would not find the
-files that run owned and would leave them in the folder, so the layout is required whenever a manager persists.
+files that run owned and would leave them in the folder, so the layout is required whenever a manager persists to the
+filesystem (`FileSettingsStore` or path constructors); in-memory and custom `ISettingsStore` backends do not require one.
 
 ## What your application decides
 
 | Decision | Where it enters |
 |----------|-----------------|
-| The application folder name, the folders that are no profiles, the two file names | `SettingsStorageLayout.Create` (required by every manager that persists) |
+| The application folder name, the folders that are no profiles, the two file names | `SettingsStorageLayout.Create` (required for filesystem persistence and profiles) |
 | Which settings exist, their defaults and ranges | Your registration code (`SettingsRegistrar`) |
 | Which front end may change which setting | Your code: the library stores and validates values, it does not know who asks |
 | The limits of the loader: the largest file, the deepest nesting, the wait for the folder lock, the most group files, the longest value text | `SettingsLimitValues` (start from `SettingsLimitValues.Default`: 64 MiB, depth 64, 2 s, 1,024 files, 1,048,576 characters; each is a `LimitDefinition` of `SettingsLimits`; `off` removes a limit, `0` is refused) passed to the `SettingsManager` constructor or `SettingsManagerFactory.Create`; call `manager.RegisterOwnLimits()` to offer them as settings of the group `settings` that a user can change and store |

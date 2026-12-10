@@ -43,8 +43,8 @@ internal sealed class RedissectIdentityTests
         Frame frame = _CreateFrame(stack, frameData, 0);
         _ = _ParseExpected(stack, frame, 0, protoId);
 
-        await Assert.That(proto.UdpKey).IsEqualTo(34);
-        await Assert.That(proto.Ipv4Key).IsEqualTo(14);
+        await Assert.That(proto.UdpKey).IsEqualTo(34UL);
+        await Assert.That(proto.Ipv4Key).IsEqualTo(14UL);
         await Assert.That(proto.UdpKey).IsNotEqualTo(proto.Ipv4Key);
     }
 
@@ -509,13 +509,13 @@ internal sealed class RedissectIdentityTests
     {
         public string Name => "layerkey.slice";
         public string UiName => "Layer Key Slice";
-        public int UdpKey { get; private set; }
-        public int Ipv4Key { get; private set; }
+        public ulong UdpKey { get; private set; }
+        public ulong Ipv4Key { get; private set; }
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            _ = parentField.TryGetEffectLayerKey(data.Slice(34, 8), out int udpKey);
-            _ = parentField.TryGetEffectLayerKey(data.Slice(14, 20), out int ipv4Key);
+            _ = parentField.TryGetEffectLayerKey(data.Slice(34, 8), out ulong udpKey);
+            _ = parentField.TryGetEffectLayerKey(data.Slice(14, 20), out ulong ipv4Key);
             UdpKey = udpKey;
             Ipv4Key = ipv4Key;
             return data.Length;

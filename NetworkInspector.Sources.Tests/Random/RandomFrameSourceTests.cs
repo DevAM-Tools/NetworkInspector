@@ -294,14 +294,14 @@ internal sealed class RandomFrameSourceTests
     // ========================================================================
 
     [Test]
-    public async Task NextFrame_IndexAboveMaxValue_ThrowsInvalidOperationException()
+    public async Task FrameCountAboveMaxCount_ThrowsArgumentOutOfRangeException()
     {
-        using RandomFrameSource source = new(
-            new RandomSourceOptions { FrameCount = 0, Seed = 42 });
-        SourceTestFixture.InitializeAndStartSource(source);
-        source.SetFrameIndexForTests(ArrayIndexIdRange.MaxValue + 1);
+        await Assert.That(() => new RandomFrameSource(
+                new RandomSourceOptions { FrameCount = ArrayIndexIdRange.MaxCount + 1, Seed = 42 }))
+            .Throws<ArgumentOutOfRangeException>();
 
-        await Assert.That(() => source.NextFrame()).Throws<InvalidOperationException>();
+        await Assert.That(() => ArrayIndexIdRange.ThrowIfInvalidNextIndex(ArrayIndexIdRange.MaxValue + 1, "frame"))
+            .Throws<InvalidOperationException>();
     }
 
     // ========================================================================
@@ -336,5 +336,84 @@ internal sealed class RandomFrameSourceTests
 
         Frame? missing = source.FrameById(count);
         await Assert.That(missing).IsNull();
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-RANDOM-MODES")]
+    public async Task AllRandomFrameModesProduceValidDeterministicFrames()
+    {
+        RandomFrameMode[] modes = Enum.GetValues<RandomFrameMode>();
+        await Assert.That(modes.Length).IsEqualTo(12);
+
+        foreach (RandomFrameMode mode in modes)
+        {
+            RandomSourceOptions opts = new()
+            {
+                FrameCount = 4,
+                Seed = 12345,
+                Mode = mode,
+                BaseTimestamp = new Timestamp(1_700_000_000_000_000_000L),
+            };
+            using RandomFrameSource first = new(opts);
+            using RandomFrameSource second = new(opts);
+            SourceTestFixture.InitializeAndStartSource(first);
+            SourceTestFixture.InitializeAndStartSource(second);
+
+            for (int i = 0; i < 4; i++)
+            {
+                Frame? f1 = first.NextFrame();
+                Frame? f2 = second.NextFrame();
+                await Assert.That(f1).IsNotNull();
+                await Assert.That(f2).IsNotNull();
+                await Assert.That(f1!.Value.Data.Length).IsGreaterThan(0);
+                await Assert.That(f1.Value.Data.Span.SequenceEqual(f2!.Value.Data.Span)).IsTrue();
+                await Assert.That(f1.Value.Timestamp).IsEqualTo(f2.Value.Timestamp);
+            }
+
+            await Assert.That(first.NextFrame()).IsNull();
+        }
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-RANDOM-TCP")]
+    public async Task TcpStreamModeExposesLayoutFrameCountBeforeStartAndValidatesTimestampInterval()
+    {
+        TcpStreamOptions tcp = new() { StreamCount = 2, SegmentsPerStream = 5 };
+        RandomSourceOptions options = new()
+        {
+            Mode = RandomFrameMode.TcpStreamIPv4,
+            FrameCount = 0,
+            Seed = 42,
+            TcpStreamOptions = tcp,
+        };
+        using RandomFrameSource source = new(options);
+
+        // EstimatedFrameCount must match the TCP layout even before Start() (2 × (3 + 5 + 4) = 24).
+        await Assert.That(source.EstimatedFrameCount).IsEqualTo(24);
+        SourceTestFixture.InitializeAndStartSource(source);
+        await Assert.That(source.EstimatedFrameCount).IsEqualTo(24);
+
+        // TimestampInterval validation uses the effective TCP frame count (24) when FrameCount == 0:
+        // long.MaxValue / 23 is valid, whereas long.MaxValue / 22 overflows 23 * interval.
+        RandomSourceOptions validMax = new()
+        {
+            Mode = RandomFrameMode.TcpStreamIPv4,
+            FrameCount = 0,
+            Seed = 42,
+            TimestampInterval = long.MaxValue / 23,
+            TcpStreamOptions = tcp,
+        };
+        using RandomFrameSource validSource = new(validMax);
+        await Assert.That(validSource.EstimatedFrameCount).IsEqualTo(24);
+
+        RandomSourceOptions overflowOptions = new()
+        {
+            Mode = RandomFrameMode.TcpStreamIPv4,
+            FrameCount = 0,
+            Seed = 42,
+            TimestampInterval = (long.MaxValue / 23) + 1,
+            TcpStreamOptions = tcp,
+        };
+        await Assert.That(() => new RandomFrameSource(overflowOptions)).Throws<ArgumentOutOfRangeException>();
     }
 }

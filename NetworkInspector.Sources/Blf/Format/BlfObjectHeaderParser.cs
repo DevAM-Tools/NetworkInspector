@@ -192,9 +192,10 @@ internal static class BlfObjectHeaderParser
         int totalObjectSize = (int)totalObjectSizeLong;
         skipDistance = totalObjectSize;
 
-        // Total data needed: block header + log object header
+        // Total data needed: block header + log object header. Reject an underflowed header_size or object_length
+        // below fullHeaderSize so header/magic bytes can never be sliced as frame payload.
         int fullHeaderSize = BlfConstants.BlockHeaderSize + _GetLogObjectHeaderSize(blockHeader.HeaderType);
-        if (data.Length < fullHeaderSize || data.Length < totalObjectSize)
+        if (headerSize < fullHeaderSize || totalObjectSize < fullHeaderSize || data.Length < totalObjectSize)
         {
             return false;
         }

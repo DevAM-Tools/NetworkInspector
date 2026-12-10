@@ -79,13 +79,13 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
     /// <summary>Stored payload bytes of all open datagrams. Owner thread only.</summary>
     private long _BufferedBytes;
 
-    /// <summary>Datagrams successfully reassembled. Volatile so a monitoring thread sees current values; written by the
-    /// owner via Interlocked.</summary>
-    private volatile int _ReassembledCount;
+    /// <summary>Datagrams successfully reassembled. Atomic 64-bit saturating counter so a monitoring thread sees
+    /// current values without 32-bit wrap-around.</summary>
+    private long _ReassembledCount;
 
-    /// <summary>Datagrams dropped because a count or byte limit was reached. Volatile like
+    /// <summary>Datagrams dropped because a count or byte limit was reached. Atomic 64-bit saturating counter like
     /// <see cref="_ReassembledCount"/>.</summary>
-    private volatile int _EvictedCount;
+    private long _EvictedCount;
 
     /// <summary>Initialises a reassembler with validated options.</summary>
     /// <param name="options">The limits and policies; the presets reproduce IPv4 and IPv6.</param>
@@ -161,15 +161,16 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
     /// </summary>
     public long BufferedBytes => _BufferedBytes;
 
-    /// <summary>Total number of datagrams successfully reassembled. Readable from any thread.</summary>
-    public int ReassembledCount => _ReassembledCount;
+    /// <summary>Total number of datagrams successfully reassembled. Readable from any thread; saturates at
+    /// <see cref="long.MaxValue"/>.</summary>
+    public long ReassembledCount => Interlocked.Read(ref _ReassembledCount);
 
     /// <summary>
     /// Total number of open datagrams that were dropped because the count limit or the byte budget was reached. A
     /// diagnostic
-    /// to detect lost reassembly results. Readable from any thread.
+    /// to detect lost reassembly results. Readable from any thread; saturates at <see cref="long.MaxValue"/>.
     /// </summary>
-    public int EvictedCount => _EvictedCount;
+    public long EvictedCount => Interlocked.Read(ref _EvictedCount);
 
     /// <summary>Number of entries in the eviction order. Equals <see cref="PendingCount"/>; exposed so a test can prove
     /// that touches do not grow it.</summary>
@@ -331,7 +332,7 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
                 return FragmentOutcome.Discarded(FragmentDiscardReason.BeyondEnd, flags, evicted);
             }
 
-            Interlocked.Increment(ref _ReassembledCount);
+            _ = Concurrency.SaturatingInterlocked.Increment(ref _ReassembledCount);
             return FragmentOutcome.Complete(flags, evicted, assembled, contributors);
         }
 
@@ -412,8 +413,8 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
         _Head = null;
         _Tail = null;
         _BufferedBytes = 0;
-        Interlocked.Exchange(ref _ReassembledCount, 0);
-        Interlocked.Exchange(ref _EvictedCount, 0);
+        Interlocked.Exchange(ref _ReassembledCount, 0L);
+        Interlocked.Exchange(ref _EvictedCount, 0L);
     }
 
     #endregion
@@ -494,7 +495,7 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
 
         firstEvictedKey ??= victim.Key.ToString();
         _Remove(victim);
-        Interlocked.Increment(ref _EvictedCount);
+        _ = Concurrency.SaturatingInterlocked.Increment(ref _EvictedCount);
         return true;
     }
 

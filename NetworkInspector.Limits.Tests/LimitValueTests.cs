@@ -104,7 +104,7 @@ internal sealed class LimitValueTests
         await Assert.That(LimitValue.Of(7).Equals("7")).IsFalse();
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-VALUE-EDGES")]
     public async Task TheDefaultValueIsAnActiveZeroAndNeverOff()
     {
         // An uninitialized field must fail closed (refuse everything), not open (accept everything).

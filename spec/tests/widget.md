@@ -339,3 +339,137 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
 - **Layer:** integration
 - **Content:** Two agents import two different valid documents at the same moment, a hundred times. After each pair the dashboard holds exactly one of the two layouts, complete, every window shows that one, and widget ids are never reused. Catches a layout mixed from two imports.
 - **State:** active · **Status:** ✅
+
+### TEST-WIDGET-PERSIST-OPT
+
+- **Proves:** REQ-WIDGET-PERSIST-OPT
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Default `CoreBuilder` and `BaseApplicationBuilder` compositions keep layout persistence enabled. Calling
+    `DisableLayoutPersistence()` once or twice on either builder before build turns it off idempotently and exposes that
+    state on `CoreComposition`. Calling `DisableLayoutPersistence()` after `Build()` or `BuildAsync()` throws
+    `InvalidOperationException`. Catches a broken default, non-idempotent opt-out, missing composition state, or
+    post-freeze mutation.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-NO-PERSIST
+
+- **Proves:** REQ-WIDGET-NO-PERSIST
+- **Class:** absence
+- **Layer:** integration
+- **Content:** An application with layout persistence disabled (tested both with plugins off and with plugins enabled)
+    starts in window mode with a manual `TimeProvider` on a settings folder whose `ui-state.json` holds open page `jobs`,
+    a details share, and saved dashboard widgets (a counter at 7, a missing plugin type, and a malformed entry). At
+    start, `jobs` is open, the details share is restored, the dashboard holds the application's default layout (not the
+    stored widgets), zero dashboard restore warnings are emitted, and `dashboard.restoreKept` is never invoked after
+    plugins load. Next, the caller creates a persistent counter widget with value 42 and color 3, moves and resizes it,
+    advances the manual clock past the 1 s save debounce, inspects the close question and `app.exit` dry run, and stops
+    the composition. Dashboard commands schedule no UI state save, both the close question and `app.exit` dry run omit
+    the dashboard layout from the saved list, the written `ui-state.json` preserves the open page and details share with
+    no `"dashboard"` property, and a second start opens with the default dashboard again. Catches leaked widget state on
+    disk, false saved claims, timer-driven dashboard saves, or restored stale layouts.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-NO-MENU
+
+- **Proves:** REQ-WIDGET-NO-MENU
+- **Class:** happy
+- **Layer:** UI
+- **Content:** A test application built with layout persistence disabled starts on a settings folder whose
+    `application/ui.json` holds a pre-existing `ui.layoutImportSize` entry and opens its dashboard in Playwright at
+    1440 × 900 and 390 × 844. Startup emits no warning for the orphan limit entry; the top row shows Add widget and the
+    widget chooser (`2/2`), and renders no dashboard menu button (`data-tool=dash-menu`) and no layout popover
+    (`dash-menu`). The user adds a counter widget, moves it, resizes a divider, picks a palette color, detaches and
+    returns it, and closes it — every live widget action succeeds. Over REST, MCP, and CLI `run`, `commands.search`,
+    `commands.describe`, and `/api/openapi.json` omit `dashboard.export`, `dashboard.import`, `dashboard.importUndo`,
+    `dashboard.restoreKept`, and `dashboard.reset`, and calling each returns `UnknownCommand`. Settings omits
+    `ui.layoutImportSize`, `settings.set` refuses it as unknown, and starting with `--set ui.layoutImportSize=1MiB` fails
+    with exit code 2. Catches a dead menu control, leaked layout commands on any agent surface, orphan limit warnings, or
+    broken live widget interaction.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-DEFAULT-LAYOUT
+
+- **Proves:** REQ-WIDGET-DEFAULT-LAYOUT
+- **Class:** happy
+- **Layer:** integration
+- **Content:** Application A configures its default layout with the typed builder (a persistent counter with share 1.5,
+    color 3, and state value 12, followed by a plain clock with default share and UTC zone) without manual widget IDs or
+    raw JSON. Application B exports a layout document and configures its default layout from that JSON document (tested
+    both with layout persistence enabled and with `DisableLayoutPersistence()` so `ui.layoutImportSize` is unregistered).
+    Application C configures an empty 0-widget default layout. Each starts on a fresh settings folder and shows the exact
+    configured widgets in order with sequential IDs starting at 1, matching shares, colors, docked placement, and typed
+    states (plain widget in JSON document starting with `DefaultState`, raw column with empty `StateJson` resolving to
+    `DefaultStateJson`). Starting an application with a 4-widget default layout under `--set ui.widgets=2` on a fresh
+    folder and after a damaged `ui-state.json` fallback succeeds with all 4 widgets and emits one Warning of source `ui`
+    naming `ui.widgets`, 4, and 2; starting with `--set ui.widgets=off` or restoring a saved `"dashboard"` array
+    (including `[]`) emits no such warning. Mutating default layout configuration on `CoreComposition.Widgets` after
+    `BuildAsync` throws `InvalidOperationException` while plugin `WidgetRegistry.TryAdd` stays allowed. Catches ignored
+    typed defaults, broken document loading without `ui.layoutImportSize`, missing or spurious startup limit warnings,
+    empty-layout crashes, or unguarded post-build mutation.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-DEFAULT-INVALID
+
+- **Proves:** REQ-WIDGET-DEFAULT-LAYOUT
+- **Class:** error
+- **Layer:** unit
+- **Content:** Passing `null` to `DefaultLayout`, `SetDefaultLayout`, or `SetDefaultLayoutDocument` throws
+    `ArgumentNullException` immediately at call entry, and `DashboardLayoutBuilder.Add` throws on null type, non-positive
+    or non-finite share, or out-of-range color eagerly. Composing default layouts is then tested with one invalid case
+    each against a non-existent settings folder: `new DashboardLayout(null!)`, a `null` `DashboardColumn` entry, an
+    unregistered widget type, width share 0, negative, `NaN`, `+Infinity`, and `-Infinity`, palette color 0 and 11,
+    `WidgetPlacement.Detached`, `null` `StateJson`, state JSON violating the widget type's strict schema, persistent
+    state refused by `PersistentWidgetType.Restore`, hand-authored `"state"` or `"stateVersion"` on a plain widget in a
+    layout document, non-positive, non-integer, or unsupported `stateVersion`, a layout document that is invalid JSON,
+    nested over depth 64, has an unknown member, belongs to another application, or has a newer format version, duplicate
+    or non-positive IDs on `DefaultLayout`, and a default layout holding 65 widgets (above the built-in default
+    `ui.widgets` ceiling of 64). Every build-time case refuses `BaseApplicationBuilder.Build`
+    (`InvalidOperationException`) or `CoreBuilder.BuildAsync` (exit code 1) with one sentence naming the invalid entry
+    and reason without creating the settings folder on disk. Catches invalid default layouts silently producing broken
+    dashboards at runtime.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-RESET-LAYOUT
+
+- **Proves:** REQ-WIDGET-RESET-LAYOUT
+- **Class:** happy
+- **Layer:** UI
+- **Content:** Application A without a separate reset layout rearranges its dashboard and resets via UI Reset layout and
+    `dashboard.reset` back to its default layout. Application B configures an initial default layout of two widgets and a
+    separate static reset layout of three widgets (with distinct shares, colors, and states). After an import creates an
+    active `dashboard.importUndo`, the user detaches widget 2 into its own window, opens a widget popup on widget 1, sets
+    its status line, calls `dashboard.reset` without `confirm` (refused with `InvalidState`), and runs `dashboard.reset`
+    with `dryRun=true`: the answer previews the three reset widgets while the dashboard, widget IDs, detached window,
+    popup, and `dashboard.importUndo` stay unchanged. The user then chooses Reset layout in the dashboard menu and
+    confirms: every window shows the three reset widgets with fresh widget IDs greater than all prior IDs (ignoring any
+    incoming IDs on the reset columns), the widget popup is cancelled, old status lines are dropped, the detached window
+    says its widget is gone, and `dashboard.importUndo` answers nothing to undo. Application C uses a dynamic reset
+    provider returning a plugin-provided widget type loaded after startup and, in a second call, an empty 0-widget layout;
+    both apply cleanly. Catches a reset stuck on the startup layout, reused IDs, orphaned popups or undo state, detached
+    windows left stale, or ignored dynamic providers.
+- **State:** active · **Status:** ⬜
+
+### TEST-WIDGET-RESET-INVALID
+
+- **Proves:** REQ-WIDGET-RESET-LAYOUT
+- **Class:** error
+- **Layer:** integration
+- **Content:** First, passing `null` to `SetResetLayout` or `SetResetLayoutDocument` throws `ArgumentNullException`
+    immediately, and mutating reset layout configuration after `Build` or `BuildAsync` throws
+    `InvalidOperationException`. Combining `DisableLayoutPersistence()` with a separate reset layout (static or provider)
+    refuses `BaseApplicationBuilder.Build` (`InvalidOperationException`) and `CoreBuilder.BuildAsync` (exit code 1) with
+    one sentence naming both options without creating the settings folder on disk; an invalid static separate reset
+    layout (unregistered type, invalid share/color/state, detached placement, invalid layout document JSON, or 65 widgets
+    exceeding the built-in ceiling of 64) is likewise refused before touching disk. Second, an application with a dynamic
+    reset provider has a detached widget, an open widget popup, a status line, an active `dashboard.importUndo`, and a
+    selected front widget, and runs `dashboard.reset` (both `confirm=true` and `dryRun=true`) against each failure case:
+    provider returns `null`, `new DashboardLayout(null!)`, a `null` column entry, `null` `StateJson`, an unregistered
+    type, a widget type owned by a disabled plugin, width share 0 or `Infinity`, color 11, detached placement, invalid or
+    `Restore`-refused state, more widgets than live `ui.widgets`, or throws an exception. Exceeding live `ui.widgets`
+    answers `LimitExceeded` with the `ui.widgets` hit sentence; every other failure answers `Failed` with a safe sentence
+    leaking no raw exception message or stack trace and emits one Error to Messages. In every failure case the dashboard,
+    widget IDs, detached window, widget popup, status line, `dashboard.importUndo`, and window focus remain completely
+    unchanged. Catches partial resets, leaked exceptions, disabled-plugin resurrection, or invalid layouts replacing a
+    healthy dashboard.
+- **State:** active · **Status:** ⬜

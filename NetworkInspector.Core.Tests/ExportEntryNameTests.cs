@@ -21,6 +21,7 @@ internal sealed class ExportEntryNameTests
     [Arguments("a-b_c.d")]
     [Arguments("a")]
     [Arguments("a.b.c")]
+    [Property("Card", "TEST-STACK-EXPORT-NAME-VALID")]
     public async Task TryCreateAcceptsAValidName(string text)
     {
         bool created = ExportEntryName.TryCreate(text, out ExportEntryName name, out string? problem);
@@ -61,6 +62,7 @@ internal sealed class ExportEntryNameTests
     [Arguments("com0", "device")]
     [Arguments("a/nul", "device")]
     [Arguments("ä", "contains")]
+    [Property("Card", "TEST-STACK-EXPORT-NAME-HOSTILE")]
     public async Task TryCreateRefusesAnInvalidNameWithTheBrokenRule(string text, string ruleFragment)
     {
         bool created = ExportEntryName.TryCreate(text, out ExportEntryName name, out string? problem);

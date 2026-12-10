@@ -52,7 +52,7 @@ public sealed partial class IPv6Protocol
     /// <param name="reassembled">The completed datagram payload, or <see langword="null"/> when the fragment did not
     /// complete one.</param>
     /// <param name="limitMessage">Loss reported by this admission under its effective settings, or null.</param>
-    private void _RecordDefragEffect(PacketId id, int layerKey, byte[]? reassembled, string? limitMessage) =>
+    private void _RecordDefragEffect(PacketId id, ulong layerKey, byte[]? reassembled, string? limitMessage) =>
         _Effects.Record(id.Value, layerKey, new DefragLayerEffect(reassembled, limitMessage));
 
     /// <summary>
@@ -61,7 +61,7 @@ public sealed partial class IPv6Protocol
     /// </summary>
     /// <param name="id">The packet being replayed.</param>
     /// <param name="layerKey">The IPv6 layer within the packet.</param>
-    private DefragLayerEffect _FindDefragEffect(PacketId id, int layerKey) =>
+    private DefragLayerEffect _FindDefragEffect(PacketId id, ulong layerKey) =>
         _Effects.TryGet(id.Value, layerKey, out DefragLayerEffect effect)
             ? effect
             : default;

@@ -60,7 +60,9 @@
                     <input class="ni-input" type="text" aria-label="@_T.Add" aria-describedby="@_DescribedBy"
                            placeholder="@(Row.Placeholder ?? (_IsPathList ? _T.PathPlaceholder : null))" @bind="_NewItem"
                            @bind:event="oninput" @onkeydown="_OnAddKeyAsync" />
-                    <button type="button" class="ni-button" @onclick="_AddTypedAsync">@_T.Add</button>
+                    <button type="button" class="ni-button" aria-disabled="@(_CanAdd ? null : "true")"
+                            aria-description="@(_CanAdd ? null : _T.EnterValueFirst)"
+                            data-tip="@(_CanAdd ? null : _T.EnterValueFirst)" @onclick="_AddTypedAsync">@_T.Add</button>
                     @foreach (FileBrowserMode mode in PickersOf(Row.PathKind))
                     {
                         FileBrowserMode pickMode = mode;
@@ -93,6 +95,10 @@
                     }
                 </div>
                 break;
+        }
+        @if (_PickNote is not null)
+        {
+            <p class="ni-field-note" data-test="setting-pick-note">@_PickNote</p>
         }
         @foreach (string note in _NetworkNotes)
         {

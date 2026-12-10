@@ -52,30 +52,29 @@ internal sealed class FilterObserverParseDemandTests
     }
 
     [Test]
-    public async Task TheExtractionWatchAcceptsExactlyTheFieldsOfTheOwningProtocolsOfTheObservedFields()
+    public async Task TheExtractionWatchAcceptsExactlyTheObservedFields()
     {
         using Stack stack = FilterTestHelper.BuildStack();
         FilterObserver observer = Filter.Compile("udp.srcport == 53 && ip.ttl > 3", stack, in _Options).Value;
         ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
-        HashSet<ProtocolId> owners =
+        HashSet<int> observed =
         [
-            fields[stack.GetFieldId("udp.srcport")!.Value.Value].ProtocolId,
-            fields[stack.GetFieldId("ip.ttl")!.Value.Value].ProtocolId,
+            stack.GetFieldId("udp.srcport")!.Value.Value,
+            stack.GetFieldId("ip.ttl")!.Value.Value,
         ];
 
-        // The expected set is computed independently of the implementation: every field of an owning protocol, nothing
-        // else.
+        // Accepts is strictly the requested field IDs (zero sibling callbacks); lazy container expansion is precomputed
+        // separately inside FieldWatch.
         FieldWatch watch = observer.ExtractionWatch;
-        List<int> wrong = [];
+        List<int> wrongAccepts = [];
         for (int raw = 0; raw < fields.Length; raw++)
         {
-            bool expected = owners.Contains(fields[raw].ProtocolId);
-            if (watch.Accepts(new FieldId(raw)) != expected)
+            if (watch.Accepts(new FieldId(raw)) != observed.Contains(raw))
             {
-                wrong.Add(raw);
+                wrongAccepts.Add(raw);
             }
         }
 
-        await Assert.That(wrong).IsEmpty();
+        await Assert.That(wrongAccepts).IsEmpty();
     }
 }

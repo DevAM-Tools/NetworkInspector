@@ -19,7 +19,7 @@ directly, and the web host of [NetworkInspector.BaseApp](../NetworkInspector.Bas
 | `MessageHub`, `MessageView`, `MessageEntry`, `MessageCounts` | The message list: equal messages counted on one entry, a ring of `messages.entries` entries, O(1) views and counts |
 | `LogFile` | One file per process start, a writer task behind a bounded queue, rotation at `log.fileSize`, at most `log.files` files |
 | `TextSet`, `TextRegistry`, `LocalText` | Typed texts: English members of a class, translations that override them |
-| `BaseAppLimits` | The 38 limits of a base application and the hit sentence of every base limit |
+| `BaseAppLimits` | The 39 limits of a base application and the hit sentence of every base limit |
 | `CommandDefinition<TParameters, TResult>`, `CommandRegistry`, `CommandCatalog` | Typed commands, registered once and frozen at start; one catalog with JSON schemas |
 | `ICommandRunner`, `CommandResult<T>`, `CommandError`, `CommandLog` | One pipeline for every origin, stable error codes, a ring of the recent submissions |
 | `BaseJson` | The strict JSON options of commands: unknown, duplicate, or missing members are refused |
@@ -227,6 +227,7 @@ start with exit 1. Each family class holds the typed definitions, so code submit
 | `ActionCommands` | `actions.list`: the actions per subject kind with id, English label and tooltip, command, owner (`ActionRegistry`, § Actions) |
 | `UiCommands` | `ui.state`, `ui.pages`, `ui.navigate`, `ui.theme.set`, `ui.language.set`, `ui.scale.set`, `ui.menuCollapsed.set`, `ui.details.resize` |
 | `PopupCommands` | `ui.popup.open`, `ui.popup.answer`, `ui.popup.cancel` |
+| `FileCommands` | `files.list` (paged folder listing), `files.drives` (unpaged permitted Windows drives; empty outside Windows) |
 | `DashboardCommands`, `WidgetCommands` | `dashboard.read`, `.move`, `.resize`, `.reset` (dry run), `.restoreKept`, `.export`, `.import` (dry run), `.importUndo` ([Layout document](#layout-document)); `widget.create`, `.setState`, `.detach`, `.return`, `.close` (dry run) |
 
 Every job answer (`JobItem`, built in one place for list, read, cancel, and remove) carries a status text and a failure reason of
@@ -361,16 +362,22 @@ or a replay) must also lie in `access.agentReadFolders` (reading) or `access.age
 plugins are never restricted. `core.Files` (`AgentFileAccess`, also `BasePluginBuilder.Files`) checks a path:
 `TryCheckRead(path, context.Origin, "paths", out error)` and `TryCheckNetwork(path, permission, out reason)`. Links and
 junctions are resolved before the check, and `..` and a shared name prefix (`allowedX`) never pass. `files.list` lists one
-folder (folders first, then files matching `filter`, paged with a cursor, enforcing `access.networkPaths`); a folder above
-`ui.fileListEntries` answers `LimitExceeded` with the hit sentence, never a cut list.
+folder (folders first, then files matching `filter`, paged with a cursor, with nullable `Modified` timestamps and enforcing
+`access.networkPaths`); a folder above `ui.fileListEntries` answers `LimitExceeded` with the hit sentence, never a cut list.
+`files.drives` takes `{}` and returns an unpaged list of permitted drives sorted by `path` (`path`, lowercase English `kind`,
+nullable `[UntrustedText]` `label`; empty on Linux and macOS), obeying `access.networkPaths` and `access.restrictAgentFiles`
+without ever probing `DriveType.Network` readiness or labels. Both commands and `BasePopups.FileBrowser` answer checks run off
+the calling thread under `ui.fileListTimeout` (default `30 s`, `1 s`–`5 min`, `off` allowed), answering `LimitExceeded` on
+timeout or `Cancelled` on caller cancellation.
 
 Popups (`core.Popups`): `ui.popup.open`, `ui.popup.answer`, and `ui.popup.cancel` change the one shared stack; each entry carries
 its page (`OpenPopup.Page`): the `page` parameter (a visible page), else the open page for origin `ui` and the start page for every
 other origin (`TryOpen` takes the origin of the running command); removing a page cancels its popups. An answer is read
 strictly, checked, and closes the popup, and then the type's answer command runs on its own loop with the answerer's origin (a
-refused run is one Error). `BasePopups.Confirm` and `BasePopups.FileBrowser` (its answer passes `FileBrowserRules` with the
-answerer's origin); `OptionFormType<TResult>` turns setting declarations into a form whose answers get the sentences of the
-Settings page (field key `a.b.c` is the result property `c`).
+refused run is one Error). `BasePopups.Confirm` and `BasePopups.FileBrowser` (refuses `Save` with `MultiSelect` enabled; its
+answer passes `FileBrowserRules` with the answerer's origin, supporting multi-select within one parent folder for `Open` and
+`Folder` while refusing duplicates, multiple roots, and cross-parent paths); `OptionFormType<TResult>` turns setting
+declarations into a form whose answers get the sentences of the Settings page (field key `a.b.c` is the result property `c`).
 
 `core.Profiles` switches the active profile for everybody at once (`profiles.switch`; pending values of the old profile are
 discarded and named), creates (empty or as a copy), renames, and deletes profiles; the active and the last profile cannot be

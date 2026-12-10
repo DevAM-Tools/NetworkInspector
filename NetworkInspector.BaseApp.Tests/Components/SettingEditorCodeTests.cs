@@ -229,4 +229,69 @@ public sealed class SettingEditorCodeTests
         await Assert.That(_En.ScaleShownNote).IsEqualTo("This window shows {0} because it is too narrow for {1}.");
         await Assert.That(_De.ScaleShownNote).IsEqualTo("Dieses Fenster zeigt {0}, weil es für {1} zu schmal ist.");
     }
+
+    [Test]
+    public async Task BrowseParametersEnablesMultiSelectForPathArrayOpenAndFolderOnly()
+    {
+        SettingRow pathArray = _PathRow("plugins.paths", SettingPathKind.FileOrFolder, ["*.dll"], isArray: true);
+        SettingRow singlePath = _PathRow("sample.importFile", SettingPathKind.ExistingFile, ["*.json"], isArray: false);
+
+        FileBrowserParameters arrayOpen = SettingEditor.BrowseParameters(pathArray, FileBrowserMode.Open, null);
+        FileBrowserParameters arrayFolder = SettingEditor.BrowseParameters(pathArray, FileBrowserMode.Folder, null);
+        FileBrowserParameters arraySave = SettingEditor.BrowseParameters(pathArray, FileBrowserMode.Save, null);
+        FileBrowserParameters singleOpen = SettingEditor.BrowseParameters(singlePath, FileBrowserMode.Open, null);
+        FileBrowserParameters singleFolder = SettingEditor.BrowseParameters(singlePath, FileBrowserMode.Folder, null);
+
+        await Assert.That(arrayOpen.MultiSelect).IsTrue();
+        await Assert.That(arrayFolder.MultiSelect).IsTrue();
+        await Assert.That(arraySave.MultiSelect).IsFalse();
+        await Assert.That(singleOpen.MultiSelect).IsFalse();
+        await Assert.That(singleFolder.MultiSelect).IsFalse();
+    }
+
+    [Test]
+    public async Task MergePickedPathsSkipsDuplicatesRefusesAllDuplicateAndValidatesAtomically()
+    {
+        string a = OperatingSystem.IsWindows() ? @"C:\work\alpha" : "/work/alpha";
+        string aSlash = a + Path.DirectorySeparatorChar;
+        string b = OperatingSystem.IsWindows() ? @"C:\work\beta" : "/work/beta";
+        string share = @"\\server\share\x";
+
+        // Mixed new + duplicate (trailing separator variant): adds new and counts skipped.
+        (IReadOnlyList<string>? merged, int skipped, string? refusal) = SettingEditor.MergePickedPaths(
+            [a], [aSlash, b], static _ => null, _En);
+        await Assert.That(refusal).IsNull();
+        await Assert.That(skipped).IsEqualTo(1);
+        await Assert.That(merged).IsEquivalentTo([a, b], CollectionOrdering.Matching);
+        await Assert.That(_En.SkippedDuplicatePaths(1))
+            .IsEqualTo("1 duplicate path was already in the list and skipped.");
+        await Assert.That(_De.SkippedDuplicatePaths(2))
+            .IsEqualTo("2 doppelte Pfade waren bereits in der Liste und wurden übersprungen.");
+
+        // Windows forward-slash vs backslash variant counts as duplicate.
+        if (OperatingSystem.IsWindows())
+        {
+            (IReadOnlyList<string>? slashMerged, int slashSkipped, string? slashRefusal) =
+                SettingEditor.MergePickedPaths(["C:/work/alpha"], [@"C:\work\alpha", b], static _ => null, _En);
+            await Assert.That(slashRefusal).IsNull();
+            await Assert.That(slashSkipped).IsEqualTo(1);
+            await Assert.That(slashMerged).IsEquivalentTo(["C:/work/alpha", b], CollectionOrdering.Matching);
+        }
+
+        // All duplicates: refuses without modifying.
+        (IReadOnlyList<string>? allDupMerged, int allDupSkipped, string? allDupRefusal) =
+            SettingEditor.MergePickedPaths([a], [aSlash], static _ => null, _En);
+        await Assert.That(allDupMerged).IsNull();
+        await Assert.That(allDupSkipped).IsEqualTo(1);
+        await Assert.That(allDupRefusal).IsNotNull();
+
+        // Any network violation in the batch refuses atomically without adding the valid path.
+        (IReadOnlyList<string>? netMerged, int netSkipped, string? netRefusal) = SettingEditor.MergePickedPaths(
+            [a], [b, share],
+            path => string.Equals(path, share, StringComparison.Ordinal) ? "Network path refused." : null,
+            _En);
+        await Assert.That(netMerged).IsNull();
+        await Assert.That(netSkipped).IsEqualTo(0);
+        await Assert.That(netRefusal).IsEqualTo("Network path refused.");
+    }
 }

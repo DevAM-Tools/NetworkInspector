@@ -15,5 +15,5 @@ internal static class Program
     /// <see cref="ExitCode"/>).</summary>
     /// <param name="args">The command line arguments.</param>
     /// <returns>The exit code.</returns>
-    internal static Task<int> Main(string[] args) => CliEntry.RunAsync(args);
+    internal static Task<int> Main(string[] args) => CliEntry.RunAsync(args, typeof(Program).Assembly);
 }

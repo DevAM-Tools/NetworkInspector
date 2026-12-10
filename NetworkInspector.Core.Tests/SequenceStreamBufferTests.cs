@@ -148,6 +148,7 @@ internal sealed class SequenceStreamBufferTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-REBASE-ABOVE")]
     public async Task DescendingSegmentsStopRebasingAtTheLimit()
     {
         SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = 100_000, MaxRebases = 8 });
@@ -170,6 +171,7 @@ internal sealed class SequenceStreamBufferTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-SBUF-ABOVE")]
     public async Task AnOversizeSegmentIsRefusedByTheBufferLimitAndNamesIt()
     {
         SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = 4 });
@@ -181,6 +183,7 @@ internal sealed class SequenceStreamBufferTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-REBASE-OFF")]
     public async Task ASwitchedOffRebaseLimitAllowsEveryRebase()
     {
         // A switched-off limit reaches the buffer as the largest int (WithLimits does this for the live holder).
@@ -245,6 +248,7 @@ internal sealed class SequenceStreamBufferTests
     }
 
     [Test]
+    [Property("Card", "TEST-REASSEMBLY-STREAM-ORDER")]
     public async Task HeldSegmentsAreOrderedAcrossTheSequenceWrap()
     {
         // Serial-number order: 0x00000002 comes after 0xFFFFFFFE, so the held list must not sort by plain value.

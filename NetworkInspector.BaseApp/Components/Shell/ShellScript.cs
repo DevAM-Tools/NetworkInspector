@@ -58,6 +58,24 @@ internal sealed class ShellScript(IJSRuntime js) : IAsyncDisposable
     /// </remarks>
     internal ValueTask FillScaleNotesAsync() => _CallAsync("fillScaleNotes");
 
+    /// <summary>Whether the browser reports <c>(pointer: coarse)</c> (<c>isCoarsePointer()</c>).</summary>
+    /// <returns><see langword="true"/> on coarse-pointer (touch) contexts; <see langword="false"/> otherwise or when
+    /// the circuit ended.</returns>
+    internal async ValueTask<bool> IsCoarsePointerAsync()
+    {
+        try
+        {
+            IJSObjectReference module = await _ModuleAsync().ConfigureAwait(true);
+            return await module.InvokeAsync<bool>("isCoarsePointer").ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Sets the note that ends a tooltip cut at its bound (<c>setTipNote(text)</c>, written into
     /// <c>data-more</c> of the
     /// window's tooltip element); until the first call the tooltip ends a cut text with <c>…</c> alone.</summary>

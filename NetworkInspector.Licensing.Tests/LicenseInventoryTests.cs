@@ -70,7 +70,7 @@ internal sealed class LicenseInventoryTests
             ["Component/Alpha/0.9", "Component/Alpha/1.0", "Component/Zeta/1.0", "Runtime/Alpha/1.0"], CollectionOrdering.Matching);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LICENSING-ENTRY-MODEL")]
     [Arguments("name", 256, true)]
     [Arguments("name", 257, false)]
     [Arguments("name", 0, false)]
@@ -194,6 +194,47 @@ internal sealed class LicenseInventoryTests
     }
 
     [Test]
+    public async Task NoticesTextIsDeterministicUtf8LfWithoutBom()
+    {
+        LicenseEntry first = _Entry("Alpha", kind: LicenseEntryKind.Application) with
+        {
+            Text = "Line 1  \r\nLine 2\t\r\n\r\n",
+            Link = "https://example.org/alpha",
+            RequiredBy = null,
+        };
+        LicenseEntry second = _Entry("Beta", kind: LicenseEntryKind.Component) with
+        {
+            Text = "Beta text",
+            Link = null,
+            RequiredBy = "Alpha",
+        };
+        LicenseInventory a = new([first, second]);
+        LicenseInventory b = new([second, first]);
+
+        string emptyText = LicenseInventory.Empty.FormatNoticesText();
+        string textA = a.FormatNoticesText();
+        string textB = b.FormatNoticesText();
+        using MemoryStream stream = new();
+        a.WriteNoticesText(stream);
+        byte[] bytes = stream.ToArray();
+
+        await Assert.That(LicenseInventory.NoticesFileName).IsEqualTo("THIRD-PARTY-NOTICES.txt");
+        await Assert.That(emptyText).Contains("Entries: 0\n");
+        await Assert.That(emptyText).DoesNotContain("=====");
+        await Assert.That(textB).IsEqualTo(textA);
+        await Assert.That(textA).DoesNotContain("\r");
+        await Assert.That(textA).Contains("Inventory hash: sha256 " + LicenseHash.Compute(a.Entries));
+        await Assert.That(textA).Contains("Entries: 2\n");
+        await Assert.That(textA).Contains("Alpha 1.0 (application)\n");
+        await Assert.That(textA).Contains("Link: https://example.org/alpha\n");
+        await Assert.That(textA).Contains("Required by: Alpha\n");
+        await Assert.That(textA).Contains("Line 1\nLine 2\n");
+        await Assert.That(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF).IsFalse();
+        await Assert.That(Encoding.UTF8.GetString(bytes)).IsEqualTo(textA);
+        await Assert.That(() => a.WriteNoticesText(null!)).Throws<ArgumentNullException>();
+    }
+
+    [Test]
     public async Task TheKindNamesAreCamelCaseInJson()
     {
         string json = Encoding.UTF8.GetString(_Json(new LicenseInventory([
@@ -212,7 +253,7 @@ internal sealed class LicenseInventoryTests
 
     #region Reading
 
-    [Test]
+    [Test, Property("Card", "TEST-LICENSING-JSON-CODEC")]
     [Arguments(true)]
     [Arguments(false)]
     public async Task TryReadAtTheSizeBoundAcceptsAndOneByteMoreRefuses(bool seekable)
@@ -267,35 +308,11 @@ internal sealed class LicenseInventoryTests
     }
 
     [Test]
-    public async Task AReadFailureReturnsEveryRentalAfterGrowth()
+    public async Task AReadFailurePropagatesIoExceptionAfterGrowth()
     {
-        CountingPool pool = new();
         using FailingReadStream stream = new();
-        await Assert.That(() => LicenseInventory.TryReadBounded(stream, 200_000, pool, out _, out _))
+        await Assert.That(() => LicenseInventory.TryRead(stream, 200_000, out _, out _))
             .Throws<IOException>();
-        await Assert.That(pool.Rentals).IsEqualTo(2);
-        await Assert.That(pool.Outstanding.Count).IsEqualTo(0);
-    }
-
-    private sealed class CountingPool : System.Buffers.ArrayPool<byte>
-    {
-        internal int Rentals { get; private set; }
-        internal HashSet<byte[]> Outstanding { get; } = [];
-        public override byte[] Rent(int minimumLength)
-        {
-            byte[] buffer = new byte[minimumLength];
-            Outstanding.Add(buffer);
-            Rentals++;
-            return buffer;
-        }
-
-        public override void Return(byte[] array, bool clearArray = false)
-        {
-            if (!Outstanding.Remove(array))
-            {
-                throw new InvalidOperationException("Unexpected return.");
-            }
-        }
     }
 
     private sealed class FailingReadStream : MemoryStream
@@ -396,21 +413,13 @@ internal sealed class LicenseInventoryTests
     }
 
     [Test]
-    public async Task TryReadRefusesDeepNestingAndTheOptionsBoundTheDepthAtEight()
+    public async Task TryReadRefusesDeepNesting()
     {
-        // The schema refuses nesting by type before a reader reaches the depth bound, so the bound itself is checked on
-        // the options.
         string deep = new string('[', 10) + new string(']', 10);
         bool read = _TryRead("{\"formatVersion\":1,\"entries\":" + deep + "}", out _, out string? problem);
-        System.Text.Json.JsonSerializerOptions options = LicenseJsonContext.Default.Options;
 
         await Assert.That(read).IsFalse();
         await Assert.That(problem!).StartsWith("The license inventory is not valid JSON: ");
-        await Assert.That(options.MaxDepth).IsEqualTo(8);
-        await Assert.That(options.UnmappedMemberHandling).IsEqualTo(System.Text.Json.Serialization
-            .JsonUnmappedMemberHandling.Disallow);
-        await Assert.That(options.RespectNullableAnnotations).IsTrue();
-        await Assert.That(options.RespectRequiredConstructorParameters).IsTrue();
     }
 
     [Test]
@@ -434,6 +443,167 @@ internal sealed class LicenseInventoryTests
         await Assert.That(problem).IsEqualTo("The assembly System.Private.CoreLib has no embedded license inventory.");
         await Assert.That(() => LicenseInventory.TryReadEmbedded(null!, 1, out _, out _))
             .Throws<ArgumentNullException>();
+        await Assert.That(() => LicenseInventory.TryReadEmbedded(typeof(object).Assembly, 0, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-ENTRY-MODEL")]
+    public async Task ValidationRefusesWhitespaceOnlyControlBidiAndUnsafeLinks()
+    {
+        LicenseEntry[] badEntries =
+        [
+            _Entry() with { Name = "   \t  " },
+            _Entry() with { Name = "Lib\u001B[31m" },
+            _Entry() with { Name = "Lib\u202Eevil" },
+            _Entry() with { Name = "Lib\u2028line" },
+            _Entry() with { Name = "Lib\uD800" },
+            _Entry() with { Version = " \u0007 " },
+            _Entry() with { License = "MIT\nFAKE" },
+            _Entry() with { Holder = "Holder\u2066bidi" },
+            _Entry() with { Text = "  \r\n\t  " },
+            _Entry() with { Text = "Valid\u001B[31mtext" },
+            _Entry() with { Text = "Valid\u202Etext" },
+            _Entry() with { Text = "Valid\uD800text" },
+            _Entry() with { Link = " https://example.org/lib " },
+            _Entry() with { Link = "https://user:pass@example.org/lib" },
+            _Entry() with { Link = "https://@example.org/lib" },
+            _Entry() with { Link = "https:///no-host" },
+            _Entry() with { Link = "https://example.org/\u202Epath" },
+            _Entry() with { RequiredBy = "   " },
+            _Entry() with { RequiredBy = "Dep\u0000" },
+        ];
+
+        foreach (LicenseEntry candidate in badEntries)
+        {
+            bool created = LicenseInventory.TryCreate([candidate], out LicenseInventory? inventory,
+                out string? problem);
+            await Assert.That(created).IsFalse();
+            await Assert.That(inventory).IsNull();
+            await Assert.That(problem).IsNotNull();
+        }
+    }
+
+    [Test]
+    public async Task ValidationAllowsCrLfTabInTextAndCountsUnicodeScalars()
+    {
+        string emoji256 = string.Concat(Enumerable.Repeat("\uD83D\uDE00", 256));
+        string emoji257 = emoji256 + "\uD83D\uDE00";
+
+        bool exact = LicenseInventory.TryCreate([_Entry(name: emoji256) with { Text = "Line 1\r\n\tLine 2\n" }],
+            out LicenseInventory? accepted, out string? problem);
+        bool tooLong = LicenseInventory.TryCreate([_Entry(name: emoji257)], out _, out string? overflow);
+
+        await Assert.That(exact).IsTrue().Because(problem ?? string.Empty);
+        await Assert.That(accepted!.Entries.Count).IsEqualTo(1);
+        await Assert.That(tooLong).IsFalse();
+        await Assert.That(overflow!).StartsWith("Entry 0: name ");
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-JSON-CODEC")]
+    public async Task TryReadSanitizesAndCapsUntrustedJsonErrors()
+    {
+        string evilKey = "k" + new string('a', 300) + "\\u001b[31m\\u202e";
+        string json = "{\"formatVersion\":1,\"entries\":[" + _EntryJson(",\"" + evilKey + "\":1") + "]}";
+
+        bool read = _TryRead(json, out _, out string? problem);
+
+        await Assert.That(read).IsFalse();
+        await Assert.That(problem!).StartsWith("The license inventory is not valid JSON: ");
+        string detail = problem!["The license inventory is not valid JSON: ".Length..];
+        await Assert.That(detail.EnumerateRunes().Count()).IsLessThanOrEqualTo(200);
+        await Assert.That(detail).EndsWith("…");
+        await Assert.That(detail).DoesNotContain("\u001B");
+        await Assert.That(detail).DoesNotContain("\u202E");
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-JSON-CODEC")]
+    public async Task TryReadRefusesUtf8BomDuplicateKeysAndFloatFormatVersion()
+    {
+        byte[] valid = _Json(new LicenseInventory([_Entry()]));
+        byte[] withBom = [0xEF, 0xBB, 0xBF, .. valid];
+        using MemoryStream bomStream = new(withBom);
+
+        bool bomRead = LicenseInventory.TryRead(bomStream, 1_000_000, out _, out string? bomProblem);
+        bool dupRoot = _TryRead("{\"formatVersion\":1,\"formatVersion\":1,\"entries\":[]}", out _,
+            out string? dupRootProblem);
+        bool dupEntry = _TryRead("{\"formatVersion\":1,\"entries\":[" + _EntryJson(",\"name\":\"Other\"") + "]}",
+            out _, out string? dupEntryProblem);
+        bool floatVer = _TryRead("{\"formatVersion\":1.0,\"entries\":[]}", out _, out string? floatProblem);
+
+        await Assert.That(bomRead).IsFalse();
+        await Assert.That(bomProblem!).Contains("byte order mark");
+        await Assert.That(dupRoot).IsFalse();
+        await Assert.That(dupRootProblem!).Contains("duplicate property");
+        await Assert.That(dupEntry).IsFalse();
+        await Assert.That(dupEntryProblem!).Contains("duplicate property");
+        await Assert.That(floatVer).IsFalse();
+        await Assert.That(floatProblem!).Contains("integer");
+
+        // Unpaired surrogates and invalid raw UTF-8 bytes in property names must return false cleanly (never throw).
+        bool highSurr = _TryRead("{\"\\uD800\":1}", out _, out string? highProblem);
+        bool lowSurr = _TryRead("{\"\\uDC00\":1}", out _, out string? lowProblem);
+        using MemoryStream invalidUtf8Stream = new([
+            (byte)'{', (byte)'"', 0xFF, (byte)'"', (byte)':', (byte)'1', (byte)'}',
+        ]);
+        bool badUtf8 = LicenseInventory.TryRead(invalidUtf8Stream, 1_000, out _, out string? badUtf8Problem);
+
+        await Assert.That(highSurr).IsFalse();
+        await Assert.That(highProblem!).StartsWith("The license inventory is not valid JSON: ");
+        await Assert.That(lowSurr).IsFalse();
+        await Assert.That(lowProblem!).StartsWith("The license inventory is not valid JSON: ");
+        await Assert.That(badUtf8).IsFalse();
+        await Assert.That(badUtf8Problem!).StartsWith("The license inventory is not valid JSON: ");
+    }
+
+    [Test]
+    public async Task CanonicalOrderMatchesUtf8ScalarOrderAcrossPlanes()
+    {
+        // U+E000 (BMP private use) must sort BEFORE U+1F600 (supplementary plane) in UTF-8 scalar order,
+        // even though UTF-16 code units order 0xD83D before 0xE000.
+        LicenseInventory inventory = new([_Entry("\uD83D\uDE00"), _Entry("\uE000")]);
+
+        await Assert.That(inventory.Entries.Select(static entry => entry.Name))
+            .IsEquivalentTo(["\uE000", "\uD83D\uDE00"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task TryCreateSummaryEntriesByKindAndFilterWork()
+    {
+        LicenseEntry app = _Entry("MyApp", "2.0.0", LicenseEntryKind.Application) with
+        {
+            License = "MIT",
+            Holder = "Copyright (c) DevAM",
+        };
+        LicenseEntry compA = _Entry("Alpha", "1.0.0", LicenseEntryKind.Component) with
+        {
+            License = "Apache-2.0",
+            Holder = "Alpha Corp",
+            RequiredBy = "MyApp",
+        };
+        LicenseEntry compB = _Entry("Beta", "1.2.0", LicenseEntryKind.Component) with
+        {
+            License = "MIT",
+            Holder = "Beta Org",
+            Text = "SecretWordOnlyInText",
+        };
+
+        bool created = LicenseInventory.TryCreate([compB, app, compA], out LicenseInventory? inventory,
+            out string? problem);
+
+        await Assert.That(created).IsTrue().Because(problem ?? string.Empty);
+        long defaultLimit = LicenseInventory.DefaultMaxInventoryBytes;
+        await Assert.That(defaultLimit).IsEqualTo(16L * 1024 * 1024);
+        await Assert.That(inventory!.Summary()).IsEquivalentTo(
+            [new LicenseSummaryItem("MIT", 2), new LicenseSummaryItem("Apache-2.0", 1)],
+            CollectionOrdering.Matching);
+        await Assert.That(inventory.EntriesByKind(LicenseEntryKind.Component).Select(static entry => entry.Name))
+            .IsEquivalentTo(["Alpha", "Beta"], CollectionOrdering.Matching);
+        await Assert.That(inventory.Filter("  ").Count).IsEqualTo(3);
+        await Assert.That(inventory.Filter("apache").Select(static entry => entry.Name))
+            .IsEquivalentTo(["Alpha"], CollectionOrdering.Matching);
+        await Assert.That(inventory.Filter("myapp").Select(static entry => entry.Name))
+            .IsEquivalentTo(["MyApp", "Alpha"], CollectionOrdering.Matching);
+        await Assert.That(inventory.Filter("SecretWordOnlyInText")).IsEmpty();
     }
 
     #endregion

@@ -164,6 +164,14 @@ Cards that prove the license inventory at build, the hash, the acceptance marker
     reachable. Catches a box of unstructured text lines and a popup that differs from About.
 - **State:** active · **Status:** ✅
 
+### TEST-LICENSE-POPUP-FILL
+
+- **Proves:** REQ-LICENSE-POPUP-FILL
+- **Class:** boundary
+- **Layer:** UI
+- **Content:** At 390 × 844 and at 320 × 568 the license popup fills the full viewport width and height without outer margin, scrolling down moves the popup header while Accept stays visible in the viewport, and typing `avalonia` into the popup filter narrows the list with its match count. At 1440 × 900 and at 3840 × 2160 the popup fills the window less its narrow margin, displays the aligned multi-column table with headings, and bounds opened license text blocks to reading width without horizontal scroll. Catches a fixed narrow popup column on wide monitors, wasted outer padding on phones, and missing search before acceptance.
+- **State:** active · **Status:** ✅
+
 ### TEST-LICENSE-PAGE
 
 - **Proves:** REQ-LICENSE-LIST
@@ -189,7 +197,15 @@ Cards that prove the license inventory at build, the hash, the acceptance marker
 - **Proves:** REQ-LICENSE-LIST
 - **Class:** boundary
 - **Layer:** UI
-- **Content:** At 390 × 844 and at 320 × 568, in the popup and on About, `Avalonia.Controls.WebView` stands in full as the title of its card, with its version, license, and holder named below it in at most two more lines; no card is taller than three lines until opened; the page does not scroll sideways. Catches names cut on a phone and a card of one label per line.
+- **Content:** At 390 × 844 and at 320 × 568, in the popup and on About, `Avalonia.Controls.WebView` stands in full as the title of its card, with its version, license, and holder named below it; the heading row takes no visual height; the page does not scroll sideways. Catches names cut on a phone or a table leaking sideways below its minimum width.
+- **State:** active · **Status:** ✅
+
+### TEST-LICENSE-CARD-FULL
+
+- **Proves:** REQ-LICENSE-CARD-FULL
+- **Class:** boundary
+- **Layer:** UI
+- **Content:** At 390 × 844 and at 320 × 568, in the popup and on About, every card places its link at the end of the name's line, shows version, license, and copyright holder completely below the name without truncation or ellipsis, keeps each fact line only as high as its wrapped text, and wraps a dotted package name after a dot before breaking inside a word. Catches truncated holders, versions, or licenses on phones, inflated row heights, and mid-word breaks on dotted names.
 - **State:** active · **Status:** ✅
 
 ### TEST-LICENSE-PAGE-ODD-VALUES

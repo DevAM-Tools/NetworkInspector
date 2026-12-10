@@ -865,3 +865,19 @@ Cards that prove the shell, its look, and the shared UI building blocks; design 
 - **Layer:** UI
 - **Content:** On the sample Gallery page, `File ▸ New counter` carries `aria-description` and shows its tooltip on hover, keyboard focus, and touch long press (without opening the popup on long press); `File ▸ Export counters` is marked `aria-disabled="true"`, carries its disabled reason as `aria-description` and tooltip, and runs nothing when clicked. Catches menu bar entries lacking tooltips or disabled state.
 - **State:** active · **Status:** ✅
+
+### TEST-UI-PRESS-FEEDBACK
+
+- **Proves:** REQ-UI-PRESS-FEEDBACK
+- **Class:** happy
+- **Layer:** UI
+- **Content:** In both dark and light themes, an automated UI check inspects enabled base controls (text button, primary button including file-browser Choose, destructive button, icon button, link button, switch, menu and drawer entries, rail entry, `VirtualList` selectable row, and file-browser row) at rest, under hover, and under active press: hover differs in computed background, border, or foreground color from rest, active press differs from both rest and hover, `transition-duration` equals `0s`, every pressed color token is verified in `StyleValues.ContrastPairs`, and `aria-disabled="true"` controls keep identical computed colors across rest, hover, and press. Catches missing active feedback, unrequested transition delays, primary-class mismatches, and disabled controls reacting to pointer input.
+- **State:** active · **Status:** ✅
+
+### TEST-UI-NO-SILENT-NOOP
+
+- **Proves:** REQ-UI-NO-SILENT-NOOP
+- **Class:** error
+- **Layer:** UI
+- **Content:** In English and German, a UI check visits the file browser when no parent level exists (drives view on Windows, `/` on Linux/macOS) and with no selection / empty save name, and visits Settings with an empty list-add input, multi-item list boundary rows, unedited Apply/Discard, and already-expanded/collapsed groups: Up at top level, Choose without a valid target, Add with empty text, Move up on the first row, Move down on the last row, and already-satisfied Apply/Discard/Expand all/Collapse all each carry `aria-disabled="true"`, display muted disabled styling, expose a non-empty localized reason in both their rendered tooltip (`#ni-tip`) and `aria-description`, and leave state unchanged when activated. Catches controls that look clickable while silently doing nothing or lack localized disabled explanations.
+- **State:** active · **Status:** ✅

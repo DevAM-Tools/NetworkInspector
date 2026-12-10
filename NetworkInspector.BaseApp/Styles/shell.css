@@ -169,10 +169,16 @@ html, body {
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  transition: none;
 }
 
-.ni-menubar-item:hover, .ni-menubar-item[aria-expanded="true"] {
+.ni-menubar-item:hover:where(:not([aria-disabled="true"])),
+.ni-menubar-item[aria-expanded="true"] {
   background: var(--hover);
+}
+
+.ni-menubar-item:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-app-menu-button {
@@ -191,10 +197,16 @@ html, body {
   font-weight: var(--weight-strong);
   text-align: start;
   cursor: pointer;
+  transition: none;
 }
 
-.ni-app-menu-button:hover, .ni-app-menu-button[aria-expanded="true"] {
+.ni-app-menu-button:hover:where(:not([aria-disabled="true"])),
+.ni-app-menu-button[aria-expanded="true"] {
   background: var(--hover);
+}
+
+.ni-app-menu-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-app-menu-name {
@@ -285,10 +297,17 @@ html, body {
   color: var(--text);
   text-align: start;
   cursor: pointer;
+  transition: none;
 }
 
-.ni-menu-item:hover, .ni-menu-item:focus-visible, .ni-menu-item[aria-expanded="true"] {
+.ni-menu-item:hover:where(:not([aria-disabled="true"])),
+.ni-menu-item:focus-visible:where(:not([aria-disabled="true"])),
+.ni-menu-item[aria-expanded="true"] {
   background: var(--hover);
+}
+
+.ni-menu-item:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-menu-check {
@@ -418,10 +437,15 @@ html, body {
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition: none;
 }
 
-.ni-rail-exit-button:hover {
+.ni-rail-exit-button:hover:where(:not([aria-disabled="true"])) {
   background: var(--hover);
+}
+
+.ni-rail-exit-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-rail-exit-label {
@@ -474,16 +498,29 @@ html, body {
   border-radius: var(--radius-5);
   color: var(--text);
   text-decoration: none;
+  transition: none;
 }
 
-.ni-menu-entry:hover {
+.ni-menu-entry:hover:where(:not([aria-disabled="true"], [aria-current="page"])) {
   background: var(--hover);
+}
+
+.ni-menu-entry:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-menu-entry[aria-current="page"] {
   border-left-color: var(--accent);
   background: var(--sel-bg);
   color: var(--sel-fg);
+}
+
+.ni-menu-entry[aria-current="page"]:hover:where(:not([aria-disabled="true"])) {
+  background: var(--accent-hover);
+}
+
+.ni-menu-entry[aria-current="page"]:active:where(:not([aria-disabled="true"])) {
+  background: var(--accent-active);
 }
 
 .ni-menu-entry[aria-disabled="true"] {

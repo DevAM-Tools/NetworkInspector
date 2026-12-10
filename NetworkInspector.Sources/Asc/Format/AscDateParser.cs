@@ -90,10 +90,32 @@ internal static class AscDateParser
             return _CivilToUnixNanos(parsed, dateTimeZone);
         }
 
-        // Fallback 1: try general parsing with invariant culture (accepts forms the explicit list lacks). Invariant, so
-        // the result never depends on the host's CurrentCulture.
-        if (DateTime.TryParse(dateString, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out DateTime fallback))
+        // Fallback 1: check explicit ISO/RFC offset strings via DateTimeOffset (never leaking host local timezone),
+        // then fall back to zone-less civil parsing with invariant culture.
+        if ((dateString.Contains('Z', StringComparison.OrdinalIgnoreCase)
+                || dateString.Contains('+', StringComparison.Ordinal)
+                || _HasTrailingOffsetSign(dateString))
+            && DateTimeOffset.TryParse(
+                dateString,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTimeOffset offsetParsed))
+        {
+            long offsetTicks = offsetParsed.UtcDateTime.Ticks - DateTime.UnixEpoch.Ticks;
+            if (offsetTicks > long.MaxValue / 100L || offsetTicks < long.MinValue / 100L)
+            {
+                return 0;
+            }
+
+            return offsetTicks * 100L;
+        }
+
+        if (DateTime.TryParse(
+                dateString,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.NoCurrentDateDefault,
+                out DateTime fallback)
+            && fallback.Year >= 1970)
         {
             return _CivilToUnixNanos(fallback, dateTimeZone);
         }
@@ -145,8 +167,8 @@ internal static class AscDateParser
     /// </summary>
     private static string _NormalizeVectorDateTokens(string dateString)
     {
-        // Splitting on blanks also collapses runs of blanks to one, so the output has single spaces between tokens.
-        string[] parts = dateString.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Splitting on spaces and tabs collapses runs of blanks to one, so the output has single spaces between tokens.
+        string[] parts = dateString.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         for (int i = 0; i < parts.Length; i++)
         {
             parts[i] = parts[i] switch
@@ -157,7 +179,7 @@ internal static class AscDateParser
                 "Fre" or "fre" => "Fri",
                 "Sam" or "sam" => "Sat",
                 "Son" or "son" => "Sun",
-                "Mär" or "mär" => "Mar",
+                "Mär" or "mär" or "Mrz" or "mrz" or "MÃ¤r" or "mÃ¤r" => "Mar",
                 "Mai" or "mai" => "May",
                 "Okt" or "okt" => "Oct",
                 "Dez" or "dez" => "Dec",
@@ -168,5 +190,19 @@ internal static class AscDateParser
         }
 
         return string.Join(' ', parts);
+    }
+
+    private static bool _HasTrailingOffsetSign(string text)
+    {
+        int tIdx = text.IndexOf('T', StringComparison.OrdinalIgnoreCase);
+        int colonIdx = text.LastIndexOf(':');
+        if (colonIdx <= 0)
+        {
+            return false;
+        }
+
+        int searchFrom = tIdx >= 0 ? tIdx + 1 : 0;
+        int dashIdx = text.LastIndexOf('-');
+        return dashIdx > searchFrom && dashIdx < colonIdx;
     }
 }

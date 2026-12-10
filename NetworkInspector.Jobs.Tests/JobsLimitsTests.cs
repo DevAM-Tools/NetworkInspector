@@ -14,15 +14,27 @@ internal sealed class JobsLimitsTests
         IReadOnlyList<LimitCatalogProblem> problems = LimitCatalog.Check(JobsLimits.All);
 
         await Assert.That(problems).IsEmpty();
-        await Assert.That(JobsLimits.All.Select(definition => definition.Key)).IsEquivalentTo(["jobs.endedKept", "jobs.stopWait"]);
+        await Assert.That(JobsLimits.All.Select(definition => definition.Key))
+            .IsEquivalentTo(["jobs.maxActive", "jobs.maxQueued", "jobs.endedKept", "jobs.stopWait", "jobs.textLength"]);
     }
 
     [Test]
     public async Task TheDefaultsAndRangesAreTheAgreedValues()
     {
+        LimitDefinition maxActive = JobsLimits.MaxActive;
+        LimitDefinition maxQueued = JobsLimits.MaxQueued;
         LimitDefinition endedKept = JobsLimits.EndedKept;
         LimitDefinition stopWait = JobsLimits.StopWait;
+        LimitDefinition textLength = JobsLimits.TextLength;
 
+        await Assert.That(maxActive.Default).IsEqualTo(128L);
+        await Assert.That(maxActive.Minimum).IsEqualTo(1L);
+        await Assert.That(maxActive.Maximum).IsEqualTo(10_000L);
+        await Assert.That(maxActive.AllowOff).IsTrue();
+        await Assert.That(maxQueued.Default).IsEqualTo(1_000L);
+        await Assert.That(maxQueued.Minimum).IsEqualTo(0L);
+        await Assert.That(maxQueued.Maximum).IsEqualTo(1_000_000L);
+        await Assert.That(maxQueued.AllowOff).IsTrue();
         await Assert.That(endedKept.Default).IsEqualTo(1_000L);
         await Assert.That(endedKept.Minimum).IsEqualTo(1L);
         await Assert.That(endedKept.Maximum).IsEqualTo(1_000_000L);
@@ -31,6 +43,10 @@ internal sealed class JobsLimitsTests
         await Assert.That(stopWait.Minimum).IsEqualTo(1_000L);
         await Assert.That(stopWait.Maximum).IsEqualTo(3_600_000L);
         await Assert.That(stopWait.AllowOff).IsTrue();
+        await Assert.That(textLength.Default).IsEqualTo(2_000L);
+        await Assert.That(textLength.Minimum).IsEqualTo(100L);
+        await Assert.That(textLength.Maximum).IsEqualTo(1_000_000L);
+        await Assert.That(textLength.AllowOff).IsTrue();
     }
 
     #endregion

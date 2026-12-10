@@ -276,11 +276,11 @@ internal sealed class TcpReassemblyE2ETests
         public string UiName => "Layer Key Probe";
 
         /// <summary>Layer key from the most recent <see cref="Parse"/> call.</summary>
-        public int LastLayerKey { get; private set; }
+        public ulong LastLayerKey { get; private set; }
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            if (!parentField.TryGetEffectLayerKey(data, out int layerKey))
+            if (!parentField.TryGetEffectLayerKey(data, out ulong layerKey))
             {
                 return NetworkInspector.Core.Errors.ParseError.Custom(Name, "Parse data is not a slice of this packet's buffers.");
             }
@@ -373,12 +373,12 @@ internal sealed class TcpReassemblyE2ETests
 
         Packet completing = firstParsed[^1];
         await ProtocolTestHelper.AssertFieldNotPresent(stack, completing, "packet.error").ConfigureAwait(false);
-        int ingestKey = probe.LastLayerKey;
+        ulong ingestKey = probe.LastLayerKey;
 
         Packet reparse = ProtocolTestHelper.ParseFrame(
             stack, frames[^1], frames.Length - 1, Timestamp.FromSecs(frames.Length - 1));
         await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "packet.error").ConfigureAwait(false);
-        int replayKey = probe.LastLayerKey;
+        ulong replayKey = probe.LastLayerKey;
 
         await Assert.That(replayKey).IsEqualTo(ingestKey);
     }

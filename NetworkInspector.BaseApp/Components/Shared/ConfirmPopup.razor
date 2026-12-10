@@ -8,7 +8,7 @@
     }
     <div class="ni-dialog-buttons">
         <button type="button" class="ni-button" data-autofocus data-test="confirm-cancel" @onclick="CancelAsync">@Parameters.CancelLabel</button>
-        <button type="button" class="ni-button @(Parameters.Destructive ? "ni-destructive-fill" : "ni-primary")" data-test="confirm-ok"
+        <button type="button" class="ni-button @(Parameters.Destructive ? "ni-destructive-fill" : "ni-button-primary")" data-test="confirm-ok"
                 aria-describedby="@(Parameters.Destructive ? _HintId : null)" @onclick="_ConfirmAsync">@Parameters.ConfirmLabel</button>
     </div>
     @if (Parameters.Destructive)

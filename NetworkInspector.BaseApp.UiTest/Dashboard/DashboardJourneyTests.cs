@@ -79,6 +79,86 @@ public sealed class DashboardJourneyTests : JourneyTest
         await Assert.That(coarse[0] >= 40 && coarse[1] >= 40).IsTrue().Because(string.Join('×', coarse));
     }
 
+    /// <summary>Code test of full-width fill when visible shares sum below 1: two visible columns at medium and wide
+    /// viewports stay on one row and fill the container, and a single remaining widget fills 100 % at desktop, tablet,
+    /// and phone widths.</summary>
+    [Test]
+    public async Task ColumnsFillFullWidthWhenSharesSumBelowOne()
+    {
+        // Narrow A against B (A ~ 0.22) and then B against C (B ~ 0.318), so A + B ~ 0.538 < 1.
+        await using UiSample sample = await Shells.StartAcceptedAsync();
+        _ = await Shells.RunAsync(sample, "dashboard.resize",
+            Invariant($"{{\"left\":{DashboardJourneys.A},\"right\":{DashboardJourneys.B},\"leftShare\":0.1}}"));
+        _ = await Shells.RunAsync(sample, "dashboard.resize",
+            Invariant($"{{\"left\":{DashboardJourneys.B},\"right\":{DashboardJourneys.C},\"leftShare\":0.1}}"));
+        await Page.SetViewportSizeAsync(1920, 1080);
+        await DashboardJourneys.OpenAsync(Page, sample);
+        await Shells.ExpandRailAsync(sample, Page);
+
+        // Medium width (tablet band): only A and B fit, on one row, filling the full container width.
+        await Page.SetViewportSizeAsync(900, 900);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B);
+        double[] mediumTwo = await _RowFillGapAsync(Page);
+
+        // Close C and D: at 1920 px the two remaining columns (share sum ~ 0.538 < 1) still fill the full width.
+        await _CloseAsync(sample, DashboardJourneys.C, DashboardJourneys.D);
+        await Page.SetViewportSizeAsync(1920, 1080);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B);
+        double[] wideTwo = await _RowFillGapAsync(Page);
+
+        // Close B: only A (share ~ 0.22 < 1) remains; it fills the full width at desktop, tablet, and phone widths.
+        await _CloseAsync(sample, DashboardJourneys.B);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A);
+        double[] desktopOne = await _RowFillGapAsync(Page);
+        await Page.SetViewportSizeAsync(900, 900);
+        await Assertions.Expect(Page.Locator(".ni-dash")).ToHaveAttributeAsync("data-phone", "false");
+        double[] tabletOne = await _RowFillGapAsync(Page);
+        await Page.SetViewportSizeAsync(390, 844);
+        await Assertions.Expect(Page.Locator(".ni-dash")).ToHaveAttributeAsync("data-phone", "true");
+        double[] phoneOne = await _RowFillGapAsync(Page);
+        bool sideways = await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth > window.innerWidth");
+
+        await Assert.That(mediumTwo[0]).IsLessThanOrEqualTo(2).Because(Invariant($"medium two right gap {mediumTwo[0]:F1} px"));
+        await Assert.That(mediumTwo[1]).IsLessThanOrEqualTo(1).Because(Invariant($"medium two top delta {mediumTwo[1]:F1} px"));
+        await Assert.That(wideTwo[0]).IsLessThanOrEqualTo(2).Because(Invariant($"wide two right gap {wideTwo[0]:F1} px"));
+        await Assert.That(wideTwo[1]).IsLessThanOrEqualTo(1).Because(Invariant($"wide two top delta {wideTwo[1]:F1} px"));
+        await Assert.That(desktopOne[0]).IsLessThanOrEqualTo(2).Because(Invariant($"desktop one right gap {desktopOne[0]:F1} px"));
+        await Assert.That(tabletOne[0]).IsLessThanOrEqualTo(2).Because(Invariant($"tablet one right gap {tabletOne[0]:F1} px"));
+        await Assert.That(phoneOne[0]).IsLessThanOrEqualTo(2).Because(Invariant($"phone one right gap {phoneOne[0]:F1} px"));
+        await Assert.That(sideways).IsFalse();
+    }
+
+    /// <summary>Closes widgets over REST without confirmation.</summary>
+    /// <param name="sample">The sample.</param>
+    /// <param name="widgets">The widgets to close.</param>
+    /// <returns>A task.</returns>
+    private static async Task _CloseAsync(UiSample sample, params long[] widgets)
+    {
+        foreach (long widget in widgets)
+        {
+            using JsonDocument closed = await sample.PostCommandAsync("widget.close", Invariant($"{{\"widget\":{widget}}}"), "confirm=true");
+            UiSample.ThrowUnlessOk(closed);
+        }
+    }
+
+    /// <summary>Waits two animation frames, then measures how far the rightmost shown column falls short of the
+    /// container's right edge and the largest vertical offset between shown columns (0 when all stand on one
+    /// row).</summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The right-edge gap and the top-edge spread, in CSS px.</returns>
+    private static Task<double[]> _RowFillGapAsync(IPage page) => page.EvaluateAsync<double[]>("""
+        () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const cols = document.querySelector('.ni-dash-cols');
+            const items = [...cols.querySelectorAll(':scope > .ni-widget')];
+            const host = cols.getBoundingClientRect();
+            const boxes = items.map(e => e.getBoundingClientRect());
+            const rightGap = Math.abs(host.right - boxes[boxes.length - 1].right);
+            const tops = boxes.map(b => b.top);
+            const topSpread = Math.max(...tops) - Math.min(...tops);
+            done([rightGap, topSpread]);
+        })))
+        """);
+
     /// <summary>The box of the first divider.</summary>
     /// <param name="page">The page.</param>
     /// <returns>Width and height.</returns>

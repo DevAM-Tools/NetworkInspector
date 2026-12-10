@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
@@ -91,6 +91,12 @@ internal sealed class AscHeader
     /// <returns><c>true</c> if the line was a header line; <c>false</c> if the header section ended.</returns>
     internal bool TryParseLine(ReadOnlySpan<byte> line)
     {
+        // Strip leading UTF-8 BOM (EF BB BF) if present on line 1.
+        if (line.Length >= 3 && line[0] == 0xEF && line[1] == 0xBB && line[2] == 0xBF)
+        {
+            line = AscTokenizerBytes.TrimAscii(line[3..]);
+        }
+
         if (line.IsEmpty)
         {
             return true; // blank lines in the header are allowed
@@ -108,18 +114,18 @@ internal sealed class AscHeader
             return true;
         }
 
-        // "date <datetime_string>"
-        if (AscLineClassifier.StartsWithAsciiIgnoreCase(line, "date "u8))
+        // "date <datetime_string>" (space or tab separator)
+        if (_StartsWithKeyword(line, "date"u8))
         {
             ReadOnlySpan<byte> datePart = AscTokenizerBytes.TrimAscii(line[5..]);
-            // Latin-1 keeps the byte 0xE4 in "Mär". ASCII would turn it into '?'.
-            DateString = _Latin1ToString(datePart);
+            // Decode UTF-8 when valid (preserving UTF-8 "Mär"), falling back to Latin-1 for Windows-1252 "Mär" (0xE4).
+            DateString = _DecodeDateBytes(datePart);
             StartUnixNanos = AscDateParser.TryParseToUnixNanos(DateString, TimestampTimeZone);
             return true;
         }
 
-        // "base hex|dec [timestamps absolute|relative]"
-        if (AscLineClassifier.StartsWithAsciiIgnoreCase(line, "base "u8))
+        // "base hex|dec [timestamps absolute|relative]" (space or tab separator)
+        if (_StartsWithKeyword(line, "base"u8))
         {
             _ParseBaseLine(line);
             return true;
@@ -128,7 +134,7 @@ internal sealed class AscHeader
         // "[no] internal events logged"
         if (_EndsWithAsciiIgnoreCase(line, "internal events logged"u8))
         {
-            InternalEventsLogged = !AscLineClassifier.StartsWithAsciiIgnoreCase(line, "no "u8);
+            InternalEventsLogged = !_StartsWithKeyword(line, "no"u8);
             return true;
         }
 
@@ -139,10 +145,7 @@ internal sealed class AscHeader
             ReadOnlySpan<byte> rest = AscTokenizerBytes.TrimStartAscii(line[18..]);
             if (!rest.IsEmpty)
             {
-                // Latin-1 like the date line: the German month "Mär" is the byte 0xE4, which ASCII decoding turns into
-                // '?' and the
-                // date parser then rejects, so a trigger-block date written by a German tool was silently ignored.
-                string triggerDate = _Latin1ToString(rest);
+                string triggerDate = _DecodeDateBytes(rest);
                 long triggerNanos = AscDateParser.TryParseToUnixNanos(triggerDate, TimestampTimeZone);
                 if (triggerNanos != 0)
                 {
@@ -172,7 +175,7 @@ internal sealed class AscHeader
         ReadOnlySpan<byte> rest = AscTokenizerBytes.TrimStartAscii(line[5..]);
 
         // First token: "hex" or "dec"
-        int spaceIdx = rest.IndexOf((byte)' ');
+        int spaceIdx = rest.IndexOfAny((byte)' ', (byte)'\t');
         ReadOnlySpan<byte> baseToken = spaceIdx >= 0 ? rest[..spaceIdx] : rest;
 
         if (baseToken.Length == 3 && AscLineClassifier.StartsWithAsciiIgnoreCase(baseToken, "hex"u8))
@@ -210,14 +213,14 @@ internal sealed class AscHeader
     {
         // Skip "//" and leading whitespace
         ReadOnlySpan<byte> content = AscTokenizerBytes.TrimStartAscii(line[2..]);
-        if (AscLineClassifier.StartsWithAsciiIgnoreCase(content, "version "u8))
+        if (_StartsWithKeyword(content, "version"u8))
         {
             Version = _ByteSpanToString(AscTokenizerBytes.TrimAscii(content[8..]));
             return;
         }
 
         // "// <time> previous log file: <filename>" — the time is absolute seconds, even in a relative file.
-        int space = content.IndexOf((byte)' ');
+        int space = content.IndexOfAny((byte)' ', (byte)'\t');
         if (space <= 0)
         {
             return;
@@ -256,6 +259,48 @@ internal sealed class AscHeader
     /// </summary>
     private static string _ByteSpanToString(ReadOnlySpan<byte> span) =>
         System.Text.Encoding.ASCII.GetString(span);
+
+    /// <summary>
+    /// Returns true when <paramref name="span"/> starts with <paramref name="keyword"/> followed by space or tab.
+    /// </summary>
+    private static bool _StartsWithKeyword(ReadOnlySpan<byte> span, ReadOnlySpan<byte> keyword) =>
+        span.Length > keyword.Length
+        && (span[keyword.Length] == (byte)' ' || span[keyword.Length] == (byte)'\t')
+        && AscLineClassifier.StartsWithAsciiIgnoreCase(span, keyword);
+
+    /// <summary>
+    /// Decodes header date bytes as UTF-8 when valid (preserving UTF-8 <c>Mär</c>), falling back to Latin-1 for
+    /// Windows-1252 single-byte <c>Mär</c> (0xE4).
+    /// </summary>
+    private static string _DecodeDateBytes(ReadOnlySpan<byte> span)
+    {
+        bool hasHighByte = false;
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i] >= 0x80)
+            {
+                hasHighByte = true;
+                break;
+            }
+        }
+
+        if (!hasHighByte)
+        {
+            return _Latin1ToString(span);
+        }
+
+        try
+        {
+            return _StrictUtf8.GetString(span);
+        }
+        catch (DecoderFallbackException)
+        {
+            return _Latin1ToString(span);
+        }
+    }
+
+    private static readonly UTF8Encoding _StrictUtf8 =
+        new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>
     /// Decodes header date bytes as Latin-1 so the German month <c>Mär</c> (byte 0xE4) survives.

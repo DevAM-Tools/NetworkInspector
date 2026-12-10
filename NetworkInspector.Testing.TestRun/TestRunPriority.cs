@@ -49,9 +49,9 @@ public static class TestRunPriority
             : processors - Math.Max(1, processors / 4);
     }
 
-    /// <summary>Restricts the current process to the first <see cref="UsableProcessors"/> processors, so the highest
-    /// ones stay
-    /// free for the person's desktop, editor, and input.</summary>
+    /// <summary>Restricts the current process to the highest <see cref="UsableProcessors"/> processors, so the lowest
+    /// ones (including CPU 0 and performance cores on hybrid CPUs) stay free for the person's desktop, editor, and
+    /// input.</summary>
     /// <remarks>Skipped above 64 processors (Windows processor groups: one affinity mask covers 64) and on macOS (no
     /// affinity API).
     /// A process already restricted to fewer processors keeps its own mask.</remarks>
@@ -70,15 +70,17 @@ public static class TestRunPriority
         }
 
         using System.Diagnostics.Process self = System.Diagnostics.Process.GetCurrentProcess();
+        int free = processors - usable;
         long mask = usable == 64
             ? -1L
-            : (1L << usable) - 1;
+            : ((1L << usable) - 1) << free;
         long current = (long)self.ProcessorAffinity;
-        if ((current & mask) == current)
+        long restricted = current & mask;
+        if (restricted == 0 || restricted == current)
         {
             return;
         }
 
-        self.ProcessorAffinity = (nint)(current & mask);
+        self.ProcessorAffinity = (nint)restricted;
     }
 }

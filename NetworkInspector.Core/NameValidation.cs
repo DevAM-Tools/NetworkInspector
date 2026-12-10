@@ -99,6 +99,32 @@ public static class NameValidation
         return true;
     }
 
+    /// <summary>
+    /// Checks whether optional tooltip/description text is valid: allows empty text, multi-line line breaks
+    /// (<c>\n</c>, <c>\r</c>), punctuation, and Unicode, while rejecting all other control characters
+    /// (<see cref="char.IsControl(char)"/>, such as NUL, tabs, escape, DEL, and C1 controls).
+    /// </summary>
+    /// <param name="description">The description text to validate.</param>
+    /// <returns><see langword="true"/> when the text contains no disallowed control characters.</returns>
+    /// <remarks>
+    /// Sync: <see cref="SettingNames.IsValidDescription"/> holds the same rule for setting and group descriptions; a
+    /// change is made in both.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsValidDescription(ReadOnlySpan<char> description)
+    {
+        for (int i = 0; i < description.Length; i++)
+        {
+            char c = description[i];
+            if (char.IsControl(c) && c != '\n' && c != '\r')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     #endregion
 
     #region ASCII character classes

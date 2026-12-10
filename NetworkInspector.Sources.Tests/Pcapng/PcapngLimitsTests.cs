@@ -204,6 +204,7 @@ internal sealed class PcapngLimitsTests
     #region Declarations
 
     [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-LIMITS")]
     [Arguments("pcapng.maxPreloadSize", 256L << 20, 0L, -1L)]
     [Arguments("pcapng.maxBlockSize", 134_348_832L, 4096L, 2_147_483_644L)]
     [Arguments("pcap.maxRecordSize", 134_348_832L, 4096L, -1L)]
@@ -217,7 +218,7 @@ internal sealed class PcapngLimitsTests
         long expectedMaximum = maximum switch
         {
             -1L => Array.MaxLength,
-            -2L => ArrayIndexIdRange.MaxValue,
+            -2L => CoreLimits.MaxInterfaces.Maximum,
             _ => maximum,
         };
 
@@ -302,7 +303,7 @@ internal sealed class PcapngLimitsTests
             MaxBlockSize = LimitValue.Of(2_147_483_644),
             MaxRecordSize = LimitValue.Of(Array.MaxLength),
             MaxRecordSizeWithoutSnapLength = LimitValue.Of(Array.MaxLength),
-            MaxInterfaces = LimitValue.Of(ArrayIndexIdRange.MaxValue),
+            MaxInterfaces = LimitValue.Of(CoreLimits.MaxInterfaces.Maximum),
             MaxReportedSkips = LimitValue.Of(int.MaxValue),
         };
 

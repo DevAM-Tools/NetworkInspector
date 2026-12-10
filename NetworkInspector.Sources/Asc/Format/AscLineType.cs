@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
@@ -69,12 +69,6 @@ internal enum AscLineType : byte
     /// <summary>FlexRay message: <c>Fr</c> prefix followed by <c>RMSG</c>, <c>PDU</c>, or the numeric channel of the
     /// old format.</summary>
     FlexRayMessage,
-
-    /// <summary>
-    /// FlexRay start cycle event. Declared, but <see cref="AscLineClassifier"/> never returns it (such lines are
-    /// <see cref="Unknown"/>).
-    /// </summary>
-    FlexRayStartCycle,
 
     /// <summary>
     /// Ethernet packet. <c>ETH</c> or <c>AFDX</c> plus channel and direction <c>Rx</c>, <c>Tx</c>, <c>TxRq</c>, or

@@ -17,6 +17,7 @@ internal sealed class BlfFramesByIdTests
     #region Identical
 
     [Test]
+    [Property("Card", "TEST-SOURCES-BLF-FILE")]
     [MethodDataSource(typeof(BlfRandomAccessEquivalenceTests), nameof(BlfRandomAccessEquivalenceTests.Corpus))]
     public async Task BatchEqualsPerIdReadsForEveryBackendScanModeCacheAndOrder(string name, byte[] data)
     {

@@ -9,7 +9,7 @@ internal sealed class AssemblyReferencesTests
 {
     #region Referenced assemblies
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-STANDALONE")]
     public async Task TheLimitsAssemblyReferencesOnlyTheRuntime()
     {
         string[] names = [.. typeof(LimitValue).Assembly.GetReferencedAssemblies().Select(reference => reference.Name

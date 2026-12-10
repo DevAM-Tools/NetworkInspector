@@ -7,7 +7,7 @@ namespace NetworkInspector.Sources.Tests.ErrorTolerance;
 /// Tests for <see cref="ErrorToleranceMode"/> behavior across both
 /// <see cref="PcapngStreamSource"/> and <see cref="BlfStreamSource"/>.
 /// Verifies strict/tolerant modes, FrameSkipped events, error counters,
-/// and stream truncation handling (H1 / H4 / M6 audit items).
+/// and stream truncation handling.
 /// </summary>
 internal sealed class ErrorToleranceTests
 {
@@ -25,50 +25,6 @@ internal sealed class ErrorToleranceTests
     /// <summary>Creates a BlfStreamSource from raw bytes.</summary>
     private static BlfStreamSource _CreateBlfSource(byte[] data) =>
         BlfStreamSource.FromStream(new MemoryStream(data), "truncated.blf");
-
-
-
-    /// <summary>
-    /// Builds a valid PCAPNG byte array containing the given number of Ethernet frames,
-    /// then truncates it at the specified byte position.
-    /// </summary>
-    private static byte[] _BuildTruncatedPcapNg(int validFrameCount, int truncateAt)
-    {
-        byte[] eth = TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [0xCA, 0xFE]);
-
-        using PcapngCaptureBuilder writer = new();
-        writer.AddInterface(LinkType.Ethernet);
-
-        // Write enough frames so the file is long enough to truncate
-        for (int i = 0; i < validFrameCount + 1; i++)
-        {
-            writer.WriteFrame(0, (long)(i + 1) * 1_000_000, eth);
-        }
-
-        byte[] fullData = writer.Build();
-        // Truncate mid-way through the last frame
-        int cutPoint = Math.Min(truncateAt, fullData.Length - 1);
-        return fullData[..cutPoint];
-    }
-
-    /// <summary>
-    /// Builds a valid BLF byte array containing the given number of Ethernet frames,
-    /// then truncates it at the specified byte position.
-    /// </summary>
-    private static byte[] _BuildTruncatedBlf(int validFrameCount, int truncateAt)
-    {
-        byte[] eth = TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [0xBE, 0xEF]);
-
-        BlfCaptureBuilder gen = new();
-        for (int i = 0; i < validFrameCount + 1; i++)
-        {
-            gen.AddEthernetFrame(1, eth, (long)(i + 1) * 1_000_000);
-        }
-
-        byte[] fullData = gen.Build();
-        int cutPoint = Math.Min(truncateAt, fullData.Length - 1);
-        return fullData[..cutPoint];
-    }
 
     /// <summary>Reads all frames from a source until exhaustion, returns count.</summary>
     private static int _DrainFrames(IFrameSource source)
@@ -351,39 +307,40 @@ internal sealed class ErrorToleranceTests
     // ========================================================================
 
     [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-STREAM")]
     public async Task PcapNg_SwitchFromTolerantToStrict_MidRead()
     {
         byte[] eth = TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [0xCC]);
 
         using PcapngCaptureBuilder writer = new();
         writer.AddInterface(LinkType.Ethernet);
-        // Write 3 valid frames — no truncation, so mode switch has no effect on errors
+        // Frame 0 (valid), then an invalid-interface EPB (skipped in Tolerant), then Frame 1 (valid),
+        // then another invalid-interface EPB (must abort once switched to Strict), then Frame 2 (never reached).
         writer.WriteFrame(0, 1_000_000, eth);
-        writer.WriteFrame(0, 2_000_000, eth);
+        writer.WriteFrame(99, 2_000_000, eth); // unknown interface -> skipped in Tolerant
         writer.WriteFrame(0, 3_000_000, eth);
+        writer.WriteFrame(99, 4_000_000, eth); // unknown interface -> stops in Strict
+        writer.WriteFrame(0, 5_000_000, eth);
         byte[] pcapData = writer.Build();
 
         using PcapngStreamSource source = _CreatePcapngSource(pcapData);
         source.ErrorTolerance = ErrorToleranceMode.Tolerant;
+        List<FrameReadErrorEventArgs> errors = [];
+        source.FrameSkipped += (_, e) => errors.Add(e);
 
         SourceTestFixture.InitializeAndStartSource(source);
 
-        // Read first frame in Tolerant mode
-        Frame? frame1 = source.NextFrame();
-        await Assert.That(frame1).IsNotNull();
+        // Read first two valid frames in Tolerant mode (skipping the first bad EPB).
+        await Assert.That(source.NextFrame()).IsNotNull();
+        await Assert.That(source.NextFrame()).IsNotNull();
+        await Assert.That(errors.Count).IsEqualTo(1);
 
-        // Switch to Strict
+        // Switch to Strict mid-read: hitting the second bad EPB must raise FrameSkipped and abort before Frame 2.
         source.ErrorTolerance = ErrorToleranceMode.Strict;
-
-        // Continue reading — with valid data, mode switch shouldn't block
-        Frame? frame2 = source.NextFrame();
-        await Assert.That(frame2).IsNotNull();
-
-        Frame? frame3 = source.NextFrame();
-        await Assert.That(frame3).IsNotNull();
-
         await Assert.That(source.NextFrame()).IsNull();
-        await Assert.That(source.ReadFrameCount).IsEqualTo(3);
+        await Assert.That(errors.Count).IsEqualTo(2);
+        await Assert.That(source.ReadFrameCount).IsEqualTo(2);
+        await Assert.That(source.NextFrame()).IsNull();
     }
 
     // ========================================================================

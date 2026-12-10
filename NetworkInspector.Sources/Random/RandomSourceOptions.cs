@@ -172,26 +172,7 @@ public sealed class RandomSourceOptions
                 "(the 16-bit length fields of the headers must not wrap).");
         }
 
-        if (TimestampInterval < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(TimestampInterval), TimestampInterval,
-                "TimestampInterval must be non-negative.");
-        }
-
-        // The product index × interval must stay inside a long for every frame the source can produce.
-        long largestIndex = FrameCount > 0
-            ? FrameCount - 1L
-            : ArrayIndexIdRange.MaxValue;
-        long maxInterval = long.MaxValue / Math.Max(1L, largestIndex);
-        if (TimestampInterval > maxInterval)
-        {
-            string scope = FrameCount > 0
-                ? Invariant($"FrameCount {FrameCount}")
-                : "an unlimited source";
-            throw new ArgumentOutOfRangeException(nameof(TimestampInterval), TimestampInterval,
-                Invariant($"TimestampInterval must be at most {maxInterval} ns for {scope} (frame index × interval must fit in 64 bits)."));
-        }
-
+        long? tcpTotalFrames = null;
         if (Mode is RandomFrameMode.TcpStreamIPv4 or RandomFrameMode.TcpStreamIPv6)
         {
             ArgumentNullException.ThrowIfNull(TcpStreamOptions);
@@ -199,20 +180,51 @@ public sealed class RandomSourceOptions
 
             // Upper bound of the payload (a fact of the IP header, so a constant, not a setting): the 16-bit IPv4 total
             // length covers the IP header (20), the TCP header (20) and the payload; the 16-bit IPv6 payload length
-            // covers
-            // the TCP header and the payload. A larger payload used to wrap the length field into a frame that
-            // contradicts
-            // its own header. The sizes come from the caller's options (no external input), so the check protects the
-            // data.
+            // covers the TCP header and the payload.
             int maxPayloadForIp = Mode == RandomFrameMode.TcpStreamIPv6
                 ? TcpStreamOptions.MaxPayloadSizeIPv6
                 : TcpStreamOptions.MaxPayloadSizeIPv4;
             if (TcpStreamOptions.MaxPayloadSize > maxPayloadForIp)
             {
-                throw new ArgumentOutOfRangeException(nameof(TcpStreamOptions.MaxPayloadSize), TcpStreamOptions
-                    .MaxPayloadSize,
+                throw new ArgumentOutOfRangeException(
+                    nameof(TcpStreamOptions.MaxPayloadSize),
+                    TcpStreamOptions.MaxPayloadSize,
                     Invariant($"TcpStreamOptions.MaxPayloadSize must be at most {maxPayloadForIp} for mode {Mode} (16-bit IP length)."));
             }
+
+            long framesPerConnection = (TcpStreamOptions.IncludeHandshake ? 3L : 0L)
+                + TcpStreamOptions.SegmentsPerStream
+                + (TcpStreamOptions.IncludeTeardown ? 4L : 0L);
+            tcpTotalFrames = framesPerConnection * TcpStreamOptions.StreamCount;
+        }
+
+        if (TimestampInterval < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(TimestampInterval), TimestampInterval,
+                "TimestampInterval must be non-negative.");
+        }
+
+        // The product index × interval must stay inside a long for every frame the source can produce.
+        long effectiveMaxCount = tcpTotalFrames.HasValue
+            ? (FrameCount > 0
+                ? Math.Min(FrameCount, tcpTotalFrames.Value)
+                : tcpTotalFrames.Value)
+            : (FrameCount > 0
+                ? FrameCount
+                : ArrayIndexIdRange.MaxCount);
+        long largestIndex = effectiveMaxCount > 0
+            ? effectiveMaxCount - 1L
+            : 0L;
+        long maxInterval = long.MaxValue / Math.Max(1L, largestIndex);
+        if (TimestampInterval > maxInterval)
+        {
+            string scope = FrameCount > 0
+                ? Invariant($"FrameCount {FrameCount}")
+                : tcpTotalFrames.HasValue
+                    ? Invariant($"TCP stream layout ({effectiveMaxCount} frames)")
+                    : "an unlimited source";
+            throw new ArgumentOutOfRangeException(nameof(TimestampInterval), TimestampInterval,
+                Invariant($"TimestampInterval must be at most {maxInterval} ns for {scope} (frame index × interval must fit in 64 bits)."));
         }
     }
 

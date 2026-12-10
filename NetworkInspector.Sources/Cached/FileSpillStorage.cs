@@ -78,41 +78,76 @@ internal sealed class FileSpillStorage : ISpillStorage
             return;
         }
 
-        // Security: Threat = local multi-user eavesdropping or tampering of spilled network frames in shared temp
-        // directories, and TOCTOU symlink/mode races during creation. Mitigation = create directory with 0700 on Unix
-        // and atomically open a unique CreateNew file with FileShare.None, DeleteOnClose, and 0600 unixCreateMode.
-        // Rejected alternative = opening with default umask and calling File.SetUnixFileMode afterward (leaves a brief
-        // world-readable window). Residual risk = a privileged administrator on the same host can still inspect process
-        // files.
-        if (!OperatingSystem.IsWindows() && !Directory.Exists(_Directory))
+        // Synchronize handle creation inside _Gate so a concurrent Dispose() (which closes _Gate before releasing
+        // _Stream) cannot race between FileStream creation and publication and leak an open handle or file on disk.
+        ObjectDisposedException.ThrowIf(!_Gate.TryEnter(out ReaderGateToken token), this);
+        try
         {
-            _ = Directory.CreateDirectory(
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _Disposed) != 0, this);
+            if (Volatile.Read(ref _Handle) is not null)
+            {
+                return;
+            }
+
+            // Security: Threat = local multi-user eavesdropping or tampering of spilled network frames via symlinked
+            // or world-writable spill directories (CWE-377 / CWE-59). Mitigation = reject leaf symlinks/junctions,
+            // create missing directories with 0700 on Unix, refuse existing group/other-writable Unix directories, and
+            // atomically open a unique CreateNew file with FileShare.None, DeleteOnClose, and 0600 unixCreateMode.
+            // Rejected alternative = opening with default umask and calling File.SetUnixFileMode afterward. Residual
+            // risk = a privileged administrator on the same host can still inspect process files.
+            DirectoryInfo dirInfo = new(_Directory);
+            if (dirInfo.Exists)
+            {
+                if (dirInfo.LinkTarget is not null)
+                {
+                    throw new IOException("Spill directory must not be a symbolic link or junction.");
+                }
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    UnixFileMode mode = File.GetUnixFileMode(_Directory);
+                    if ((mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != 0)
+                    {
+                        throw new IOException("Spill directory must not be group- or world-writable.");
+                    }
+                }
+            }
+            else if (!OperatingSystem.IsWindows())
+            {
+                _ = Directory.CreateDirectory(
+                    _Directory,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+            else
+            {
+                _ = Directory.CreateDirectory(_Directory);
+            }
+
+            string path = Path.Combine(
                 _Directory,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-        else
-        {
-            _ = Directory.CreateDirectory(_Directory);
-        }
+                Invariant($"ni-spill-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp"));
+            FileStreamOptions streamOptions = new()
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.ReadWrite,
+                Share = FileShare.None,
+                Options = FileOptions.DeleteOnClose | FileOptions.RandomAccess,
+                BufferSize = 0,
+            };
+            if (!OperatingSystem.IsWindows())
+            {
+                streamOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
 
-        string path = Path.Combine(_Directory, Invariant($"ni-spill-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp"));
-        FileStreamOptions streamOptions = new()
-        {
-            Mode = FileMode.CreateNew,
-            Access = FileAccess.ReadWrite,
-            Share = FileShare.None,
-            Options = FileOptions.DeleteOnClose | FileOptions.RandomAccess,
-            BufferSize = 0,
-        };
-        if (!OperatingSystem.IsWindows())
-        {
-            streamOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            FileStream stream = new(path, streamOptions);
+            Volatile.Write(ref _FilePath, path);
+            Volatile.Write(ref _Stream, stream);
+            Volatile.Write(ref _Handle, stream.SafeFileHandle);
         }
-
-        FileStream stream = new(path, streamOptions);
-        Volatile.Write(ref _FilePath, path);
-        Volatile.Write(ref _Stream, stream);
-        Volatile.Write(ref _Handle, stream.SafeFileHandle);
+        finally
+        {
+            _Gate.Exit(in token);
+        }
     }
 
     /// <inheritdoc/>

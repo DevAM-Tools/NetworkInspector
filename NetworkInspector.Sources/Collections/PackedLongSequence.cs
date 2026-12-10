@@ -149,15 +149,16 @@ internal sealed class PackedLongSequence
         int index = _Count;
         ArrayIndexIdRange.ThrowIfInvalidNextIndex(index, "sequence entry");
 
-        // Slot first, then the count: a reader that sees the count sees the slot.
+        // Slot first; when closing a full 64-entry group, seal before publishing _Count so a word-store reserve or
+        // allocation failure never advances _Count ahead of _SealedGroups or corrupts prior entries.
         int lane = index & _GroupMask;
         Volatile.Write(ref _Staging[lane], value);
-        _Count = index + 1;
-
         if (lane == _GroupMask)
         {
             _SealGroup(GroupSize);
         }
+
+        _Count = index + 1;
     }
 
     /// <summary>Seals the partial last group so the staging buffer is no longer read. Idempotent. Single
@@ -381,8 +382,8 @@ internal sealed class PackedLongSequence
             | (uint)width;
         _GroupCount = group + 1;
 
-        // The sealed group is the one holding the last published value; a plain volatile write publishes it.
-        _SealedGroups = ((_Count - 1) >> GroupShift) + 1;
+        // Publish the newly sealed group before _Count advances for full groups (or after partial completion).
+        _SealedGroups = _GroupCount;
     }
 
     /// <summary>Decodes lane <paramref name="lane"/> of the sealed group <paramref name="group"/>.</summary>

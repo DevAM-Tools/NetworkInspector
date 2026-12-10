@@ -189,14 +189,16 @@ internal sealed class AscEthernetParserTests
     }
 
     [Test]
+    [Property("Card", "TEST-SOURCES-ASC-BUSES")]
     [Arguments("0.500000 ETH 1 Rx e:001122334455", 16, true)]
     [Arguments("0.500000 AFDX 1 Rx 2 3 4 e:0011", 16, true)]
     [Arguments("0.500000 ETH 1 Rx e:", 16, true)]
     [Arguments("0.500000 ETH 1 Rx", 16, false)]
     [Arguments("0.500000 AFDX 1 Rx 2 3", 16, false)]
     [Arguments("0.500000 ETH 1 STAT x:0", 16, false)]
-    [Arguments("0.500000 ETH 1 Rx 1518:00", 10, true)]
-    [Arguments("0.500000 ETH 1 Rx 1519:00", 10, false)]
+    [Arguments("0.500000 ETH 1 Rx 1522:00", 10, true)]
+    [Arguments("0.500000 ETH 1 Rx 9018:00", 10, true)]
+    [Arguments("0.500000 ETH 1 Rx 9019:00", 10, false)]
     public async Task HeaderFitsLineOnlyWhenTheColonIsOnTheLine(string line, int numericBase, bool expected)
     {
         // Arrange

@@ -56,6 +56,7 @@ internal sealed class PacketTryParseTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-PARSE-FAILURES")]
     public async Task TryParse_IdJump_ReturnsGapWithoutThrowing()
     {
         using Stack stack = _BuildStack();

@@ -356,22 +356,17 @@ internal sealed class HttpBasicTests
     }
 
     [Test]
-    [Arguments(FieldTreeMode.Build, 3, false)]
-    [Arguments(FieldTreeMode.Skip, 3, false)]
-    [Arguments(FieldTreeMode.Build, 4, true)]
-    [Arguments(FieldTreeMode.Skip, 4, true)]
-    public async Task HttpDetailsCountAgainstTheActivePopulatorDepth(FieldTreeMode mode, int outerLevels, bool cut)
+    [Arguments(FieldTreeMode.Build)]
+    [Arguments(FieldTreeMode.Skip)]
+    public async Task HttpInsideActiveLazyPopulatorIsRefusedCleanly(FieldTreeMode mode)
     {
         using SettingsManager settings = new();
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
         ProtocolRegistration.RegisterStandardProtocols(builder);
-        NestedHttpTransport transport = new(outerLevels);
+        NestedHttpTransport transport = new();
         ProtocolId outer = builder.RegisterProtocol(transport, (b, id, _) =>
             transport.Group = b.RegisterField(id, "nestedhttp.group", "Payload", FieldType.None));
         using Stack stack = builder.Build();
-        Setting limit = settings.GetSetting("packet.maxLazyDepth")!;
-        limit.SetPendingValue(SettingValue.Limit(LimitValue.Of(4)));
-        limit.Apply();
         FieldId method = stack.GetFieldId("http.request.method")!.Value;
         FieldId error = stack.GetFieldId("packet.error")!.Value;
         ValueCache cache = new(stack, [new ValueCacheFieldConfig(method, ValueCaptureMode.AllOccurrences),
@@ -383,17 +378,14 @@ internal sealed class HttpBasicTests
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
 
         await Assert.That(parsed).IsTrue();
-        await Assert.That(packet!.ErrorCount).IsEqualTo(cut ? 1 : 0);
-        await Assert.That(cache.GetSeries<string>(method).Count).IsEqualTo(cut ? 0 : 1);
-        if (cut)
-        {
-            await Assert.That(cache.GetSeries<string>(error)[0].Value).Contains("packet.maxLazyDepth");
-        }
+        await Assert.That(packet!.ErrorCount).IsEqualTo(1);
+        await Assert.That(cache.GetSeries<string>(method).Count).IsEqualTo(0);
+        await Assert.That(cache.GetSeries<string>(error)[0].Value).Contains("Nested lazy containers");
     }
 
-    /// <summary>Invokes a cached HTTP parser while each outer populator is still on the ingest thread's call
-    /// stack.</summary>
-    private sealed class NestedHttpTransport(int levels) : IProtocol
+    /// <summary>Invokes the HTTP parser (which registers a lazy <c>http.details</c> container) inside an active outer
+    /// lazy populator to verify nested lazy containers are refused cleanly.</summary>
+    private sealed class NestedHttpTransport : IProtocol
     {
         public string Name => "nestedhttp";
         public string UiName => "Nested HTTP";
@@ -403,22 +395,17 @@ internal sealed class HttpBasicTests
         {
             Stack stack = context.Stack!;
             ParseDelegate http = stack.ResolveParseDelegate(stack.GetProtocolId("http")!.Value)!;
-            return _Nest(in parentField, levels, data, http);
-        }
-
-        private ParseResult _Nest(in MutField parent, int remaining, ReadOnlyMemory<byte> data, ParseDelegate http)
-        {
-            if (remaining == 0)
-            {
-                // The header-only message needs neither an index nor a content-type dispatch context.
-                return http(in parent, data, ParseContext.Empty);
-            }
-            MutField child = parent.AppendLazy(Group, FieldValue.None,
-                (in LazyContext groupContext) => _Nest(groupContext.Container, remaining - 1, data, http));
-            if (remaining == levels && child.HasFieldTree)
+            MutField child = parentField.AppendLazy(Group, FieldValue.None,
+                (in LazyContext groupContext) =>
+                {
+                    MutField container = groupContext.Container;
+                    return http(in container, data, ParseContext.Empty);
+                });
+            if (child.HasFieldTree)
             {
                 child.MaterializeIfLazy();
             }
+
             return data.Length;
         }
     }

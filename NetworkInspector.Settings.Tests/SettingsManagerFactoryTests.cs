@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Settings.Tests;
@@ -72,7 +72,7 @@ internal sealed class SettingsManagerFactoryTests
 
     #region ResolvePath — valid profileName
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-FACTORY-RESOLVE")]
     public async Task ResolvePathValidProfileCombinesBaseAndProfile()
     {
         // Arrange
@@ -187,7 +187,7 @@ internal sealed class SettingsManagerFactoryTests
     /// This test acts as a living contract that fails if the implementation
     /// silently accepts or rejects inputs differently than documented.
     /// </summary>
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-PROFILE-NAMES")]
     [Arguments("alpha")]
     [Arguments("UPPER")]
     [Arguments("mixed123")]

@@ -250,6 +250,23 @@ internal sealed class ReaderGateTests
     }
 
     [Test]
+    [Property("Card", "TEST-SOURCES-FILE-GUARD")]
+    public async Task ExitWithForeignGateTokenPreservesOwnerSlot()
+    {
+        ReaderGate owner = new();
+        ReaderGate foreign = new();
+        bool entered = owner.TryEnter(out ReaderGateToken token);
+        foreign.Exit(in token);
+        bool stillHeld = ReaderSlot.CurrentHolds(owner);
+        owner.Exit(in token);
+        bool releasedAfterProperExit = !ReaderSlot.CurrentHolds(owner);
+
+        await Assert.That(entered).IsTrue();
+        await Assert.That(stillHeld).IsTrue();
+        await Assert.That(releasedAfterProperExit).IsTrue();
+    }
+
+    [Test]
     public async Task CloseFromInsideAnOverflowSectionThrows()
     {
         ReaderGate outer = new();

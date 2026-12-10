@@ -104,6 +104,7 @@ internal sealed class IngestGateTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-INGEST-WATERMARK")]
     public async Task OnlyTheOutermostScopeRaisesTheWatermark()
     {
         IngestGate gate = new();
@@ -230,6 +231,7 @@ internal sealed class IngestGateTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-INGEST-CONCURRENT")]
     public async Task AReaderThatSeesAReplayAlsoSeesItsEffect()
     {
         // One writer records an effect for every id inside its scope while four readers poll random ids. Whenever a

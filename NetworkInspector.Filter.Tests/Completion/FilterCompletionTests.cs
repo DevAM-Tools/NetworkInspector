@@ -122,7 +122,6 @@ internal sealed class FilterCompletionTests
     [Arguments("tcp && |")]
     [Arguments("tcp or |")]
     [Arguments("$udp { |")]
-    [Arguments("flank(ip.ttl, within: 1s, when: |")]
     public async Task Complete_WhereATermStarts_OffersNamesAndExpressionKeywords(string marked)
     {
         using Stack stack = FilterTestHelper.BuildStack();
@@ -134,6 +133,22 @@ internal sealed class FilterCompletionTests
         await Assert.That(texts).Contains("flank");
         await Assert.That(texts).Contains("len");
         await Assert.That(texts).Contains("not");
+        await Assert.That(texts).DoesNotContain("==");
+        await Assert.That(texts).DoesNotContain("and");
+    }
+
+    [Test]
+    public async Task Complete_InsideWhenGate_OffersStatelessTermsAndExcludesNestedFlank()
+    {
+        using Stack stack = FilterTestHelper.BuildStack();
+
+        List<string> texts = _Texts(_Complete("flank(ip.ttl, within: 1s, when: |", stack));
+
+        await Assert.That(texts).Contains("udp");
+        await Assert.That(texts).Contains("udp.srcport");
+        await Assert.That(texts).Contains("len");
+        await Assert.That(texts).Contains("not");
+        await Assert.That(texts).DoesNotContain("flank");
         await Assert.That(texts).DoesNotContain("==");
         await Assert.That(texts).DoesNotContain("and");
     }

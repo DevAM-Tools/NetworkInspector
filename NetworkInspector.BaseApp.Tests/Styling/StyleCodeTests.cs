@@ -150,6 +150,16 @@ public sealed class BaseStylesheetTests
     }
 
     [Test]
+    public async Task LinkButtonHasImmediateHoverAndActiveRulesWithDisabledGuard()
+    {
+        string css = BaseStylesheet.Load().Text;
+
+        await Assert.That(css).Contains(".ni-link-button {");
+        await Assert.That(css).Contains(".ni-link-button:hover:where(:not([aria-disabled=\"true\"]))");
+        await Assert.That(css).Contains(".ni-link-button:active:where(:not([aria-disabled=\"true\"]))");
+    }
+
+    [Test]
     [Arguments(null, 100)]
     [Arguments(80L, 100)]
     [Arguments(90L, 90)]

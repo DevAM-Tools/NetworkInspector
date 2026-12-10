@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -12,6 +12,7 @@ internal sealed class Xoroshiro128PlusPlusTests
     // ─── Determinism ────────────────────────────────────────────────────────────
 
     [Test]
+    [Property("Card", "TEST-STACK-PRNG-DETERMINISM")]
     public async Task ZeroInitializedGeneratorMatchesExplicitZeroSeed()
     {
         Xoroshiro128PlusPlus implicitSeed = default;
@@ -164,6 +165,7 @@ internal sealed class Xoroshiro128PlusPlusTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-PRNG-BULK-BOUNDARY")]
     public async Task FillBytes_LargeSpan_UsesMultiStreamInterleaving()
     {
         // FillBytes for buffers >= 32 uses 4 independent streams for parallelism.

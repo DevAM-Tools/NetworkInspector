@@ -94,6 +94,9 @@
     <PackageReference Include="TUnit" />
     <Compile Include="$(MSBuildThisFileDirectory)NetworkInspector.Testing.TestRun\*.cs" Link="TestRun\%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup Condition="'$(IsTestProject)' == 'true' and '$(MSBuildProjectName)' != 'NetworkInspector.BaseApp.Tests' and '$(MSBuildProjectName)' != 'NetworkInspector.BaseApp.UiTest'">
+    <Compile Include="$(MSBuildThisFileDirectory)NetworkInspector.Testing.TestRun\DefaultLimit\DefaultAssemblyLimit.cs" Link="TestRun\DefaultAssemblyLimit.cs" />
+  </ItemGroup>
 
   <!-- Keep generated source files out of the compile graph -->
   <PropertyGroup Condition="'$(EmitCompilerGeneratedFiles)' == 'true' and '$(CompilerGeneratedFilesOutputPath)' == ''">
@@ -107,6 +110,11 @@
   <!-- Pack README when configured -->
   <ItemGroup Condition="'$(PackageReadmeFile)' != ''">
     <None Include="$(PackageReadmeFile)" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!-- Pack repository LICENSE into every packable NuGet package alongside PackageLicenseExpression. -->
+  <ItemGroup Condition="'$(IsPackable)' != 'false' and '$(IsTestProject)' != 'true' and Exists('$(RepoRoot)LICENSE')">
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 
   <!-- Bundle NetworkInspector.Generators into the Core NuGet package -->

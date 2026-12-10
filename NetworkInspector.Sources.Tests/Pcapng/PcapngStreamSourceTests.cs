@@ -516,6 +516,7 @@ internal sealed class PcapngStreamSourceTests
     }
 
     [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-LEGACY")]
     public async Task LegacyPcap_SingleFrame_ParsedCorrectly()
     {
         byte[] eth = TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [0xDE, 0xAD]);
@@ -557,16 +558,15 @@ internal sealed class PcapngStreamSourceTests
         // Source must exhaust — no frame returned
         await Assert.That(frame).IsNull();
 
-        // Must have raised exactly one FrameSkipped event with MalformedHeader
+        // Must have raised exactly one FrameSkipped event with TruncatedStream (0 payload bytes in stream)
         await Assert.That(errors.Count).IsEqualTo(1);
-        await Assert.That(errors[0].Kind).IsEqualTo(FrameReadErrorKind.MalformedHeader);
+        await Assert.That(errors[0].Kind).IsEqualTo(FrameReadErrorKind.TruncatedStream);
         await Assert.That(source.ErrorCount).IsGreaterThanOrEqualTo(1);
     }
 
     /// <summary>
-    /// Finding 3 / Gap A: incl_len > int.MaxValue would cause a negative array-size
-    /// cast in the unpatched code. Source must detect this and raise MalformedHeader
-    /// before any allocation attempt.
+    /// A truncated legacy PCAP record whose incl_len exceeds int.MaxValue must be rejected without
+    /// allocation and reported as TruncatedStream when the stream ends before the declared payload bytes.
     /// </summary>
     [Test]
     public async Task LegacyPcap_InclLen_ExceedsIntMaxValue_RaisesFrameSkippedAndExhausts()
@@ -587,8 +587,33 @@ internal sealed class PcapngStreamSourceTests
         await Assert.That(frame).IsNull();
 
         await Assert.That(errors.Count).IsEqualTo(1);
-        await Assert.That(errors[0].Kind).IsEqualTo(FrameReadErrorKind.MalformedHeader);
+        await Assert.That(errors[0].Kind).IsEqualTo(FrameReadErrorKind.TruncatedStream);
         await Assert.That(source.ErrorCount).IsGreaterThanOrEqualTo(1);
+    }
+
+    [Test]
+    [Property("Card", "TEST-SOURCES-PCAPNG-DETECT")]
+    public async Task TruncatedHeaders_Under12BytesAndShortLegacy_ReportTruncatedStream()
+    {
+        // 1..11 bytes truncated header
+        using PcapngStreamSource shortStream = _CreateSource([0x0A, 0x0D, 0x0D, 0x0A, 0x1C], "short.pcapng");
+        List<FrameReadErrorEventArgs> shortErrors = [];
+        shortStream.FrameSkipped += (_, e) => shortErrors.Add(e);
+        SourceTestFixture.InitializeAndStartSource(shortStream);
+        await Assert.That(shortStream.NextFrame()).IsNull();
+        await Assert.That(shortErrors.Count).IsEqualTo(1);
+        await Assert.That(shortErrors[0].Kind).IsEqualTo(FrameReadErrorKind.TruncatedStream);
+
+        // 16 bytes truncated legacy PCAP global header (needs 24)
+        byte[] shortLegacy = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(shortLegacy, 0xA1B2_C3D4u);
+        using PcapngStreamSource legacyStream = _CreateSource(shortLegacy, "short.pcap");
+        List<FrameReadErrorEventArgs> legacyErrors = [];
+        legacyStream.FrameSkipped += (_, e) => legacyErrors.Add(e);
+        SourceTestFixture.InitializeAndStartSource(legacyStream);
+        await Assert.That(legacyStream.NextFrame()).IsNull();
+        await Assert.That(legacyErrors.Count).IsEqualTo(1);
+        await Assert.That(legacyErrors[0].Kind).IsEqualTo(FrameReadErrorKind.TruncatedStream);
     }
 
     // ========================================================================

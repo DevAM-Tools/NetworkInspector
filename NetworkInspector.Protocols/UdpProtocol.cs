@@ -240,7 +240,7 @@ public sealed partial class UdpProtocol : IProtocol
 
         // The effect store is keyed by (packet id, buffer location of this layer's data); a slice outside the packet's
         // buffers cannot be keyed, so ingest and replay would disagree: reject it.
-        if (!parentField.TryGetEffectLayerKey(data, out int layerKey))
+        if (!parentField.TryGetEffectLayerKey(data, out ulong layerKey))
         {
             return ParseError.Custom(ProtocolName, "Parse data is not a slice of this packet's buffers.");
         }
@@ -273,7 +273,7 @@ public sealed partial class UdpProtocol : IProtocol
         in MutField parentField,
         ReadOnlyMemory<byte> data,
         in ParseContext context,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         if (data.Length < UdpHeader.HeaderSize)
@@ -546,7 +546,7 @@ public sealed partial class UdpProtocol : IProtocol
         in EnclosingIpLayer ipLayer,
         ushort srcPort,
         ushort dstPort,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         // Replay: only the recorded effect answers; the connection key is not needed.

@@ -304,6 +304,7 @@ internal sealed class FrameInterfaceRegistryTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-REGISTRY-CONCURRENT")]
     public async Task ConcurrentRegistrationsGetDenseUniqueIdsAndEveryIdResolves()
     {
         const int threads = 8;

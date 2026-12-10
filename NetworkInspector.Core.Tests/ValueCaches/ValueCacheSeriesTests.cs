@@ -277,6 +277,7 @@ internal sealed class ValueCacheSeriesTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-SERIES-CONCURRENT")]
     public async Task Record_ConcurrentReaders_NeverSeeTornRow()
     {
         ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
@@ -424,6 +425,7 @@ internal sealed class ValueCacheSeriesTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-HANDLE-SEARCH")]
     public async Task Handle_TryFindPacketIds_BinarySearch_AllOccurrencesRange()
     {
         ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
@@ -639,6 +641,7 @@ internal sealed class ValueCacheSeriesTests
     }
 
     [Test]
+    [Property("Card", "TEST-VCACHE-HANDLE-GUARDS")]
     public async Task Handle_IndexOutOfRange_Throws()
     {
         ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,

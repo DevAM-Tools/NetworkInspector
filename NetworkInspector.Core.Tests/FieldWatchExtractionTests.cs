@@ -49,6 +49,7 @@ internal sealed class FieldWatchExtractionTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-WATCH-GUARDS")]
     public async Task ForExtractionRejectsAnEmptyListAndAnIdOfAnotherStack()
     {
         (Stack stack, LazyOwnerProtocol _, ProtocolId _) = _Build();

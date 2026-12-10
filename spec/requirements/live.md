@@ -108,7 +108,7 @@ Live frame capture from local operating-system network interfaces (`Npcap` on Wi
 
 ### Limits, privacy, plugins, CLI, and host verification
 
-- **REQ-LIVE-LIMITS** — The system shall declare and enforce four trust-boundary limits in `LiveLimits.All`—`live.snapLength` (default 256 KiB, range 64 B–16 MiB), `live.kernelBufferSize` (default 64 MiB, range 1 MiB–2 GiB), `live.maxFilterLength` (default 8 KiB, range 64 B–1 MiB), and `live.maxInterfaces` (default 4,096, range 1–65,536, refusing excess interface lists with `LimitExceeded` instead of silently truncating)—each allowing `off`, carrying all seven `LimitTexts`, and reporting hits with `CoreLimitPolicy.HitMessage`.
+- **REQ-LIVE-LIMITS** — The system shall declare and enforce four trust-boundary limits in `LiveLimits.All`—`live.snapLength` (default 256 KiB, range 64 B–16 MiB), `live.kernelBufferSize` (default 64 MiB, range 1 MiB–2 GiB - 1), `live.maxFilterLength` (default 8 KiB, range 64 B–1 MiB), and `live.maxInterfaces` (default 4,096, range 1–65,536, refusing excess interface lists with `LimitExceeded` instead of silently truncating)—each allowing `off`, carrying all seven `LimitTexts`, and reporting hits with `CoreLimitPolicy.HitMessage`.
   - **Done when:** `LimitCatalog.Check(LiveLimits.All)` passes with zero problems, each limit accepts values at the limit and `off`, rejects out-of-range configuration, and reports hits at `limit + 1` (including `live.maxInterfaces + 1` during enumeration) with the `ni settings set` and `--set` change hint.
   - **State:** active · **Met:** ✅
   - **Proof:** test
@@ -149,6 +149,6 @@ Live frame capture from local operating-system network interfaces (`Npcap` on Wi
 - **REQ-LIVE-RESOLVE** — The system shall resolve an interface selector in deterministic priority order—exact OS device name, Windows adapter GUID with or without braces (case-insensitive), exact `UiName`, and case-insensitive `UiName`—and shall return `InterfaceNotFound` when none matches or `AmbiguousInterface` naming all matching candidates when more than one adapter shares the display name.
   - **State:** retired · **Replaced by:** REQ-LIVE-SELECTOR · **Why:** selector `any` now opens all available frame-delivering local interfaces across Windows, Linux, and macOS instead of failing with `InterfaceNotFound` when no single adapter is named `any`
 
-- **REQ-LIVE-HOST-VERIFY** — Retired: owner host-network privacy policy forbids any build or test (default or explicit) from opening real OS capture drivers or capturing live host/`localhost` packets.
+- **REQ-LIVE-HOST-VERIFY** — Retired: host-network privacy policy forbids any build or test (default or explicit) from opening real OS capture drivers or capturing live host/`localhost` packets.
   - **State:** retired
   - **Replaced by:** REQ-LIVE-TEST-ISOLATION

@@ -215,8 +215,8 @@ internal sealed class SectionInfo
                 case PcapOptionValueKind.Utf8 when option.Value.Length > 0:
                     info.SetOptionProperty(entry.Key, Encoding.UTF8.GetString(option.Value));
                     break;
-                case PcapOptionValueKind.Filter when option.Value.Length > 1:
-                    // First byte is the filter kind, the rest is the filter text.
+                case PcapOptionValueKind.Filter when option.Value.Length > 1 && option.Value[0] == 0:
+                    // Filter kind 0 is UTF-8 filter text; non-zero filter kinds (for example BPF bytecode) are binary.
                     info.SetOptionProperty(entry.Key, Encoding.UTF8.GetString(option.Value[1..]));
                     break;
             }

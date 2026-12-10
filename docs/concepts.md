@@ -82,7 +82,7 @@ and the text is skipped. Reentrant callbacks can enqueue more work during the dr
   multiple of 32 768 recycles matches again.
 - A populator appends under its container and under fields it created. The packet summary is final at the seal. A callback that reenters materialization can observe a partial tree; only an outside caller can require completion.
 - Never keep a deferred text in a `static readonly` field: a read writes the cached string into the field.
-- `packet.maxLazyDepth` bounds simultaneous callback calls in Build and Skip. A refused call increments `ErrorCount` and reports the limit at that container.
+- Nested lazy containers are forbidden: a lazy populator appends eager children only, and attempting to insert a lazy container inside a populator fails cleanly, increments `ErrorCount`, and records `packet.error` under the container.
 
 **Rejected:** A per-slot
 fence in the stores (the published count already orders the slots, and the fence costs a barrier per element on ARM64); an

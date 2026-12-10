@@ -78,15 +78,6 @@ widget popup covers one widget. The layer order is REQ-UI-LAYERS.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs`](../../NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs) `AgentFileAccess`
-
-## Retired
-
-- **REQ-POPUP-STACK** — Popups shall form one stack shared by all windows; only the top one is operable; Escape runs its
-    Cancel; focus moves into it and returns to the opener; a popup shall not hold back commands, agents, or running
-    work; the number of open popups shall be a limit.
-  - **State:** retired · **Replaced by:** REQ-POPUP-PAGE-STACK · **Why:** the owner decided that page popups cover only
-    their page, so the stack is per page, and lower popups stay visible.
-
 - **REQ-POPUP-FILE-NETWORK** — While `access.networkPaths` is off on Windows (or when a window caller sets
     `FileBrowserParameters.Network = NetworkPermission.Deny`), `files.list`, `FileBrowser`, and `FileBrowserRules.Check`
     shall refuse network paths before any file-system probe; the file browser shall fall back through documents, home,
@@ -106,3 +97,114 @@ widget popup covers one widget. The layer order is REQ-UI-LAYERS.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs`](../../NetworkInspector.BaseApp.Core/Files/AgentFileAccess.cs) `AgentFileAccess`
+- **REQ-POPUP-FILE-DRIVES** — On Windows, stepping up from a drive root or network share root in the file browser shall
+    open a drives view (showing an empty path input with a localized drives placeholder that still accepts typed full
+    paths, Choose and filter disabled with localized reasons, and an empty message when zero drives are permitted), and a
+    header drive switcher shall jump directly to any permitted drive; opening an unreachable or unready drive shall show an
+    error sentence and keep the prior view, and if startup drive enumeration fails or times out the browser shall still
+    list its start folder, show a non-blocking note, and disable the drive switcher with a localized reason; `files.drives`
+    shall take empty parameters (`{}`) and return an unpaged list of permitted drives sorted by `path` (`path`, stable
+    lowercase English `kind` in `fixed`, `removable`, `network`, `cdRom`, `ram`, `unknown` with `NoRootDirectory` mapped to
+    `unknown`, and nullable `[UntrustedText]` `label`; empty on Linux and macOS) while obeying REQ-POPUP-FILE-NETWORK,
+    REQ-POPUP-AGENT-FILES, and REQ-POPUP-FILE-LIST-TIMEOUT, never probing `DriveType.Network` readiness or volume labels
+    even when `access.networkPaths` is on, keeping unready local drives with a null label, and returning zero drives when
+    `access.restrictAgentFiles` is on with an empty read list (a window caller's `NetworkPermission.Deny` hides `network`
+    drives in the browser); on Linux and macOS the switcher is omitted and stepping up from `/` is disabled (extends
+    REQ-POPUP-FILE-BROWSER).
+  - **Done when:** On Windows, the user steps up from `C:\` and from a permitted `\\server\share` root to the drives view
+    (seeing the empty path input with drives placeholder and Choose/filter disabled) and jumps to another permitted drive
+    via the header switcher; an unreachable drive shows an error and keeps the prior view; a failing startup drive read
+    still opens the start folder with a note and disabled switcher; `files.drives` omits network drives with zero probes
+    while `access.networkPaths` is off, returns permitted network drives with `kind: "network"` and `label: null` when on,
+    marks `label` untrusted, and filters drives by `access.agentReadFolders` (returning none when empty and restricted).
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Files/DriveListing.cs`](../../NetworkInspector.BaseApp.Core/Files/DriveListing.cs) `DriveListing`, [`NetworkInspector.BaseApp.Core/Commands/Base/FileCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/FileCommands.cs) `FileCommands.Drives`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`
+- **REQ-POPUP-FILE-LIST-TIMEOUT** — Every drive access and folder listing (`files.drives`, `files.list` including its
+    folder-timestamp read and path link resolution, `ui.popup.answer` path existence checks for `base.fileBrowser`, and
+    each start-folder fallback attempt) shall execute off the UI render thread without freezing the application and shall
+    be bounded per command call by the configurable trust-boundary duration limit `ui.fileListTimeout` (default `30 s`,
+    allowed range `1 s` to `5 min`, `off` allowed); exceeding the active timeout shall fail with `LimitExceeded` and the
+    standard hit sentence naming `ui.fileListTimeout`, the measured duration, and the active limit (abandoning blocked OS
+    calls off the UI thread with bounded worker concurrency), while caller cancellation (changing folder, drive, or filter
+    or closing the popup) shall return `Cancelled` silently in the UI and discard late responses; while a drive or folder
+    load is in flight, the file browser shall show `BusyPulse` (obeying REQ-UI-REDUCED-MOTION) with a localized loading
+    status, keep Cancel, Up, and the drive switcher operable to cancel or pivot, and disable Choose (`aria-disabled="true"`
+    with a localized reason) so stale selections cannot be submitted mid-wait (extends REQ-POPUP-FILE-BROWSER and
+    REQ-POPUP-FILE-DRIVES).
+  - **Done when:** With `ui.fileListTimeout` set to `1s`, a stalled drive listing, folder listing, or `ui.popup.answer`
+    path check fails with `LimitExceeded` naming `ui.fileListTimeout`, the measured duration, and `1 s` while `BusyPulse`
+    shows, Choose is disabled with a localized reason, and Cancel/navigation/other commands stay responsive; navigating away
+    or closing mid-wait cancels cleanly without an error banner and discards late completions; with `off` a listing
+    exceeding `1 s` completes; out-of-range values such as `500ms` or `10min` are refused naming `1 s` to `5 min`; unset,
+    the default is `30 s`.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/BaseAppLimits.cs`](../../NetworkInspector.BaseApp.Core/BaseAppLimits.cs) `BaseAppLimits.UiFileListTimeout`, [`NetworkInspector.BaseApp.Core/Files/BoundedFileAccess.cs`](../../NetworkInspector.BaseApp.Core/Files/BoundedFileAccess.cs) `BoundedFileAccess`, [`NetworkInspector.BaseApp.Core/Files/FileListing.cs`](../../NetworkInspector.BaseApp.Core/Files/FileListing.cs) `FileListing`, [`NetworkInspector.BaseApp.Core/Ui/BasePopups.cs`](../../NetworkInspector.BaseApp.Core/Ui/BasePopups.cs) `FileBrowserRules.CheckAsync`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`
+- **REQ-POPUP-FILE-FOLDER-MULTI** — The file browser shall support caller-set `MultiSelect` within one parent folder for
+    both `Open` (several files) and `Folder` (several subfolders, or the current folder when none is selected), and shall
+    refuse `Save` with `MultiSelect` enabled with `InvalidParameters` naming `multiSelect`; in `Folder` mode files shall
+    render muted with `aria-disabled="true"` and a localized reason (tooltip and `aria-description`) and ignore click,
+    double-click, Space, and Enter; with a fine pointer single-click selects (Ctrl/Meta-click toggles in `MultiSelect`) and
+    double-click opens a folder or chooses a file in `Open` mode, while selection checkboxes (when `MultiSelect` is
+    enabled) toggle selection on every pointer; answer validation shall normalize trailing separators, match OS path
+    case-sensitivity, and refuse duplicate paths, file paths in `Folder` mode, multiple drive roots, and paths from
+    different parents; path-list setting editors shall open `Open` and `Folder` pickers with `MultiSelect` enabled while
+    single-path editors keep `MultiSelect` disabled; when a multi-pick into a path list contains both new paths and
+    lexically duplicate entries (per REQ-SETTINGS-PATH-VALUES), the editor shall add the new paths and skip duplicates with
+    a localized note naming the skipped count (cleared on the next edit or picker open), refuse when all picked paths are
+    already present, and refuse without modifying the list if any picked path violates REQ-SETTINGS-NETWORK-EDITORS
+    (extends REQ-POPUP-FILE-BROWSER and REQ-SETTINGS-PATH-EDITORS).
+  - **Done when:** In `Folder` mode with `MultiSelect` enabled, files appear muted with `aria-disabled="true"` and a
+    localized reason and ignore activation, selecting two subfolders of one parent via mouse, row checkbox, or keyboard
+    returns both paths, and choosing with no subfolder selected returns the current folder; `ui.popup.open` of
+    `base.fileBrowser` with `Save` and `MultiSelect` enabled returns `InvalidParameters` naming `multiSelect`;
+    `ui.popup.answer` accepts two subfolders of one parent in `Folder` multi-select mode and refuses two drive roots,
+    different parents, duplicates, files in `Folder` mode, or multiple paths when `MultiSelect` is false; multi-picking
+    one new and one existing path into a `PathArray` setting adds the new path and shows a localized skipped-count note,
+    while picking only existing paths shows the duplicate refusal.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/BasePopups.cs`](../../NetworkInspector.BaseApp.Core/Ui/BasePopups.cs) `BasePopups.CheckFileBrowser`, `FileBrowserRules.Check`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`, [`NetworkInspector.BaseApp/Components/Shared/SettingEditor.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/SettingEditor.razor.cs) `SettingEditor`
+- **REQ-POPUP-FILE-METADATA** — Each entry row in the file browser shall display its name, compact IEC binary size
+    (`0 B`–`1023 B` as ungrouped whole bytes, `KiB`/`MiB`/`GiB`/`TiB`/`PiB`/`EiB` with one invariant decimal digit rounded
+    away from zero and promoted when rounding reaches `1024.0` so `1023.95 KiB` renders `1.0 MiB`, and `—` for folders or
+    null/negative sizes), and local modified time formatted as `yyyy-MM-dd HH:mm:ss` (`—` when `FileEntry.Modified` is
+    `null`); each drive row in the drives view shall display its drive path, localized kind in English and German (`Fixed`,
+    `Removable`, `Network`, `CD-ROM`, `RAM`, `Unknown` / `Festplatte`, `Wechseldatenträger`, `Netzwerk`, `CD-ROM`, `RAM`,
+    `Unbekannt`), and volume label (`—` when absent), fitting down to 320 px in both languages without horizontal scroll
+    (extends REQ-POPUP-FILE-BROWSER; narrows REQ-I18N-FORMATS for compact tabular sizes and fixed `yyyy-MM-dd HH:mm:ss`).
+  - **Done when:** A folder with a 0-byte file, a 1,023-byte file, a 2,048-byte file, a 1,048,525-byte file (`1.0 MiB`
+    after promotion), a file with `null` modified time, and a subfolder shows `0 B`, `1023 B`, `2.0 KiB`, `1.0 MiB`, `—`,
+    and local `yyyy-MM-dd HH:mm:ss` timestamps (or `—` when null), and the Windows drives view shows path, localized kind,
+    and label in English and German at 1920 px and 320 px with zero horizontal scroll.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Texts/DisplayFormat.cs`](../../NetworkInspector.BaseApp.Core/Texts/DisplayFormat.cs) `DisplayFormat.FileSize`, [`NetworkInspector.BaseApp.Core/Commands/Base/FileCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/FileCommands.cs) `FileEntry`, [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor.cs) `FileBrowser`
+- **REQ-POPUP-FILE-RESPONSIVE** — The file and folder browser popup shall be fully responsive from `320 px` width upward
+    (including `320 × 568` and `390 × 844` phone viewports, `390 × 844` at capped `120%` UI scale, and `744 × 1133` tablet
+    with `pointer: coarse`): below `744 px` it shall fill the page area, wrap header controls (Up, drive switcher, path
+    input, filter) cleanly without clipping or horizontal scroll, size its scrollable entry list via flex-fill to use the
+    available popup height while keeping `Save` filename input and footer actions (`Cancel`, `Choose`) visible and
+    reachable, enforce touch target floors of at least `40 × 40 px` on `pointer: coarse` (rows at least `40 px` high when
+    carrying checkboxes, `36 px` single-line without checkboxes, or `48 px` two-line narrow cards) and `24 × 24 px` on
+    `pointer: fine`, stack entry metadata cleanly on narrow viewports, and render accessible non-nested selection
+    checkboxes (zero `nested-interactive` violations per REQ-UI-KEYBOARD-A11Y) on every selectable row when `MultiSelect`
+    is enabled so touch users toggle selection via checkbox without keyboard modifiers while tapping a folder row's name
+    opens the folder on `pointer: coarse` (extends REQ-POPUP-FILE-BROWSER, REQ-UI-RESPONSIVE, and REQ-UI-DENSITY).
+  - **Done when:** At `320 × 568`, `390 × 844` (100% and 200% capped to 120%), and `744 × 1133` with touch emulation
+    (`pointer: coarse`) in English and German, `Open`, `Save`, `Folder` (`MultiSelect`), and Windows drives views show zero
+    horizontal scroll and zero axe-core accessibility violations, every control and checkbox meets the pointer target
+    floor without overlap, the entry list scrolls within the popup while `Save` filename and footer buttons remain visible,
+    tapping row checkboxes multi-selects files or subfolders without Ctrl, and tapping a subfolder name opens it.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor`](../../NetworkInspector.BaseApp/Components/Shared/FileBrowser.razor) `FileBrowser`, [`NetworkInspector.BaseApp/Styles/popups.css`](../../NetworkInspector.BaseApp/Styles/popups.css) `.ni-file-browser`, [`NetworkInspector.BaseApp/wwwroot/shell.js`](../../NetworkInspector.BaseApp/wwwroot/shell.js) `isCoarsePointer`
+
+## Retired
+
+- **REQ-POPUP-STACK** — Popups shall form one stack shared by all windows; only the top one is operable; Escape runs its
+    Cancel; focus moves into it and returns to the opener; a popup shall not hold back commands, agents, or running
+    work; the number of open popups shall be a limit.
+  - **State:** retired · **Replaced by:** REQ-POPUP-PAGE-STACK · **Why:** the owner decided that page popups cover only
+    their page, so the stack is per page, and lower popups stay visible.

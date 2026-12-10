@@ -74,8 +74,9 @@ internal sealed class CaptureFileGuard : IDisposable
     /// </summary>
     private readonly TaskCompletionSource? _ChangeSignal;
 
-    /// <summary>The background check; null where none runs (Windows, or after <see cref="StopMonitoring"/>).</summary>
-    private volatile Timer? _Monitor;
+    /// <summary>The background check state; null where none runs (Windows, or after
+    /// <see cref="StopMonitoring"/>).</summary>
+    private volatile MonitorState? _MonitorState;
 
     /// <summary>Change latch: written only from false to true, read by every random-access call without a system
     /// call.</summary>
@@ -105,7 +106,7 @@ internal sealed class CaptureFileGuard : IDisposable
         if (_ChecksChanges)
         {
             _ChangeSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _Monitor = _StartMonitor(this, monitorInterval);
+            _MonitorState = _StartMonitor(this, monitorInterval);
         }
     }
 
@@ -120,17 +121,17 @@ internal sealed class CaptureFileGuard : IDisposable
     internal long Length { get; }
 
     /// <summary>
-    /// True once a check detected a change (one volatile read, no system call). The random-access paths read only this
-    /// flag; the background monitor, the check at open, the sequential checks every 4 096 frames, and the check at the
-    /// end of a sequential read set it.
+    /// True once a check detected a change while monitoring is active (two volatile reads, no system call). The
+    /// random-access paths read only this flag; the background monitor, the check at open, the sequential checks every
+    /// 4 096 frames, and the check at the end of a sequential read set it.
     /// </summary>
-    internal bool ChangeDetected => _Changed;
+    internal bool ChangeDetected => _ChecksChanges && _Changed;
 
     /// <summary>
     /// True when the guard started a background monitor (Linux and macOS) and <see cref="StopMonitoring"/> has not
     /// cleared it. The monitor itself stops after a change or on <see cref="Dispose"/>, which leave this flag set.
     /// </summary>
-    internal bool IsMonitored => _Monitor is not null;
+    internal bool IsMonitored => _MonitorState is not null;
 
     /// <summary>
     /// Completes when a change is detected; <see langword="null"/> where no monitor runs (Windows). Lets callers and
@@ -231,11 +232,18 @@ internal sealed class CaptureFileGuard : IDisposable
     /// <summary>Reads the whole file through the guarded handle (preload backends).</summary>
     /// <remarks>Caller bounds the size (<see cref="PreloadDecision.ShouldPreload(long, LimitValue)"/> limits it to an
     /// array).</remarks>
+    /// <exception cref="ObjectDisposedException">The guard has been disposed.</exception>
     /// <exception cref="IOException">The file is shorter than at open.</exception>
     /// <exception cref="OverflowException">The length at open does not fit an array (caller did not bound
     /// it).</exception>
     internal byte[] ReadAll()
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (Length > Array.MaxLength)
+        {
+            throw new OverflowException("Capture file length exceeds array capacity.");
+        }
+
         // Uninitialised array: every byte is overwritten by the read loop, or the method throws and the array is
         // dropped,
         // so the zero-fill of a plain new byte[] (one extra pass over a possibly large file) is skipped.
@@ -273,9 +281,8 @@ internal sealed class CaptureFileGuard : IDisposable
     {
         // The switch goes first: a monitor tick that runs meanwhile sees it and does nothing more.
         _ChecksChanges = false;
-        Timer? monitor = _Monitor;
-        _Monitor = null;
-        monitor?.Dispose();
+        MonitorState? state = Interlocked.Exchange(ref _MonitorState, null);
+        state?.DisposeTimer();
     }
 
     /// <inheritdoc/>
@@ -288,7 +295,7 @@ internal sealed class CaptureFileGuard : IDisposable
             return;
         }
 
-        _Monitor?.Dispose();
+        _MonitorState?.DisposeTimer();
         Handle.Dispose();
     }
 
@@ -296,26 +303,49 @@ internal sealed class CaptureFileGuard : IDisposable
 
     #region Private helpers
 
-    /// <summary>Sets the change flag (release), then completes the signal; the flag is what readers rely on.</summary>
+    /// <summary>Holds the weak guard reference and timer handle so a tick after GC can dispose the timer cleanly
+    /// without rooting the guard.</summary>
+    private sealed class MonitorState(WeakReference<CaptureFileGuard> target)
+    {
+        /// <summary>Weak reference to the monitored guard.</summary>
+        public WeakReference<CaptureFileGuard> Target { get; } = target;
+
+        /// <summary>Active background timer; exchanged to <see langword="null"/> on first stop.</summary>
+        public Timer? Timer;
+
+        /// <summary>Disposes <see cref="Timer"/> at most once across monitor ticks and guard shutdown.</summary>
+        public void DisposeTimer() => Interlocked.Exchange(ref Timer, null)?.Dispose();
+    }
+
+    /// <summary>Sets the change flag (release), then completes the signal; ignores ticks racing stop or
+    /// disposal.</summary>
     private void _MarkChanged()
     {
+        if (!_ChecksChanges || _Disposed != 0)
+        {
+            return;
+        }
+
         _Changed = true;
         _ = _ChangeSignal?.TrySetResult();
     }
 
-    /// <summary>Starts the periodic check. The timer state is a weak reference, so the timer never roots the
+    /// <summary>Starts the periodic check. The timer state holds a weak reference so the timer never roots the
     /// guard.</summary>
-    private static Timer _StartMonitor(CaptureFileGuard guard, TimeSpan interval)
+    private static MonitorState _StartMonitor(CaptureFileGuard guard, TimeSpan interval)
     {
-        WeakReference<CaptureFileGuard> target = new(guard);
+        MonitorState state = new(new WeakReference<CaptureFileGuard>(guard));
 
         // No ambient ExecutionContext (async locals of the opening caller) is captured by the long-lived timer.
         bool suppress = !ExecutionContext.IsFlowSuppressed();
-        AsyncFlowControl flow = suppress ? ExecutionContext.SuppressFlow() : default;
+        AsyncFlowControl flow = suppress
+            ? ExecutionContext.SuppressFlow()
+            : default;
         try
         {
-            return new Timer(static state => _OnMonitorTick((WeakReference<CaptureFileGuard>)state!), target, interval,
-                interval);
+            Timer timer = new(static s => _OnMonitorTick((MonitorState)s!), state, interval, interval);
+            Volatile.Write(ref state.Timer, timer);
+            return state;
         }
         finally
         {
@@ -326,16 +356,19 @@ internal sealed class CaptureFileGuard : IDisposable
         }
     }
 
-    /// <summary>One background check; stops the timer once the result can no longer change (changed or
-    /// disposed).</summary>
-    private static void _OnMonitorTick(WeakReference<CaptureFileGuard> target)
+    /// <summary>One background check; stops the timer once the guard is collected, changed, stopped, or
+    /// disposed.</summary>
+    private static void _OnMonitorTick(MonitorState state)
     {
-        // _Monitor may still be null for a tick that fires before the constructor stored the timer (only with a tiny
-        // interval, as tests pass). The change is latched anyway, so the next tick finds the field set and stops the
-        // timer.
-        if (target.TryGetTarget(out CaptureFileGuard? guard) && !guard.IsUnchanged())
+        if (!state.Target.TryGetTarget(out CaptureFileGuard? guard))
         {
-            guard._Monitor?.Dispose();
+            state.DisposeTimer();
+            return;
+        }
+
+        if (!guard.IsUnchanged())
+        {
+            state.DisposeTimer();
         }
     }
 

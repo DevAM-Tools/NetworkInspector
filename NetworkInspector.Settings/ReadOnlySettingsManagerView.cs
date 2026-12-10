@@ -38,6 +38,9 @@ public readonly struct ReadOnlySettingsManagerView : IReadOnlySettingsManager
     /// wide.</summary>
     private readonly SettingsManager _Owner;
 
+    /// <summary>The backing persistence store of the wrapped manager, or <see langword="null"/>.</summary>
+    internal ISettingsStore? Store => _Owner.Store;
+
     #endregion
 
     #region Construction

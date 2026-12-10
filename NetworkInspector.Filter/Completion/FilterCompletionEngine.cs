@@ -34,6 +34,14 @@ internal static class FilterCompletionEngine
         new("true", FilterCompletionKind.Keyword, FieldType.None),
     ];
 
+    private static readonly FilterCompletionItem[] _GateExpressionKeywords =
+    [
+        new("false", FilterCompletionKind.Keyword, FieldType.None),
+        new("len", FilterCompletionKind.Keyword, FieldType.None),
+        new("not", FilterCompletionKind.Keyword, FieldType.None),
+        new("true", FilterCompletionKind.Keyword, FieldType.None),
+    ];
+
     private static readonly FilterCompletionItem[] _Connectives =
     [
         new("&&", FilterCompletionKind.Operator, FieldType.None),
@@ -92,6 +100,9 @@ internal static class FilterCompletionEngine
 
         /// <summary>After a complete term: a connective.</summary>
         AfterTerm = 6,
+
+        /// <summary>A stateless term inside a flank <c>when:</c> gate: excludes nested <c>flank</c>.</summary>
+        GateExpression = 7,
     }
 
     /// <summary>Kind of an open bracket.</summary>
@@ -269,24 +280,28 @@ internal static class FilterCompletionEngine
 
         OpenGroup? top = open.Count > 0 ? open[^1] : null;
         bool inFlankArgs = top is { Kind: Group.FlankArgs, InWhen: false };
+        bool inWhenGate = _IsInWhenGate(open);
+        Expect expressionExpect = inWhenGate
+            ? Expect.GateExpression
+            : Expect.Expression;
         Token last = tokens[^1];
         switch (last.Kind)
         {
             case TokenKind.Not:
             case TokenKind.And:
             case TokenKind.Or:
-                return Expect.Expression;
+                return expressionExpect;
 
             case TokenKind.LeftParen:
                 return top?.Kind switch
                 {
                     Group.FlankArgs or Group.LenArg => Expect.ValueName,
-                    _ => Expect.Expression,
+                    _ => expressionExpect,
                 };
 
             case TokenKind.LeftBrace:
                 return top?.Kind == Group.ScopeBody
-                    ? Expect.Expression
+                    ? expressionExpect
                     : Expect.Nothing;
 
             case TokenKind.Dollar:
@@ -299,7 +314,7 @@ internal static class FilterCompletionEngine
 
             case TokenKind.Colon:
                 return top is { Kind: Group.FlankArgs, InWhen: true }
-                    ? Expect.Expression
+                    ? Expect.GateExpression
                     : Expect.Nothing;
 
             case TokenKind.Identifier:
@@ -352,6 +367,19 @@ internal static class FilterCompletionEngine
         }
     }
 
+    private static bool _IsInWhenGate(List<OpenGroup> open)
+    {
+        for (int i = open.Count - 1; i >= 0; i--)
+        {
+            if (open[i].Kind == Group.FlankArgs && open[i].InWhen)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool _IsLen(List<Token> tokens, int index) => _IsWord(tokens, index, "len");
 
     private static bool _IsWord(List<Token> tokens, int index, string word) =>
@@ -370,6 +398,11 @@ internal static class FilterCompletionEngine
             case Expect.Expression:
                 _AddNames(stack, prefix, valueSourcesOnly: false, items);
                 _AddWords(_ExpressionKeywords, prefix, items);
+                break;
+
+            case Expect.GateExpression:
+                _AddNames(stack, prefix, valueSourcesOnly: false, items);
+                _AddWords(_GateExpressionKeywords, prefix, items);
                 break;
 
             case Expect.AnyName:

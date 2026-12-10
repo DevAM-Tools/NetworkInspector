@@ -86,6 +86,12 @@ public sealed class FieldInfo
     /// publication.</summary>
     public bool HasProtocolLocalLazyOutput { get; internal set; }
 
+    /// <summary>
+    /// Explicit index groups declared as producible by lazy callbacks attached to this container
+    /// (<see cref="IStackBuilder.DeclareLazyProducedGroups"/>). Empty when no per-group output contract was declared.
+    /// </summary>
+    public ReadOnlyMemory<IndexGroupId> LazyProducedGroups { get; internal set; }
+
     /// <summary>Optional description text.</summary>
     public string? Description
     {

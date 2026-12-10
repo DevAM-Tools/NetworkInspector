@@ -60,7 +60,7 @@ public sealed partial class UdpProtocol
     #region Effect store access
 
     /// <summary>Records the stream effect of one UDP layer during its first parse.</summary>
-    private void _RecordStreamEffect(PacketId id, int layerKey, StreamEffect effect) =>
+    private void _RecordStreamEffect(PacketId id, ulong layerKey, StreamEffect effect) =>
         _Effects.Record(id.Value, layerKey, effect);
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed partial class UdpProtocol
     /// Returns <see langword="false"/> when no first parse recorded an effect for it, which makes
     /// the caller degrade to a stateless path instead of touching the tracker.
     /// </summary>
-    private bool _TryGetStreamEffect(PacketId id, int layerKey, out StreamEffect effect) =>
+    private bool _TryGetStreamEffect(PacketId id, ulong layerKey, out StreamEffect effect) =>
         _Effects.TryGet(id.Value, layerKey, out effect);
 
     #endregion

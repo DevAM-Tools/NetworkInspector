@@ -182,3 +182,75 @@ Cards that prove the jobs library and its use by the base and the sessions: star
 - **Layer:** UI
 - **Content:** One job reports a status of 1,000,000 characters as fast as it can for two seconds while the Jobs page is open. The page refreshes at most ten times a second, a click on another entry selects it within the input time of REQ-LIST-FLUID, the entry shows the start of the text on one line, the details show 2,000 characters and the mark, and the job finishes its fixed number of reports within its time budget. Slow by design: two seconds of load on one thread. Catches a window that freezes on a talkative job and a bound that slows the job.
 - **State:** active · **Status:** ✅
+
+### TEST-JOBS-TEXT-LIBRARY
+
+- **Proves:** REQ-JOBS-TEXT-BOUND
+- **Class:** boundary
+- **Layer:** unit
+- **Content:** `JobText.BoundText` and `JobText.BoundDescription` return clean texts within the ceiling zero-copy and unmarked, sanitize `Cc` controls, `U+2028`, `U+2029`, bidi controls, and unpaired surrogates to `' '`, normalize `\r\n` and lone `\r` to `\n` in descriptions without splitting `\r\n` across the ceiling, count Unicode scalar values so surrogate pairs are never split, emit the invariant English mark `shortened · <kept> of <original> characters kept · jobs.textLength`, accept `LimitValue.Off`, and refuse finite `0`. Catches UTF-16 surrogate splits, unsanitized controls, or broken `\r\n` normalization.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-ERRORS
+
+- **Proves:** REQ-JOBS-ERRORS
+- **Class:** error
+- **Layer:** unit
+- **Content:** Every `JobFailureCode` (`NotFound`, `AlreadyEnded`, `StillRunning`, `NotAccepting`, `LimitExceeded`, `InvalidRequest`) is produced and verified to carry a single-line invariant English message free of `\r`/`\n` with canonical wording (including `Job <id> (<UiName>) has already ended: <state>` and `Job <id> (<UiName>) is still <state>; cancel it and wait for its end first.`). Catches missing refusal codes or multi-line messages.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-REQUEST-VALIDATION
+
+- **Proves:** REQ-JOBS-REQUEST-VALIDATION
+- **Class:** trust-boundary
+- **Layer:** unit
+- **Content:** Invalid `JobRequest` values (blank, whitespace-only `CountUnit`, 201 Unicode scalar values, `\r`/`\n`/`\0`/`\t`/`\x1B`/`U+2028`/`U+2029`/bidi/unpaired surrogates in single-line fields, forbidden controls in `Description`, malformed `Instance`) return `JobFailureCode.InvalidRequest` without issuing a `JobId` or bumping `Version`, while valid 200-scalar emoji names and multi-line `\r\n` descriptions are accepted starting at `JobId` 1. Catches control injection, whitespace units, or ID leaks on refused starts.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-QUEUE-FIFO
+
+- **Proves:** REQ-JOBS-QUEUE
+- **Class:** happy
+- **Layer:** unit
+- **Content:** With `jobs.maxActive` at 1 and `jobs.maxQueued` at 5, excess starts wait FIFO in `Pending`, cancel-while-queued ends `Cancelled` with `Started == null` and never invokes work, finishing the running job dispatches waiting jobs in strict FIFO order, raising `jobs.maxActive` live promotes queued FIFO jobs ahead of newly submitted starts, and `StopAllAsync` cancels queued jobs with `JobEndReason.Shutdown` without running work. Catches out-of-order dispatch, queue-jumping, or running cancelled queued jobs.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-LIMIT-MAX-ACTIVE
+
+- **Proves:** REQ-JOBS-QUEUE
+- **Class:** boundary
+- **Layer:** unit
+- **Content:** Verifies `jobs.maxActive` default (128), configured ceiling (2 running, 3rd waits `Pending`), `off` (150 concurrent jobs run without queueing), live lowering (does not cancel active jobs), and hard range rejection (`0` and `10,001`). Catches off-by-one active bounds, unhonored `off`, or wrong hard range.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-LIMIT-MAX-QUEUED
+
+- **Proves:** REQ-JOBS-QUEUE
+- **Class:** boundary
+- **Layer:** unit
+- **Content:** Verifies `jobs.maxQueued` default (1,000), finite `0` (disables queueing immediately with `JobFailureCode.LimitExceeded` naming `jobs.maxQueued` without issuing an ID), configured `2` (3rd excess start refused), `off` (1,100 queued jobs accepted without refusal), and hard range rejection (`1,000,001`). Catches conflating `0` with `off` or leaking IDs on refusal.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-READ-AND-NOTIFY
+
+- **Proves:** REQ-JOBS-READ-AND-NOTIFY
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Verifies deterministic `Read()` ordering (active ascending ID, ended newest first), monotonic `Elapsed` frozen on end, `IsCancelRequested` with a single `Version`/`Changed` increment on first cancel of a running job (and zero extra increments on repeated cancel or progress updates), and `HandlerFailed` isolation when a `Changed` handler throws. Catches wrong UI ordering, duplicate cancel notifications, or broken handler isolation.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-LIMIT-CATALOG
+
+- **Proves:** REQ-JOBS-LIMIT-CATALOG
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Verifies `JobsLimits.All` passes `LimitCatalog.Check` across all five keys (`jobs.maxActive`, `jobs.maxQueued`, `jobs.endedKept`, `jobs.stopWait`, `jobs.textLength`), `JobManager` refuses mismatched `Limit` definitions with `ArgumentException`, a valid custom change-hint formatter overrides the default hint in hit sentences, and a throwing or invalid custom formatter notifies `HandlerFailed` and falls back to `JobsLimits.ChangeHint`. Catches incomplete catalogs, mismatched limit bindings, or crashes from custom hints.
+- **State:** active · **Status:** ✅
+
+### TEST-JOBS-AGENT-CALLS
+
+- **Proves:** REQ-JOBS-AGENT-GUIDE
+- **Class:** happy
+- **Layer:** unit
+- **Content:** Executes all three worked .NET API calls documented in `docs/agents/jobs.md` (blocking job with zero-allocation progress reporting, cooperative cancellation with `IsCancelRequested`/`Elapsed` and `JobText.BoundText`, and bounded `StopAllAsync` shutdown) and asserts each produces its documented outcome. Catches stale or broken agent guide examples.
+- **State:** active · **Status:** ✅

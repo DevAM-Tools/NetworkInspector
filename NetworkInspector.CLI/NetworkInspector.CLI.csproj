@@ -9,7 +9,14 @@
     <Description>Command-line interface for the Network Inspector stack. Provides ni convert and ni export for network and automotive captures, ni plugins to load extensions, and ni settings and ni profile for settings profiles.</Description>
     <PackageTags>network;pcap;pcapng;blf;capture;cli;tool</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseOverridesFile>$(RepoRoot)NetworkInspector.BuiltInPlugins/licenses.overrides.json</NiLicenseOverridesFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Copy LICENSE into bin/ and publish/ (tools/net10.0/any/); Directory.Build.targets packs LICENSE at .nupkg root. -->
+    <None Include="$(RepoRoot)LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.CLI.Core\NetworkInspector.CLI.Core.csproj" />

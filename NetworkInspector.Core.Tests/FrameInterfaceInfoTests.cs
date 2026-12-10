@@ -9,6 +9,7 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class FrameInterfaceInfoTests
 {
     [Test]
+    [Property("Card", "TEST-STACK-INTERFACE-BAD-NAME")]
     public async Task Constructor_InvalidUiName_Throws()
     {
         await Assert.That(() => new FrameInterfaceInfo(
@@ -21,6 +22,7 @@ internal sealed class FrameInterfaceInfoTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-METADATA-IMMUTABLE")]
     public async Task Constructor_ValidUiName_Succeeds()
     {
         FrameInterfaceInfo info = new(

@@ -72,12 +72,6 @@
   padding: var(--space-12);
 }
 
-.ni-destructive-fill {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: var(--on-fill);
-}
-
 .ni-visually-hidden {
   position: absolute;
   width: var(--border);
@@ -87,10 +81,18 @@
   white-space: nowrap;
 }
 
-/* The file browser. */
+/* The file browser: fills its popup body so the entry list flex-scrolls while Save filename and footer stay visible on phones. */
+.ni-popup-body:has(> .ni-file-browser) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .ni-file-browser {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: var(--space-8);
   min-width: 0;
 }
@@ -98,18 +100,42 @@
 .ni-file-path {
   display: flex;
   flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
 }
 
-.ni-file-path .ni-input {
+.ni-file-path .ni-file-path-input {
   flex: 1 1 var(--panel-expanded);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ni-file-drive,
+.ni-file-filter {
+  min-width: var(--target);
+  max-width: 100%;
+}
+
+.ni-file-loading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+.ni-file-empty {
+  padding: var(--space-8);
+  color: var(--muted);
+  font-size: var(--font-small);
 }
 
 .ni-file-list {
-  min-height: var(--card-basis);
-  max-height: var(--card-basis);
+  flex: 1 1 0;
+  min-height: calc(2 * var(--target));
   margin: 0;
   padding: var(--space-4);
   overflow-y: auto;
@@ -120,26 +146,130 @@
 
 .ni-file-entry {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-2) var(--space-8);
   min-width: 0;
   min-height: max(var(--control), var(--target));
-  padding: 0 var(--space-8);
+  padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-3);
   content-visibility: auto;
   cursor: pointer;
+  transition: none;
 }
 
-.ni-file-entry:hover {
+.ni-file-entry-multi {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0;
+  cursor: default;
+}
+
+.ni-file-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: var(--target);
+  min-height: var(--target);
+  cursor: pointer;
+}
+
+.ni-file-row-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-2) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: none;
+}
+
+.ni-file-entry:hover:where(:not([aria-disabled="true"], [data-disabled="true"], [aria-selected="true"], [data-selected="true"])) {
   background: var(--hover);
 }
 
-.ni-file-entry[aria-selected="true"] {
+.ni-file-entry:active:where(:not([aria-disabled="true"], [data-disabled="true"], .ni-file-entry-multi)) {
+  background: var(--active);
+}
+
+.ni-file-row-button:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
+}
+
+.ni-file-entry[aria-selected="true"],
+.ni-file-entry[data-selected="true"] {
   background: var(--sel-bg);
   color: var(--sel-fg);
 }
 
+.ni-file-entry[aria-selected="true"]:hover:where(:not([aria-disabled="true"])),
+.ni-file-entry[data-selected="true"]:hover:where(:not([aria-disabled="true"])) {
+  background: var(--accent-hover);
+}
+
+.ni-file-entry[aria-selected="true"]:active:where(:not([aria-disabled="true"])),
+.ni-file-entry[data-selected="true"]:active:where(:not([aria-disabled="true"])) {
+  background: var(--accent-active);
+}
+
+.ni-file-entry[aria-disabled="true"],
+.ni-file-row-button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ni-file-save-row {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-file-footer {
+  flex: none;
+}
+
 .ni-file-name {
+  flex: 1 1 var(--control);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ni-file-entry[aria-selected="true"] .ni-file-meta,
+.ni-file-entry[data-selected="true"] .ni-file-meta {
+  color: var(--sel-fg);
+}
+
+.ni-file-size,
+.ni-file-modified,
+.ni-drive-kind,
+.ni-drive-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

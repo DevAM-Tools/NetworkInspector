@@ -13,8 +13,8 @@ components follow with the next `/docs-repair` run.
 | Limits | `NetworkInspector.Limits/` | `LimitDefinition` | Declares a trust-boundary limit, holds its live value, parses and formats it, reports a hit | nothing |
 | Settings | `NetworkInspector.Settings/` | `SettingsManager` | Typed settings, text and JSON forms, sparse files, safe saving, profiles; its own loader limits | Limits |
 | Jobs | `NetworkInspector.Jobs/` | `JobManager` | Jobs with state, progress, cancel, retention, stop-all | Limits |
-| Licensing | `NetworkInspector.Licensing/` | `LicenseInventory` | License entry model, JSON form, embedded resource read, hash | nothing |
-| Licensing.Build | `NetworkInspector.Licensing.Build/` | `build/*.targets`, `LicenseCollector` | Determines the inventory at build and embeds it | Licensing |
+| Licensing | `NetworkInspector.Licensing/` | `LicenseInventory`, `LicenseConsentGate` | License entry model, JSON form, embedded resource read, hash, consent stores and gate | nothing |
+| Licensing.Build | `NetworkInspector.Licensing.Build/` | `build/*.targets`, `LicenseBuildCli` | Determines the inventory at build and embeds it | Licensing |
 | [Plugins.Abstractions](#pluginsabstractions) | `NetworkInspector.Plugins.Abstractions/` | `IPluginModule` | Generic plugin contract: entry attribute, kinds, builder stage, context, log | Settings, Limits |
 | [Plugins.Loader](#pluginsloader) | `NetworkInspector.Plugins.Loader/` | `PluginLoader` | Scan by metadata, load by kinds, bounded calls, lifecycle | Plugins.Abstractions, Licensing, Settings, Limits |
 | [Plugins](#plugins) | `NetworkInspector.Plugins/` | `IPlugin` | Network Inspector's plugin kind and builder contract | Plugins.Abstractions, Core |
@@ -77,18 +77,23 @@ namespace. No default is read from the machine.
 
 Mirrors [SettingsManager](../NetworkInspector.Settings/SettingsManager.cs).
 
-**Flows.** `Load` reads each `<group>.json` of the folder (bounded by `settings.maxFileSize`, `settings.maxJsonDepth`, and
-`settings.maxGroupFiles`), applies valid values, and keeps unknown keys as orphans; a manager that called `RegisterOwnLimits`
-reads `settings.json` first, so a stored limit bounds the other files. `Save` writes only values that differ from their default and
-deletes the stale group files it owns, after it has read every file it would replace or delete. `SaveChanged` merges single keys.
-All three writers take the folder lock for at most `settings.folderLockTimeout`.
+**Flows.** `SettingsManager` routes all persistence through an `ISettingsStore` (`FileSettingsStore` for path + layout
+constructors, or `MemorySettingsStore` / custom backends via `SettingsManager(ISettingsStore)`). `Load` reads each
+`<group>.json` from the store (bounded by `settings.maxFileSize`, `settings.maxJsonDepth`, and `settings.maxGroupFiles`),
+applies valid values, and keeps unknown keys as orphans; a manager that called `RegisterOwnLimits` reads `settings.json`
+first, so a stored limit bounds the other files. `Save` writes only values that differ from their default and deletes the
+stale group files it owns, after preflight-reading every file it would replace or delete. `SaveChanged` / `SaveChangedAsync`
+merge single keys. All writers acquire an exclusive `ISettingsStoreLock` for at most `settings.folderLockTimeout` and call
+`Commit()` before releasing it.
 
-**Invariants.** A persisting manager has a `SettingsStorageLayout`. A `Setting` has one owner manager for its life. No file I/O
-and no JSON conversion runs under the instance lock, a plain lock for a few dictionary operations. Events are raised after every
-lock is released. A group publishes immutable snapshots, so it needs no lock. Every loader limit is a `LimitDefinition` of
-`SettingsLimits`; `SettingsLimitValues` carries the starting values, checked when the manager is created, and the manager
-enforces through a live `Limit` per limit. `Save` never replaces or deletes a file that `Load` skipped. A key is applied only from
-the file of its group.
+**Invariants.** A filesystem-persisting manager has a `SettingsStorageLayout` (held by `FileSettingsStore`); a custom or
+in-memory store does not require one, and non-filesystem stores never fall back to host disk paths for referenced external
+JSON configs. A `Setting` has one owner manager for its life. No store I/O and no JSON conversion runs under the instance
+lock, a plain lock for a few dictionary operations. Events are raised after every lock is released. A group publishes
+immutable snapshots, so it needs no lock. Every loader limit is a `LimitDefinition` of `SettingsLimits`;
+`SettingsLimitValues` carries the starting values, checked when the manager is created, and the manager enforces through a
+live `Limit` per limit. `Save` never replaces or deletes a file that `Load` skipped. A key is applied only from the file of
+its group.
 
 **Easy to miss.** The lock file and manifest names are the format on disk: `CoreSettingsLayout` in Core and
 `SettingsDiskCompatTests` in the Core tests keep them (`Sync:`). The default group is the file `default.json`:
@@ -104,56 +109,78 @@ Decision: [`settings-limits-libraries.md`](decisions/settings-limits-libraries.m
 Mirrors [JobManager](../NetworkInspector.Jobs/JobManager.cs).
 
 **Flows.** `TryStart` (asynchronous work on the thread pool) or `TryStartBlocking` (blocking work on its own background thread)
-validates the request, adds the job as Pending, publishes Running, and hands the work to its thread; the work's end publishes
-Completed, Cancelled, or Failed. `TryCancel` ends a pending job at once without running its work and fires the token of a
-running one, which ends when the work observes it. An ended job moves to the ended list, which keeps the newest
-`jobs.endedKept` entries; `TryRemove` and `RemoveEnded` take ended jobs only. `StopAllAsync` stops accepting, cancels every
-job with the reason Shutdown, and waits for the supplied duration. Its result contains only snapshots captured as Pending or Running.
+validates the request (rejecting control, line-break, bidi, and unpaired surrogate characters), checks `Accepting`, `jobs.maxActive`,
+and `jobs.maxQueued` in one atomic compare-exchange, and either reserves an active slot or queues the job FIFO in Pending (returning
+`JobFailureCode.LimitExceeded` with the `jobs.maxQueued` hit sentence when full, without consuming an ID or leaking a token source).
+Ready jobs publish Running and dispatch to their thread; the work's end publishes Completed, Cancelled, or Failed (sanitizing failure
+reasons to one safe line). `TryCancel` ends a pending or queued job at once without running its work, or sets `IsCancelRequested` and
+fires the token of a running job (bumping `Version` and raising `Changed` once on the first cancel request). An ended job moves to
+the ended list (trimming above `jobs.endedKept`), promotes the next FIFO queued jobs up to `jobs.maxActive`, and `TryRemove`/`RemoveEnded`
+take ended jobs only. `StopAllAsync` stops accepting, cancels every active and queued job with the reason Shutdown, and waits for the
+supplied duration. `JobText.BoundText` and `JobText.BoundDescription` bound and sanitize display texts on the reader side under
+`jobs.textLength`.
 
-**Invariants.** States only move forward (Pending → Running → one end state). The facts of a transition (times, reason) are
-stored before the state that publishes them. The first requested end reason wins; Failed always wins. A job's `Completion`
-completes after its end state is published and the list is updated, and before `Changed` for that end is raised. The list is
-one immutable value replaced by a compare-exchange. A per-entry lock coordinates cancellation with disposal. Registered
-callbacks run asynchronously, and failures are delivered to `HandlerFailed`. Neither
-thread kind flows the starter's `ExecutionContext`. Progress writers are serialized by one compare-exchange per report; a report
-allocates nothing.
+**Invariants.** States only move forward (Pending → Running → one end state). Active slot count equals `Active.Length - Queued.Length`
+under one immutable `JobListState` replaced by compare-exchange. The facts of a transition (times, reason) are stored before the state
+that publishes them. The first requested end reason wins; Failed always wins. A job's `Completion` completes after its end state is
+published and the list is updated, and before `Changed` for that end is raised. A per-entry lock coordinates cancellation with disposal.
+Registered callbacks run asynchronously, and failures (including throwing or malformed custom change-hint delegates) are delivered to
+`HandlerFailed`. Neither thread kind flows the starter's `ExecutionContext`. `JobProgress` uses a 64-bit seqlock (32-bit-safe atomics)
+capturing counts, fraction, and monotonic timestamps consistently; numeric reports allocate nothing and ignore non-finite fractions.
 
-**Easy to miss.** The 200-character bound of the request names (`JobManager._MaxNameLength`) is copied by the display name of
-the sessions' jobs (`Sync:`). Only the first trim of a manager's life is reported through `LimitHit`; later trims stay silent.
-The README Quickstart is the body of `GuideSnippetTests` (`Sync:`).
+**Easy to miss.** The 200-scalar-value bound of request names (`JobManager._MaxNameLength`) is copied by the display name of
+the sessions' jobs (`Sync:`). Raising `jobs.maxActive` live promotes queued FIFO jobs ahead of newly submitted starts; lowering
+`jobs.maxActive` or `jobs.maxQueued` never cancels existing jobs. Only the first `jobs.endedKept` trim of a manager's life is reported
+through `LimitHit`; later trims stay silent. `JobsLimits.All` declares all five limits (`jobs.maxActive`, `jobs.maxQueued`,
+`jobs.endedKept`, `jobs.stopWait`, `jobs.textLength`). The README Quickstart is the body of `GuideSnippetTests` (`Sync:`).
+Reference: [`reference/jobs.md`](reference/jobs.md).
 
 ## Licensing
 
 **Flows.** A build writes the inventory of an application or a plugin as the embedded resource `NetworkInspector.Licenses.json`
 (`LicenseInventory.Write`); the plugin scan and the license gate read it (`TryRead`, `TryReadEmbedded`) with the caller's size
-bound; the gate hashes the set (`LicenseHash.Compute`) and compares the hash with what a person accepted.
+bound (default `LicenseInventory.DefaultMaxInventoryBytes`, 16 MiB); `LicenseHash.Compute` hashes the accepted six facts; and
+`LicenseConsentGate` persists explicit hash-bound consent through an `ILicenseConsentStore` (`FileLicenseConsentStore` or
+`MemoryLicenseConsentStore`), executing all store I/O and `Opened` notifications outside internal locks.
 
-**Invariants.** One fixed order (ordinal by kind name, name, version, license, holder, text, link, required-by), so equal sets
-write equal bytes. Strict JSON: unknown, missing, or null fact members are refused, depth at most 8. A seekable stream whose remaining length exceeds the limit is rejected before reading.
-For an unknown length, the reader consumes at most one byte beyond the limit to detect overflow. The hash covers six facts (kind, name, version, license, holder, normalized text), each framed
-by its UTF-8 byte count; order, line ends, trailing blanks, link, and required-by do not change it.
+**Invariants.** Zero non-runtime dependencies and zero `InternalsVisibleTo` attributes on `NetworkInspector.Licensing` and
+`NetworkInspector.Licensing.Build`. One fixed canonical order (UTF-8 / Unicode scalar value order by kind name, name, version,
+license, holder, text, link, required-by, null first), so equal sets write byte-identical JSON and match cross-language hashes
+across all Unicode planes. Single-line facts reject whitespace-only values, `Cc` controls, `U+2028`/`U+2029`, bidirectional
+controls (`U+202A`–`U+202E`, `U+2066`–`U+2069`), and unpaired surrogates; `Text` allows CR/LF/TAB and rejects other controls,
+bidi controls, unpaired surrogates, and whitespace-only text; `Link` requires absolute `http://` or `https://` with a non-empty
+host, no userinfo, and no whitespace/control/bidi characters. Strict JSON (format version 1, depth at most 8, UTF-8 BOM, duplicate object keys, non-integer `formatVersion`, and
+unknown/missing/null fact members refused; untrusted JSON reader error messages sanitized and capped at 200 total scalar
+values). Bounded streaming reads
+refuse seekable over-limit streams before reading, consume at most one overflow probe byte for non-seekable streams, and verify
+EOF cleanly at `Array.MaxLength`. `FileLicenseConsentStore` refuses leaf symbolic links/junctions on both root folder and marker
+path, writes via flushed `.tmp` + atomic move with transient Windows sharing-violation retry, and leaves other files untouched.
 
-**Easy to miss.** The kind names appear in the JSON attributes of `LicenseEntryKind` and in `LicenseHash.KindName` (`Sync:`).
+**Easy to miss.** The kind names appear in the JSON attributes of `LicenseEntryKind` and in public `LicenseHash.KindName` (`Sync:`).
 The resource name is shared with the build targets of `NetworkInspector.Licensing.Build` (`Sync:`). `LicenseEntry` and
-`LicenseEntryDocument` list the same members in the same order (`Sync:`).
+`LicenseEntryDocument` list the same members in the same order (`Sync:`). Reference: [`reference/licensing.md`](reference/licensing.md).
 
 ## Licensing.Build
 
 **Flows.** The fact targets (`NiGetLicenseFacts`, imported into every project of this repository by the root
 `Directory.Build.targets`) gather each project's facts; a project that collects writes them with its assets list into three TSV
-files, `NiCollectLicenses` starts the tool with `dotnet exec` when an input changed, the tool walks the shipped closure of
-`project.assets.json`, reads the nuspecs, applies the overrides, writes `NetworkInspector.Licenses.json` through a temporary file,
-and `_NiEmbedLicenses` embeds it. A project of this repository collects only when it sets `NiLicenseInRepo`.
+files, `NiCollectLicenses` starts `LicenseBuildCli` with `dotnet exec` when an input changed (UTF-8 stdin/stdout), the tool walks
+the shipped closure of `project.assets.json` with ordinally sorted child dependencies for deterministic `RequiredBy`, reads direct
+`<package>/<metadata>` children from nuspecs, applies validated overrides, writes `NetworkInspector.Licenses.json` through a temporary file, writes `--package-inputs` only after validation and
+size checks succeed (before publishing the output so incremental builds stay up to date), and `_NiEmbedLicenses` embeds it. A project of this
+repository collects only when it sets `NiLicenseInRepo`.
 
 **Invariants.** Offline: only the restore output, the package folders, the project facts, and the shipped standard texts are read.
-An override holds for its exact version only. A package's license file is never read from outside its package folder. A failed
-run deletes the old output, so a stale inventory is never embedded. A host-provided reference (`Private="false"`) and its
-closure are left out of a plugin's inventory.
+An override holds for its exact version only and rejects blank or all-null entries. Both `PackagePath` (rooted or `..` escaping
+its package root) and package/override license text files (canonicalized via OS directory + open-handle path resolution in
+`ConfinedFile`) are strictly confined; escaped files are never read or added to package inputs. A failed run deletes the old
+output and never writes `--package-inputs`, so a stale inventory is never embedded. A host-provided reference (`Private="false"`)
+and its closure are left out of a plugin's inventory.
 
 **Easy to miss.** The resource name is `LicenseInventory.ResourceName` (`Sync:` with `_NiEmbedLicenses`). The TSV columns are
-written by the targets and read by `FactsFiles.cs` (`Sync:`). The 16 MiB checks of the tool follow the default of
-`licenses.inventorySize` (`Sync:`). The `Runtime` entry names the framework band (`10.0`), never a patch version. The vendored
-texts and their digests: [`bundled-assets.md`](decisions/bundled-assets.md). Decision:
+written by the targets and read by `FactsFiles.cs` (`Sync:`). The 16 MiB checks of the tool follow
+`LicenseInventory.DefaultMaxInventoryBytes` and `licenses.inventorySize` (`Sync:`). The `Runtime` entry names the framework band
+(`10.0`), never a patch version. The vendored texts and their digests: [`bundled-assets.md`](decisions/bundled-assets.md). Decision:
 [`license-build-tool.md`](decisions/license-build-tool.md).
 
 ## Plugins.Abstractions
@@ -217,7 +244,7 @@ publishes nothing of it.
 ## BaseApp.Core
 
 **Flows.** Build: `CoreBuilder.BuildAsync` checks the identity (its version must be a semantic version), creates the settings
-folder, registers every shared settings group with its UI name, then the settings library's own limits, the 38 limits of
+folder, registers every shared settings group with its UI name, then the settings library's own limits, the 41 limits of
 `BaseAppLimits.All`, the base settings, and the application's `SettingsDeclarations` of the application scope, loads the stored
 values, applies the `--set` values of the run (checked by `ValueRules` like any other value), opens the log file and the message
 hub, reports every load warning as a Warning, attaches the texts, and opens the active profile (`ProfileService.TryOpen`: the
@@ -335,13 +362,17 @@ notice pairs a count with the generation of the store it was read from, and with
 [`log-file-per-process.md`](decisions/log-file-per-process.md), [`typed-texts.md`](decisions/typed-texts.md),
 [`plugin-in-process.md`](decisions/plugin-in-process.md), [`list-row-heights.md`](decisions/list-row-heights.md),
 [`tooltip-follows-target.md`](decisions/tooltip-follows-target.md), [`profiles-folder.md`](decisions/profiles-folder.md),
-[`plugin-opt-in.md`](decisions/plugin-opt-in.md), [`network-paths-rule.md`](decisions/network-paths-rule.md).
+[`plugin-opt-in.md`](decisions/plugin-opt-in.md), [`network-paths-rule.md`](decisions/network-paths-rule.md),
+[`file-picker-timeout-and-multipick.md`](decisions/file-picker-timeout-and-multipick.md).
 
 **Popup answers and agent files.** An accepted `ui.popup.answer` closes the popup and writes the type's answer command to the
 `PopupService` answer channel; one loop (started with the composition, ended in the shutdown) runs it with the answerer's origin.
 Invariant: no command runs inside the `ui.popup.answer` handler (it would wait on queue `app` for itself). `AgentFileAccess` reads
-the live application settings on every call and is the one check of an agent's path (`files.list`, the file browser answer,
-`dashboard.export`, `dashboard.import`, `journal.replay`, `sample.import`). On Windows, `NetworkPaths` classifies every UNC form,
+the live application settings on every call and is the one check of an agent's path (`files.list`, `files.drives`, the file
+browser answer, `dashboard.export`, `dashboard.import`, `journal.replay`, `sample.import`). `BoundedFileAccess` runs
+`files.drives`, `files.list`, and `FileBrowserRules.CheckAsync` off the calling thread behind a bounded worker pool and the
+live `ui.fileListTimeout` duration limit (abandoning blocked OS calls without freezing the UI or command pipeline, observing
+late faults, and answering `LimitExceeded` or `Cancelled`). On Windows, `NetworkPaths` classifies every UNC form,
 unknown device form, network drive, and symlink/junction chain (up to 63 hops, fail closed) without contacting targets; while
 `access.networkPaths` is off, `AgentFileAccess` refuses network paths before any file-system touch regardless of
 `access.restrictAgentFiles`, and `PluginLoaderOptions.PathRefusal` enforces the same rule at plugin scan (exempting the
@@ -378,8 +409,7 @@ waiting for itself. The factories of `CommandResult<T>` live on the non-generic 
 `RegisteredCommand.PluginName` (the unique plugin name), never the owner text, which is a display name and may repeat.
 `journal.replay` runs on its own queue `journal`: its lines run on queue `app` or a target queue, and the re-entrancy refusal
 would stop them if the replay held one of those. Journal lines of one queue are in run order because the consumer writes the
-line before it starts the next command; lines of different queues interleave. The marker name embeds the hash, so
-`LicenseMarker.IsHash` and `LicenseHash.Compute` share one format (64 lower-case hex, `Sync:` in `LicenseMarker`). The delegate
+line before it starts the next command; lines of different queues interleave. The marker name embeds the hash, so `LicenseHash.IsValid` and `LicenseHash.Compute` share one format (64 lower-case hex). The delegate
 list of `BasePluginBuilder` and the guard rows of [plugins/guide.md](plugins/guide.md) § 10 describe the same calls (`Sync:`).
 A plugin kind is accepted only when its interface comes from an application assembly, never from the plugin file itself (the
 loader's kind matcher): a kind interface belongs in a contract assembly, as the core tests' `TestKind` shows. Built-in plugins

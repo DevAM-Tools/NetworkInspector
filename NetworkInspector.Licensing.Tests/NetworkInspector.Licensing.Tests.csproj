@@ -7,8 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.Licensing\NetworkInspector.Licensing.csproj" />
-    <!-- Builds the tool in the test configuration before the tests run (the fixtures find it in its bin folder) and gives the
-         unit tests its internals. -->
+    <!-- Builds the tool in the test configuration before the tests run (the fixtures find it in its bin folder) and exposes
+         its public CLI entry point to the unit tests. -->
     <ProjectReference Include="..\NetworkInspector.Licensing.Build\NetworkInspector.Licensing.Build.csproj" />
   </ItemGroup>
 </Project>

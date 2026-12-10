@@ -27,7 +27,7 @@ internal sealed class SettingsSaveChangedTests
 
     #region SaveChanged
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-MERGE-KEYS")]
     public async Task TwoManagersMergeTheirKeysWithoutLostUpdates()
     {
         using SettingsTempFolder folder = new();
@@ -266,7 +266,7 @@ internal sealed class SettingsSaveChangedTests
     // The wait is the smallest the limit allows (100 ms), so three refusals take a third of a second: slower than the
     // 100 ms of a unit
     // test, hence the marker.
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LOCKWAIT-DEFAULT")]
     [Category("Slow")]
     public async Task AHeldLockGivesAPersistenceErrorAfterTheLockWaitAndChangesNothing()
     {

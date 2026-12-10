@@ -40,6 +40,7 @@ internal sealed class EffectStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-EFFECT-ORDER")]
     public async Task Record_SamePacketTwoLayers_CountIsOne()
     {
         EffectStore<int> store = new();
@@ -120,6 +121,7 @@ internal sealed class EffectStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-EFFECT-REFUSED")]
     public async Task Record_DuplicateLayerKey_Throws()
     {
         EffectStore<int> store = new();
@@ -131,6 +133,7 @@ internal sealed class EffectStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-PACKET-EFFECT-REPLAY")]
     public async Task Record_SingleWriterConcurrentReaders_PublishedEffectsMatch()
     {
         EffectStore<int> store = new();
@@ -209,8 +212,8 @@ internal sealed class EffectStoreTests
                 store.Record(4, 1, 100);
                 return store;
             },
-            static (store, i) => store.Record(4, 1_000 + i, 1_000 + i),
-            static (store, i) => store.Record(4, unchecked(2_000_000 + i), unchecked(2_000_000 + i)),
+            static (store, i) => store.Record(4, (ulong)(1_000 + i), 1_000 + i),
+            static (store, i) => store.Record(4, (ulong)unchecked(2_000_000 + i), unchecked(2_000_000 + i)),
             burst: 4096);
 
         await Assert.That(rejected).IsNotNull();

@@ -55,7 +55,7 @@ internal sealed class SettingsManagerHardeningTests
 
     #region Refused preload
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-PRELOAD-APPLY")]
     public async Task APreloadOfTheWrongTypeIsReportedAsTypeMismatch()
     {
         using SettingsManager manager = new();

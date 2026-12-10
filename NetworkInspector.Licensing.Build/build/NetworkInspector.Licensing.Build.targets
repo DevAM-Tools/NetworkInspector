@@ -5,6 +5,7 @@
   <PropertyGroup>
     <!-- Test projects ship nothing. -->
     <NiLicenseCollect Condition="'$(IsTestProject)' == 'true'">false</NiLicenseCollect>
+    <NiLicenseEmitNotices Condition="'$(NiLicenseEmitNotices)' == ''">true</NiLicenseEmitNotices>
     <NiLicenseKind Condition="'$(NiLicenseKind)' == '' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">Application</NiLicenseKind>
     <NiLicenseKind Condition="'$(NiLicenseKind)' == ''">Component</NiLicenseKind>
     <NiLicensingToolPath Condition="'$(NiLicensingToolPath)' == ''">$(MSBuildThisFileDirectory)../tools/net10.0/NetworkInspector.Licensing.Build.dll</NiLicensingToolPath>
@@ -18,6 +19,7 @@
       <_NiPackageInputs>$(IntermediateOutputPath)ni-license-package-inputs.txt</_NiPackageInputs>
       <_NiFrameworkBand>$(TargetFrameworkVersion.TrimStart('v'))</_NiFrameworkBand>
       <_NiLicenseOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'NetworkInspector.Licenses.json'))</_NiLicenseOutput>
+      <_NiNoticesOutput Condition="'$(NiLicenseEmitNotices)' == 'true'">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'THIRD-PARTY-NOTICES.txt'))</_NiNoticesOutput>
       <_NiSelfFactsFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ni-license-self.tsv'))</_NiSelfFactsFile>
       <_NiProjectFactsFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ni-license-projects.tsv'))</_NiProjectFactsFile>
       <_NiAssetsListFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ni-license-assets.tsv'))</_NiAssetsListFile>
@@ -50,6 +52,9 @@
       </_NiFramework>
       <_NiFrameworkArgument Include="@(_NiFramework->'--framework &quot;%(Identity)=%(Version)&quot;')" />
       <FileWrites Include="$(_NiSelfFactsFile);$(_NiProjectFactsFile);$(_NiAssetsListFile);$(_NiLicenseOutput)" />
+      <FileWrites Include="$(_NiNoticesOutput)" Condition="'$(_NiNoticesOutput)' != ''" />
+      <_NiLicenseOutputs Include="$(_NiLicenseOutput)" />
+      <_NiLicenseOutputs Include="$(_NiNoticesOutput)" Condition="'$(_NiNoticesOutput)' != ''" />
       <_NiLicenseInput Include="$(ProjectAssetsFile);$(_NiSelfFactsFile);$(_NiProjectFactsFile);$(_NiAssetsListFile);$(NiLicensingToolPath)" />
       <_NiLicenseInput Include="$(NiLicenseOverridesFile)" Condition="Exists('$(NiLicenseOverridesFile)')" />
       <!-- Override texts live in licenses/ next to the override file (README § Overrides); a changed text rebuilds the inventory. -->
@@ -59,7 +64,7 @@
       <_NiLicenseInput Include="$([System.IO.Path]::GetDirectoryName('$(NiLicensingToolPath)'))/NetworkInspector.Licensing.dll" />
     </ItemGroup>
     <WriteLinesToFile File="$(_NiInputManifest)" WriteOnlyWhenDifferent="true" Overwrite="true"
-                      Lines="$(NiLicenseKind);$(TargetFramework);$(RuntimeIdentifier);$(NuGetPackageRoot);$(NiLicenseOverridesFile);@(_NiFrameworkArgument);@(_NiLicenseInput->'%(FullPath)')" />
+                      Lines="$(NiLicenseKind);$(NiLicenseEmitNotices);$(TargetFramework);$(RuntimeIdentifier);$(NuGetPackageRoot);$(NiLicenseOverridesFile);@(_NiFrameworkArgument);@(_NiLicenseInput->'%(FullPath)')" />
     <ItemGroup>
       <_NiLicenseInput Include="$(_NiInputManifest);$(_NiPackageInputs)" />
       <FileWrites Include="$(_NiInputManifest);$(_NiPackageInputs)" />
@@ -72,7 +77,7 @@
   <!-- Runs the tool when an input changed. Exit 1: the tool printed NILIC00x errors in MSBuild format; Exec fails the build. -->
   <Target Name="NiCollectLicenses" Condition="'$(NiLicenseCollect)' == 'true'"
           DependsOnTargets="ResolvePackageAssets;_NiCollectLicenseInputs"
-          Inputs="@(_NiLicenseInput)" Outputs="$(_NiLicenseOutput)">
+          Inputs="@(_NiLicenseInput)" Outputs="@(_NiLicenseOutputs)">
     <Error Code="NILIC005" Condition="!Exists('$(NiLicensingToolPath)')"
            Text="The license tool was not found at '$(NiLicensingToolPath)'. Build NetworkInspector.Licensing.Build first, or restore the NetworkInspector.Licensing.Build package." />
     <PropertyGroup>
@@ -82,8 +87,9 @@
       <_NiPackagesRoot>$(NuGetPackageRoot.TrimEnd('\').TrimEnd('/'))</_NiPackagesRoot>
       <_NiTextsRoot>$(NiLicensingTextsPath.TrimEnd('\').TrimEnd('/'))</_NiTextsRoot>
       <_NiRidArgument Condition="'$(RuntimeIdentifier)' != ''">--rid &quot;$(RuntimeIdentifier)&quot;</_NiRidArgument>
+      <_NiNoticesArgument Condition="'$(_NiNoticesOutput)' != ''">--notices-out &quot;$(_NiNoticesOutput)&quot;</_NiNoticesArgument>
     </PropertyGroup>
-    <Exec Command="&quot;$(_NiDotnet)&quot; exec &quot;$(NiLicensingToolPath)&quot; collect --assets &quot;$(ProjectAssetsFile)&quot; --tfm &quot;$(TargetFramework)&quot; $(_NiRidArgument) --packages &quot;$(_NiPackagesRoot)&quot; --kind $(NiLicenseKind) --self &quot;$(_NiSelfFactsFile)&quot; --projects &quot;$(_NiProjectFactsFile)&quot; --assets-list &quot;$(_NiAssetsListFile)&quot; --overrides &quot;$(NiLicenseOverridesFile)&quot; --texts &quot;$(_NiTextsRoot)&quot; @(_NiFrameworkArgument, ' ') --package-inputs &quot;$(_NiPackageInputs)&quot; --out &quot;$(_NiLicenseOutput)&quot;" />
+    <Exec Command="&quot;$(_NiDotnet)&quot; exec &quot;$(NiLicensingToolPath)&quot; collect --assets &quot;$(ProjectAssetsFile)&quot; --tfm &quot;$(TargetFramework)&quot; $(_NiRidArgument) --packages &quot;$(_NiPackagesRoot)&quot; --kind $(NiLicenseKind) --self &quot;$(_NiSelfFactsFile)&quot; --projects &quot;$(_NiProjectFactsFile)&quot; --assets-list &quot;$(_NiAssetsListFile)&quot; --overrides &quot;$(NiLicenseOverridesFile)&quot; --texts &quot;$(_NiTextsRoot)&quot; @(_NiFrameworkArgument, ' ') --package-inputs &quot;$(_NiPackageInputs)&quot; $(_NiNoticesArgument) --out &quot;$(_NiLicenseOutput)&quot;" />
   </Target>
 
   <!-- Embeds the inventory before resources are prepared; runs on every build so a skipped (up to date) collect still embeds. -->
@@ -91,6 +97,26 @@
     <ItemGroup>
       <!-- Sync: LicenseInventory.ResourceName. WithCulture and Type are set here because AssignCulture ran before this item exists. -->
       <EmbeddedResource Include="$(_NiLicenseOutput)" LogicalName="NetworkInspector.Licenses.json" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Copies THIRD-PARTY-NOTICES.txt to this project's build output without leaking transitively to referencing apps. -->
+  <Target Name="_NiCopyLicenseNotices" AfterTargets="Build" DependsOnTargets="NiCollectLicenses"
+          Condition="'$(NiLicenseCollect)' == 'true' and '$(NiLicenseEmitNotices)' == 'true'">
+    <!-- Sync: LicenseInventory.NoticesFileName. -->
+    <Copy SourceFiles="$(_NiNoticesOutput)" DestinationFiles="$(OutDir)THIRD-PARTY-NOTICES.txt" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)THIRD-PARTY-NOTICES.txt" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Includes THIRD-PARTY-NOTICES.txt in publish and PackAsTool outputs for this project only (avoids NETSDK1152). -->
+  <Target Name="_NiPublishLicenseNotices" AfterTargets="ComputeFilesToPublish" DependsOnTargets="NiCollectLicenses"
+          Condition="'$(NiLicenseCollect)' == 'true' and '$(NiLicenseEmitNotices)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(_NiNoticesOutput)"
+                             RelativePath="THIRD-PARTY-NOTICES.txt"
+                             CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 </Project>

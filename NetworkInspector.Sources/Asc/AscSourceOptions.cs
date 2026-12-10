@@ -23,6 +23,12 @@ public sealed class AscSourceOptions : IFileSourceOptions
     private readonly Limit? _LiveMaxPreloadSize;
     private readonly Limit? _LiveLineLengthLimitValue;
     private readonly Limit? _LiveMaxEthernetRecordSize;
+    private readonly Limit? _LiveMaxReportedSkips;
+
+    private readonly bool _HasExplicitMaxPreloadSize;
+    private readonly bool _HasExplicitLineLengthLimitValue;
+    private readonly bool _HasExplicitMaxEthernetRecordSize;
+    private readonly bool _HasExplicitMaxReportedSkips;
 
     /// <summary>Binds the reader to live limits. A missing holder uses the value configured on these options.</summary>
     public Func<LimitDefinition, Limit?> LiveLimits
@@ -33,6 +39,7 @@ public sealed class AscSourceOptions : IFileSourceOptions
             _LiveMaxPreloadSize = value(AscSource.MaxPreloadSizeLimit);
             _LiveLineLengthLimitValue = value(AscSource.MaxLineLengthLimit);
             _LiveMaxEthernetRecordSize = value(AscSource.MaxEthernetRecordSizeLimit);
+            _LiveMaxReportedSkips = value(AscSource.MaxReportedSkipsLimit);
         }
     }
 
@@ -66,21 +73,23 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// </summary>
     public ScanMode ScanMode { get; } = ScanMode.Full;
 
-    /// <summary>Backing field of <see cref="MaxPreloadSize"/>; validated by the <c>init</c> accessor.</summary>
-    private readonly long? _LegacyPreloadBudget = PreloadDecision.DefaultMaxPreloadSize;
-
     /// <summary>Legacy preload budget. Null disables preloading.</summary>
     public long? PreloadBudget
     {
-        get => _LegacyPreloadBudget;
+        get => MaxPreloadSize.IsOff
+            ? long.MaxValue
+            : MaxPreloadSize.Ceiling == 0
+                ? null
+                : MaxPreloadSize.Ceiling;
         init
         {
             if (value.HasValue)
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(value.Value);
             }
-            _LegacyPreloadBudget = value;
+
             _MaxPreloadSize = LimitValue.Of(Math.Min(value ?? 0, Array.MaxLength));
+            _HasExplicitMaxPreloadSize = true;
         }
     }
 
@@ -92,19 +101,20 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// disk backend: only line byte offsets are stored in the index, and each line is re-read from disk when a frame is
     /// requested. A file larger than one .NET array can hold (<see cref="Array.MaxLength"/>) always uses the disk
     /// backend,
-    /// whatever the value. <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/> preloads every file that
-    /// fits one
-    /// array.
+    /// whatever the value. <c>0</c> disables preloading; <see cref="LimitValue.Off"/> preloads every file that
+    /// fits one array.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxPreloadSize
     {
-        get => _LiveMaxPreloadSize?.Value
-            ?? _MaxPreloadSize;
+        get => _HasExplicitMaxPreloadSize
+            ? _MaxPreloadSize
+            : _LiveMaxPreloadSize?.Value
+                ?? _MaxPreloadSize;
         init
         {
             _MaxPreloadSize = LimitOptionValue.Check(AscSource.MaxPreloadSizeLimit, value, nameof(MaxPreloadSize));
-            _LegacyPreloadBudget = value.Ceiling;
+            _HasExplicitMaxPreloadSize = true;
         }
     }
 
@@ -174,10 +184,16 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue LineLengthLimitValue
     {
-        get => _LiveLineLengthLimitValue?.Value
-            ?? _LineLengthLimitValue;
-        init => _LineLengthLimitValue = LimitOptionValue.Check(AscSource.MaxLineLengthLimit, value, nameof(
-            LineLengthLimitValue));
+        get => _HasExplicitLineLengthLimitValue
+            ? _LineLengthLimitValue
+            : _LiveLineLengthLimitValue?.Value
+                ?? _LineLengthLimitValue;
+        init
+        {
+            _LineLengthLimitValue = LimitOptionValue.Check(AscSource.MaxLineLengthLimit, value, nameof(
+                LineLengthLimitValue));
+            _HasExplicitLineLengthLimitValue = true;
+        }
     }
 
     /// <summary>Backing field of <see cref="MaxEthernetRecordSize"/>; validated by the <c>init</c> accessor.</summary>
@@ -197,10 +213,38 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxEthernetRecordSize
     {
-        get => _LiveMaxEthernetRecordSize?.Value
-            ?? _MaxEthernetRecordSize;
-        init => _MaxEthernetRecordSize =
-            LimitOptionValue.Check(AscSource.MaxEthernetRecordSizeLimit, value, nameof(MaxEthernetRecordSize));
+        get => _HasExplicitMaxEthernetRecordSize
+            ? _MaxEthernetRecordSize
+            : _LiveMaxEthernetRecordSize?.Value
+                ?? _MaxEthernetRecordSize;
+        init
+        {
+            _MaxEthernetRecordSize = LimitOptionValue.Check(
+                AscSource.MaxEthernetRecordSizeLimit, value, nameof(MaxEthernetRecordSize));
+            _HasExplicitMaxEthernetRecordSize = true;
+        }
+    }
+
+    /// <summary>Backing field of <see cref="MaxReportedSkips"/>; validated by the <c>init</c> accessor.</summary>
+    private readonly LimitValue _MaxReportedSkips = AscSource.MaxReportedSkipsLimit.DefaultValue;
+
+    /// <summary>
+    /// How many problems an ASC reader reports one by one (limit <see cref="AscSource.MaxReportedSkipsLimit"/>,
+    /// <c>asc.maxReportedSkips</c>, default 100 000); later problems are counted with one summary event.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
+    public LimitValue MaxReportedSkips
+    {
+        get => _HasExplicitMaxReportedSkips
+            ? _MaxReportedSkips
+            : _LiveMaxReportedSkips?.Value
+                ?? _MaxReportedSkips;
+        init
+        {
+            _MaxReportedSkips = LimitOptionValue.Check(
+                AscSource.MaxReportedSkipsLimit, value, nameof(MaxReportedSkips));
+            _HasExplicitMaxReportedSkips = true;
+        }
     }
 
     #endregion

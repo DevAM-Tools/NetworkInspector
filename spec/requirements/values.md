@@ -195,12 +195,15 @@ settings, and logs. Domain facts behind the rules: [network identifiers](../../d
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Values/MacAddress.cs`](../../NetworkInspector.Values/MacAddress.cs) `MacAddress.TryParse`, [`NetworkInspector.Values/Eui64.cs`](../../NetworkInspector.Values/Eui64.cs) `Eui64.TryParse`, [`NetworkInspector.Values/Uuid.cs`](../../NetworkInspector.Values/Uuid.cs) `Uuid.TryParse`
-- **REQ-VALUES-TIME-PARSE** — The timestamp parser shall accept exactly the written form, check the calendar (month, the
-    day within its month and leap year, hour, minute, second up to 59, year from 1), and refuse an instant outside the
-    signed 64-bit nanosecond range.
-  - **Done when:** `2024-02-29T00:00:00.000000000Z` and `2262-04-11T23:47:16.854775807Z` parse; `2023-02-29…`,
-    `1970-01-01T24:00:00.000000000Z`, `0000-01-01…`, a space instead of `T`, and `2262-04-11T23:47:16.854775808Z` are
-    refused.
+- **REQ-VALUES-TIME-PARSE** — The timestamp parser shall accept RFC 3339 UTC and offset date-times (`T`/`t`, optional
+    fractional seconds of 1 to 9 digits right-padded to nanoseconds, `Z`/`z` or `±HH:mm` offsets, plus optional short
+    forms with a space separator or missing zone as UTC via `TimeParseOptions.ShortForms`), check the calendar (month,
+    the day within its month and leap year, hour, minute, second up to 59), subtract any offset before judging the range,
+    and refuse an instant outside the signed 64-bit nanosecond range.
+  - **Done when:** `2024-02-29T00:00:00.000000000Z`, `2023-11-14T22:13:20.5Z`, `2262-04-12T00:30:00+01:00`, and
+    `2262-04-11T23:47:16.854775807Z` parse (and `2023-11-14 22:13:20.5` parses under `TimeParseOptions.ShortForms`);
+    `2023-02-29…`, `1970-01-01T24:00:00.000000000Z`, `0000-01-01…`, a space instead of `T` under default `Rfc3339`,
+    ten fractional digits, and `2262-04-12T00:47:17+01:00` are refused.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Values/Timestamp.cs`](../../NetworkInspector.Values/Timestamp.cs) `Timestamp.TryParse`
@@ -212,11 +215,12 @@ settings, and logs. Domain facts behind the rules: [network identifiers](../../d
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Values/IPv4Address.cs`](../../NetworkInspector.Values/IPv4Address.cs) `IPv4Address.Parse`, `IPv4Address.TryParse`, [`NetworkInspector.Values/Uuid.cs`](../../NetworkInspector.Values/Uuid.cs) `Uuid.Parse`
-- **REQ-VALUES-PARSE-QUOTE** — The format error of a refused text shall quote at most 32 characters of it, replace each
-    control character by U+FFFD, and mark a cut quote with `…`, so untrusted input cannot forge log lines or flood a
-    message.
-  - **Done when:** For each type, the error for `x`, an escape sequence, and 100 further characters holds no control
-    character and ends its quote with 32 characters and `…`.
+- **REQ-VALUES-PARSE-QUOTE** — The format error of a refused text shall quote at most 32 Unicode scalar values (`Rune`,
+    never splitting surrogate pairs) of it, replace each control character (category `Cc`), `U+2028`, `U+2029`, and
+    bidirectional formatting character (`U+202A`–`U+202E`, `U+2066`–`U+2069`) by U+FFFD, and mark a cut quote with `…`,
+    so untrusted input cannot forge log lines or flood a message.
+  - **Done when:** For each type, the error for `x`, an escape sequence, line/paragraph separators, bidi overrides, and
+    100 further characters holds no control or bidi character and ends its quote with 32 scalar values and `…`.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Values/InputQuote.cs`](../../NetworkInspector.Values/InputQuote.cs) `InputQuote.Of`

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
@@ -104,6 +104,15 @@ internal static class BlfContainer
 
     #region Private Helpers
 
+    /// <summary>Maximum theoretical DEFLATE expansion ratio (RFC 1951: 1032:1).</summary>
+    private const long _MaxDeflateRatio = 1032L;
+
+    /// <summary>Maximum theoretical LZ4 block expansion ratio (~255:1 plus small literal overhead).</summary>
+    private const long _MaxLz4Ratio = 255L;
+
+    /// <summary>Minimum valid zlib stream length: 2-byte header + 2-byte DEFLATE block + 4-byte Adler-32.</summary>
+    private const int _MinZlibStreamBytes = 8;
+
     /// <summary>
     /// Decompresses LZ4-compressed data (raw LZ4 block format) into a buffer of the expected size.
     /// Uses <see cref="Lz4Codec.Decompress"/> which operates
@@ -111,6 +120,37 @@ internal static class BlfContainer
     /// </summary>
     private static byte[] _DecompressLz4(ReadOnlySpan<byte> compressedData, uint uncompressedSize)
     {
+        if (uncompressedSize == 0)
+        {
+            if (compressedData.IsEmpty)
+            {
+                return [];
+            }
+
+            int emptyDecoded = Lz4Codec.Decompress(compressedData, Span<byte>.Empty);
+            if (emptyDecoded != 0)
+            {
+                throw new BlfException(
+                    Invariant($"BLF LZ4 decompression size mismatch: expected 0 bytes, got {emptyDecoded}."));
+            }
+
+            return [];
+        }
+
+        if (compressedData.IsEmpty)
+        {
+            throw new BlfException("BLF LZ4 decompression failed: compressed payload is empty.");
+        }
+
+        // Validate theoretical maximum LZ4 expansion before allocating so a forged header cannot force a large LOH
+        // allocation from a tiny payload.
+        long maxPlausible = ((long)compressedData.Length * _MaxLz4Ratio) + 16L;
+        if (uncompressedSize > maxPlausible)
+        {
+            throw new BlfException(
+                Invariant($"BLF LZ4 header declares {uncompressedSize} bytes from {compressedData.Length} compressed bytes, exceeding maximum LZ4 expansion."));
+        }
+
         // Every byte is overwritten: LZ4 fills exactly uncompressedSize or the size check below throws, so the zeroing
         // pass of `new byte[]` is pure cost on a buffer of up to MaxUncompressedContainerSize.
         byte[] output = GC.AllocateUninitializedArray<byte>((int)uncompressedSize);
@@ -139,9 +179,48 @@ internal static class BlfContainer
     /// </summary>
     private static unsafe byte[] _DecompressZlib(ReadOnlySpan<byte> compressedData, uint uncompressedSize)
     {
-        if (compressedData.IsEmpty)
+        if (compressedData.Length < _MinZlibStreamBytes)
         {
-            throw new BlfException("BLF zlib decompression failed: compressed payload is empty.");
+            throw new BlfException(
+                Invariant($"BLF zlib decompression failed: compressed payload ({compressedData.Length} bytes) is shorter than minimum zlib stream size."));
+        }
+
+        // Validate RFC 1950 header (DEFLATE method 8 + mod-31 FCHECK) and RFC 1951 maximum expansion ratio (1032:1)
+        // BEFORE allocating the output buffer so forged headers cannot cause LOH spikes on corrupt input.
+        byte cmf = compressedData[0];
+        byte flg = compressedData[1];
+        if ((cmf & 0x0F) != 8 || (((cmf << 8) | flg) % 31) != 0)
+        {
+            throw new BlfException("BLF zlib decompression failed: invalid RFC 1950 zlib header.");
+        }
+
+        long maxPlausible = (long)compressedData.Length * _MaxDeflateRatio;
+        if (uncompressedSize > maxPlausible)
+        {
+            throw new BlfException(
+                Invariant($"BLF zlib header declares {uncompressedSize} bytes from {compressedData.Length} compressed bytes, exceeding maximum DEFLATE expansion."));
+        }
+
+        if (uncompressedSize == 0)
+        {
+            fixed (byte* p0 = compressedData)
+            {
+                using UnmanagedMemoryStream compressedStream0 = new(p0, compressedData.Length);
+                using ZLibStream zlibStream0 = new(compressedStream0, CompressionMode.Decompress);
+                try
+                {
+                    if (zlibStream0.ReadByte() >= 0)
+                    {
+                        throw new BlfException("BLF zlib output exceeds the declared 0 bytes.");
+                    }
+                }
+                catch (InvalidDataException ex)
+                {
+                    throw new BlfException(Invariant($"BLF zlib decompression failed: {ex.Message}"), ex);
+                }
+            }
+
+            return [];
         }
 
         // Every byte is overwritten: the inflate loop fills exactly uncompressedSize or the size check below throws.

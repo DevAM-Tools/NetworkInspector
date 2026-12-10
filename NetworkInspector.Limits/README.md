@@ -126,7 +126,7 @@ A user writes a value as a whole number with an optional unit word, or `off`. Di
 | your own `TableUnit` | the words you compose | See [the guide](../docs/guides/limits.md#compose-a-unit-from-parts) |
 | any | `off` | The limit is switched off; `Limit.Ceiling` is then `long.MaxValue`. A definition may refuse it |
 
-No sign, no fraction, no hexadecimal form. An ambiguous or inexact text is refused with the exact text to write instead.
+No sign, no leading zeros (except `0`), no fraction, no hexadecimal form. An ambiguous or inexact text is refused with the exact text to write instead.
 Space, tab, carriage return, and line feed around the value are ignored, as in the parsers of `NetworkInspector.Values`; other
 white space, such as a no-break space, is refused like any other character.
 Words compare ignoring case, so `Mbit/s` and `mbit/s` are the same word of a decimal set.

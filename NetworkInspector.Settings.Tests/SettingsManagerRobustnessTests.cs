@@ -25,7 +25,7 @@ internal sealed class SettingsManagerRobustnessTests
 
     #region Tests
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LOAD-GROUPS")]
     public async Task LoadRepeatedTopLevelPropertySkipsTheFileAndLoadsTheOthers()
     {
         string directory = _NewDirectory();

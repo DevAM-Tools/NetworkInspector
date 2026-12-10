@@ -16,11 +16,26 @@ public sealed partial class Packet
     private ValueCache? _ActiveValueCache;
 
     /// <summary>
-    /// The observers of the running parse; the memory is the caller's array. Cleared before <c>TryParse</c> returns,
-    /// including
-    /// on failure, and before the first end call of <see cref="_EndObservers"/>.
+    /// The packet index recording presence for the running first parse; <see langword="null"/> on replays, unindexed
+    /// parses, and after the parse ends. Cold parse-only state. Parse-thread only.
+    /// </summary>
+    private PacketIndex? _ActiveIndex;
+
+    /// <summary>
+    /// The observers of the running parse; the memory is the caller's array, the stack's snapshot, or
+    /// <see cref="_CombinedObservers"/>. Cleared before <c>TryParse</c> returns, including on failure, and before the
+    /// first end call of <see cref="_EndObservers"/>.
     /// </summary>
     private ReadOnlyMemory<ParseObserver> _Observers;
+
+    /// <summary>
+    /// Reusable scratch buffer merging per-parse and stack-level observers only when both are non-empty on the same
+    /// parse. Elements are cleared on parse exit so recycled packets never pin observer instances. Parse-thread only.
+    /// </summary>
+    private ParseObserver[]? _CombinedObservers;
+
+    /// <summary>Number of populated slots in <see cref="_CombinedObservers"/> for the active parse.</summary>
+    private int _CombinedObserverCount;
 
     /// <summary>
     /// Set when an observer threw: all further observer calls for this packet are skipped and the packet ends
@@ -154,6 +169,42 @@ public sealed partial class Packet
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Combines per-parse observers (first) and persistent stack-level observers (second) into a packet-owned scratch
+    /// buffer reused across recycles. Called only when both sources are non-empty.
+    /// </summary>
+    /// <param name="perParse">Per-parse observers supplied via <see cref="ParseOptions.Observers"/>.</param>
+    /// <param name="stackObservers">Immutable stack-level observers snapshot.</param>
+    /// <returns>A view over the merged observers valid until parse cleanup clears the scratch slots.</returns>
+    private ReadOnlyMemory<ParseObserver> _CombineObservers(
+        ReadOnlySpan<ParseObserver> perParse,
+        ParseObserver[] stackObservers)
+    {
+        int total = checked(perParse.Length + stackObservers.Length);
+        ParseObserver[]? buffer = _CombinedObservers;
+        if (buffer is null || buffer.Length < total)
+        {
+            buffer = new ParseObserver[total];
+            _CombinedObservers = buffer;
+        }
+
+        perParse.CopyTo(buffer);
+        stackObservers.AsSpan().CopyTo(buffer.AsSpan(perParse.Length));
+        _CombinedObserverCount = total;
+        return new ReadOnlyMemory<ParseObserver>(buffer, 0, total);
+    }
+
+    /// <summary>Clears merged observer references so a recycled packet never retains transient or removed
+    /// observers.</summary>
+    private void _ClearCombinedObservers()
+    {
+        if (_CombinedObserverCount > 0)
+        {
+            Array.Clear(_CombinedObservers!, 0, _CombinedObserverCount); // Non-null: count > 0 only after buffer write.
+            _CombinedObserverCount = 0;
+        }
     }
 
     /// <summary>

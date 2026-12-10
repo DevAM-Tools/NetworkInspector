@@ -193,6 +193,7 @@ internal sealed class FieldStringRepresentationTests
     [Arguments("disptest.hidden", "Hidden Representation")]
     [Arguments("disptest.wide", "Größe: ü")]
     [Arguments("disptest.ratio", "Ratio: 0.5")]
+    [Property("Card", "TEST-FIELD-LINE-PRECEDENCE")]
     public async Task DefaultLineFollowsTheThreeCaseRule(string fieldName, string expectedLine)
     {
         (Stack stack, Packet packet, _) = _Parse(snapshotCursors: false);
@@ -361,6 +362,7 @@ internal sealed class FieldStringRepresentationTests
     [Arguments("disptest.container")]
     [Arguments("disptest.wide")]
     [Arguments("disptest.ratio")]
+    [Property("Card", "TEST-FIELD-VALUE-SMALL-BUF")]
     public async Task ADestinationThatIsOneUnitTooSmallFailsCleanly(string fieldName)
     {
         (Stack stack, Packet packet, _) = _Parse(snapshotCursors: false);
@@ -455,6 +457,7 @@ internal sealed class FieldStringRepresentationTests
 
     /// <summary>The character and UTF-8 paths allocate nothing once the deferred texts are built.</summary>
     [Test]
+    [Property("Card", "TEST-FIELD-LINE-BUFFER")]
     public async Task TryFormatAllocatesNothing()
     {
         (Stack stack, Packet packet, _) = _Parse(snapshotCursors: false);
@@ -550,6 +553,7 @@ internal sealed class FieldStringRepresentationTests
     /// <param name="testCase">The field type name, a value of it, and the expected text.</param>
     [Test]
     [MethodDataSource(nameof(DefaultTextCases))]
+    [Property("Card", "TEST-FIELD-VALUE-TEXT")]
     public async Task EveryFieldTypeHasItsDocumentedDefaultText((string Name, FieldValue Value,
         string Expected) testCase)
     {
@@ -669,6 +673,7 @@ internal sealed class FieldStringRepresentationTests
     /// <summary>A child of a skip-tree packet shows its label alone (no throw) and its <c>Try</c> readers miss; the
     /// root stays readable.</summary>
     [Test]
+    [Property("Card", "TEST-FIELD-READ-STALE-SKIP")]
     public async Task ASkipTreeChildShowsItsLabelAloneAndTheRootStaysReadable()
     {
         (Stack stack, Packet packet, LineProtocol protocol) = _Parse(snapshotCursors: true, FieldTreeMode.Skip);

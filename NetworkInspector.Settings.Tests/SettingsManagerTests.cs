@@ -11,7 +11,7 @@ internal sealed class SettingsManagerTests
 {
     // === Registration ===
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-MANAGER-MODES")]
     public async Task RegisterSettingBoolSettingSucceeds()
     {
         using SettingsManager mgr = new();

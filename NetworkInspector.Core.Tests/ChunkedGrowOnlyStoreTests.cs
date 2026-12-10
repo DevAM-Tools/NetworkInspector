@@ -71,6 +71,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-STORE-BOUNDARY")]
     public async Task ReadRangeFromIndexMinValueFillsNulls()
     {
         Collections.ChunkedGrowOnlyStore<object> store = new(chunkShift: 4);
@@ -172,6 +173,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-OUTER-GUARDS")]
     public async Task ChunkedOuterArray_Constructor_InvalidChunkShift_Throws()
     {
         await Assert
@@ -215,6 +217,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-OUTER-ALLOC")]
     public async Task ChunkedOuterArray_GetOrAllocateChunk_AllocatesAndReuses()
     {
         Collections.ChunkedOuterArray<object[]> outer = new(chunkShift: 4);
@@ -246,6 +249,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-STORE-DENSE-PACKED")]
     public async Task ReferenceStore_Append_AcrossChunkBoundary_Roundtrips()
     {
         Collections.ChunkedGrowOnlyStore<object> store = new(chunkShift: 4);
@@ -301,6 +305,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-STORE-CONCURRENT")]
     public async Task GrowOnlyStore_ConcurrentAppend_ThrowsInvalidOperationException()
     {
         object value0 = new();

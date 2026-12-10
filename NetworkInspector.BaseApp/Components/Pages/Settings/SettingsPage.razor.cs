@@ -495,9 +495,34 @@ public partial class SettingsPage : IDisposable
     /// <param name="group">The group.</param>
     private void _Toggle(SettingsGroupView group) => _Open[group.Key] = !_IsOpen(group);
 
+    /// <summary>Whether at least one visible group is currently collapsed.</summary>
+    private bool _CanExpandAll => _Groups.Any(group => !_IsOpen(group));
+
+    /// <summary>Whether at least one visible group is currently expanded.</summary>
+    private bool _CanCollapseAll => _Groups.Any(_IsOpen);
+
+    /// <summary>Localized disabled reason for Expand all, or <see langword="null"/> when enabled.</summary>
+    private string? _ExpandAllDisabledReason => _CanExpandAll
+        ? null
+        : _Groups.Count == 0
+            ? _T.NoGroupsToToggle
+            : _T.AllGroupsExpanded;
+
+    /// <summary>Localized disabled reason for Collapse all, or <see langword="null"/> when enabled.</summary>
+    private string? _CollapseAllDisabledReason => _CanCollapseAll
+        ? null
+        : _Groups.Count == 0
+            ? _T.NoGroupsToToggle
+            : _T.AllGroupsCollapsed;
+
     /// <summary>Opens every group.</summary>
     private void _ExpandAll()
     {
+        if (!_CanExpandAll)
+        {
+            return;
+        }
+
         foreach (SettingsGroupView group in _Groups)
         {
             _Open[group.Key] = true;
@@ -507,6 +532,11 @@ public partial class SettingsPage : IDisposable
     /// <summary>Closes every group.</summary>
     private void _CollapseAll()
     {
+        if (!_CanCollapseAll)
+        {
+            return;
+        }
+
         foreach (SettingsGroupView group in _Groups)
         {
             _Open[group.Key] = false;

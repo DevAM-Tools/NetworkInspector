@@ -333,13 +333,12 @@ internal sealed class JobManagerTests
     [Arguments("Owner", 200, null)]
     [Arguments("Owner", 201, "The job owner must have 1 to 200 characters.")]
     [Arguments("CountUnit", 0, "The count unit must have 1 to 200 characters.")]
-    [Arguments("CountUnit", -1, null)]
+    [Arguments("CountUnit", -1, "The count unit must have 1 to 200 characters.")]
     [Arguments("CountUnit", 200, null)]
     [Arguments("CountUnit", 201, "The count unit must have 1 to 200 characters.")]
     public async Task ARequestWithAnEmptyOrTooLongNameIsRefused(string field, int length, string? expected)
     {
-        // Length -1 stands for one space: refused for the names, accepted for the count unit (only its length is
-        // bounded).
+        // Length -1 stands for one space: refused for every name field including count unit.
         string value = length < 0
             ? " "
             : new string('a', length);
@@ -450,12 +449,11 @@ internal sealed class JobManagerTests
     }
 
     [Test]
-    public async Task ARefusedStartBurnsItsIdOnly()
+    public async Task ARefusedStartDoesNotBurnAnId()
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        // An invalid request is refused before an id is issued; a refusal of a stopping manager takes an id and nothing
-        // else.
+        // An invalid request and a start on a stopping manager are refused before an id is issued.
         _ = jobs.TryStart(_Request() with { UiName = "" }, static _ => ValueTask.CompletedTask, out _, out _);
         JobHandle first = await _RunShortAsync(jobs);
         _ = await jobs.StopAllAsync(TimeSpan.Zero);

@@ -224,6 +224,15 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <summary>Whether <see cref="TryEnableNanoPrecision"/> succeeds.</summary>
     public bool SupportsNanoPrecision { get; set; } = true;
 
+    /// <summary>Optional override for <see cref="IsNanoPrecisionActive"/> (simulates <c>pcap_get_tstamp_precision</c>
+    /// reporting microsecond fallback after activation).</summary>
+    public bool? ActiveNanoPrecisionOverride { get; set; }
+
+    /// <summary>Number of times <see cref="TryGetStats"/> was invoked across all handles.</summary>
+    public int GetStatsCallCount => Volatile.Read(ref _GetStatsCallCount);
+
+    private int _GetStatsCallCount;
+
     /// <summary>Optional compiler failure returned by <see cref="TryApplyFilter"/>.</summary>
     public string? FilterError { get; set; }
 
@@ -472,6 +481,11 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <inheritdoc/>
     public bool TryEnableNanoPrecision(nint handle) => SupportsNanoPrecision;
 
+    /// <inheritdoc/>
+    public bool IsNanoPrecisionActive(nint handle, bool requestedNano) =>
+        ActiveNanoPrecisionOverride
+            ?? requestedNano;
+
     /// <summary>Configures non-blocking mode on <paramref name="handle"/>.</summary>
     /// <param name="handle">Opened native handle.</param>
     /// <param name="nonBlocking">Requested non-blocking mode.</param>
@@ -666,6 +680,7 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <inheritdoc/>
     public bool TryGetStats(nint handle, out NativePcapStats stats)
     {
+        _ = Interlocked.Increment(ref _GetStatsCallCount);
         _ = Interlocked.Increment(ref _ActiveNativeCalls);
         try
         {

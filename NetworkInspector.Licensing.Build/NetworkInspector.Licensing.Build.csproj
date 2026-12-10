@@ -16,10 +16,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="NetworkInspector.Licensing.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.Licensing\NetworkInspector.Licensing.csproj" />
   </ItemGroup>
 

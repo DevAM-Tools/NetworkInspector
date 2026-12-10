@@ -26,7 +26,10 @@ namespace NetworkInspector.Sources.Collections;
 /// use. A group is decoded in full only on its second consecutive touch, so random access pays one entry update per
 /// call and never a full decode.
 /// </para>
-/// <para><b>Thread-safety:</b> an instance is only reachable from its own thread (<c>[ThreadStatic]</c>).</para>
+/// <para>
+/// <b>Thread-safety:</b> an instance is only reachable from its own thread (<c>[ThreadStatic]</c>).
+/// Sync: link-compiled into <c>NetworkInspector.Sessions/NetworkInspector.Sessions.csproj</c>.
+/// </para>
 /// </remarks>
 internal sealed class DecodedGroupCache
 {

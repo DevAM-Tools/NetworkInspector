@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Settings;
@@ -160,6 +160,12 @@ public sealed class Setting : IReadOnlySetting
         {
             throw InvalidNameSettingsException.ForName(groupName);
         }
+        if (description is not null && !SettingNames.IsValidDescription(description))
+        {
+            throw ValidationSettingsException.For(
+                string.Create(CultureInfo.InvariantCulture,
+                    $"Invalid description: '{SettingValidation.Quote(description)}'. A description must not contain control characters other than line breaks."));
+        }
         if (placeholder is not null)
         {
             if (string.IsNullOrWhiteSpace(placeholder))
@@ -169,7 +175,9 @@ public sealed class Setting : IReadOnlySetting
                         $"Setting '{name}': placeholder must not be empty or whitespace."),
                     nameof(placeholder));
             }
-            if (PathRules.HasControlCharacter(placeholder))
+            if (PathRules.HasControlCharacter(placeholder)
+                || placeholder.Contains('\u2028', StringComparison.Ordinal)
+                || placeholder.Contains('\u2029', StringComparison.Ordinal))
             {
                 throw new ArgumentException(
                     string.Create(CultureInfo.InvariantCulture,

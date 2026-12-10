@@ -7,6 +7,154 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.26.0] — Pluggable stores, license consent gate, file picker UX, stack observers, and Sources hardening
+
+Delta since 0.25.0. Version is `0.26.0` in `Directory.Build.props`.
+
+**Pluggable settings and license consent.** Library callers and embedded hosts can now persist settings through any
+`ISettingsStore` (`FileSettingsStore` or `MemorySettingsStore`) and enforce hash-bound license acceptance via
+`LicenseConsentGate` + `ILicenseConsentStore` without direct filesystem coupling. The CLI adds `ni licenses` to print
+the embedded open-source license inventory and third-party notices offline.
+
+**File picker, drives, and shell feedback.** `FileBrowser` and `SettingEditor` now offer Windows drive switching
+(`files.drives`), entry metadata (compact IEC sizes and nullable modified timestamps), multi-folder selection,
+narrow-viewport responsive layout, and bounded `ui.fileListTimeout` enumeration off the UI thread so stalled disks or
+blocked network shares never freeze the application. Interactive controls give immediate press feedback and never
+silently drop disabled clicks.
+
+**Stack observers, jobs limits, filter lexing, values, and generators.** `Stack.RegisterFieldObserver(in ParseObserver)`
+attaches reusable observers via a disposable `FieldObserverRegistration` handle; `NetworkInspector.Jobs` adds
+`jobs.maxActive`, `jobs.maxQueued`, and `jobs.textLength` (`JobText`); filter lexing fixes `0b:`-prefixed MAC, hex-byte,
+and IPv6 literals outside brackets alongside nesting/regex hardening; `NetworkInspector.Values` adds `CivilTime`,
+`TimeParseOptions`, and `TimeTextOptions`; and `NetworkInspector.Generators` adds `NIGEN017`–`NIGEN019`.
+
+**Capture sources hardening, limit alignment, and live-capture fixes.** All capture readers (`PcapngSource`,
+`PcapngStreamSource`, `BlfSource`, `BlfStreamSource`, `AscSource`, `AscStreamSource`, `CachedFrameSource`,
+`RandomFrameSource`, and `LiveSource`) now share uniform `explicit > LiveLimits > default` option precedence,
+`SourcesLimits.All` (18 limits including `asc.maxReportedSkips`, `blf.containerCacheSize` up to `64 GiB`, and
+`pcapng.maxInterfaces` aligned to `536,870,908`), hardened untrusted metadata/compression/timestamp parsing, and
+low-overhead Windows/Linux/macOS live capture.
+
+### Highlights
+
+| Area | What you get | Start here |
+| --- | --- | --- |
+| Settings stores | `ISettingsStore`, `FileSettingsStore`, `MemorySettingsStore`, FIFO lock timeout | [Settings README](NetworkInspector.Settings/README.md) |
+| License consent & CLI | `LicenseConsentGate`, `ILicenseConsentStore`, `LicenseInventory`, `LicenseBuildCli`, `ni licenses` | [Licensing agent guide](docs/agents/licensing.md) |
+| File picker & UX | `files.drives`, `ui.fileListTimeout`, entry metadata, multi-folder rules, press feedback | [File picker ADR](docs/decisions/file-picker-timeout-and-multipick.md) |
+| Stack, Jobs, Filter, Values | `Stack.RegisterFieldObserver`, `jobs.maxActive`/`maxQueued`/`textLength`, `0b:` lexing, `CivilTime` | [Core agent guide](docs/agents/core.md) |
+| Capture Sources | Hardened PCAPNG/BLF/ASC/Cache/Random/Live readers, `SourcesLimits.All`, `asc.maxReportedSkips`, agent guide | [Sources agent guide](docs/agents/sources.md) |
+
+### Breaking
+
+- **`FileEntry.Modified` is now nullable (`DateTimeOffset?`).** JSON `"modified"` in `files.list` results may be `null`
+  when the operating system cannot supply a modification timestamp. Callers must handle `null`.
+- **`CoreLimits.MaxLazyDepth` / `CoreLimitSet.MaxLazyDepth` (`packet.maxLazyDepth`) removed.** Protocol encapsulation
+  recursion is governed by `CoreLimits.MaxProtocolDepth` (`packet.maxProtocolDepth`). Remove references to
+  `MaxLazyDepth` and `packet.maxLazyDepth`.
+- **`JobText` moved from `NetworkInspector.BaseApp.Core.Jobs` to `NetworkInspector.Jobs`.** Update imports to
+  `NetworkInspector.Jobs.JobText` (`BoundedJobText`, `BoundText`, `BoundDescription`).
+- **`JobManager` constructor adds optional limit parameters.** Binary callers targeting the old 2-parameter constructor
+  must recompile against `JobManager(TimeProvider, Limit, Limit? maxActive = null, Limit? maxQueued = null, Func<LimitDefinition, string>? changeHint = null)`.
+
+### Added
+
+- **Pluggable settings stores (`ISettingsStore`, `FileSettingsStore`, `MemorySettingsStore`).** `SettingsManager` and
+  `SettingsManagerFactory.Create` / `CreateApplication` accept any `ISettingsStore`, supporting FIFO sync/async folder
+  locking with `settings.folderLockTimeout`, cancellation, transactional rollback on dispose, and confined external
+  JSON configs.
+- **Standalone license consent gate, inventory API, and CLI command.** Added `LicenseConsentGate`,
+  `ILicenseConsentStore` (`FileLicenseConsentStore`, `MemoryLicenseConsentStore`), `LicenseInventory.TryCreate`,
+  `Summary`, `EntriesByKind`, `Filter`, `DefaultMaxInventoryBytes` (16 MiB), `LicenseHash.IsValid`/`TryFormatShort`/
+  `KindName`, bundled SPDX templates (`Apache-2.0`, `BSD-2-Clause`, `ISC`, `Zlib`) in `LicenseBuildCli`, `ni licenses
+  [--summary | --json]`, and automatic `LICENSE` file packing in all NuGet packages.
+- **File picker drives, metadata, multi-folder selection, and `ui.fileListTimeout`.** Added `files.drives` command,
+  `ui.fileListTimeout` (default `30 s`, `1 s`–`5 min`, `off`), `BoundedFileAccess`, compact IEC file sizes and nullable
+  modified timestamps, deduplicated `Folder` multi-selection in `base.fileBrowser` and `PathArray` editors, responsive
+  narrow-viewport layout (`320 × 568`), immediate `transition: none` press feedback, and `aria-disabled="true"` /
+  `data-tip` / `aria-description` disabled reasons.
+- **Persistent stack observers, jobs limits, calendar timestamps, and generator diagnostics.** Added
+  `Stack.RegisterFieldObserver(in ParseObserver)` / `FieldObserverRegistration` / `RemoveFieldObserver` /
+  `FieldObserverCount`, `FieldInfo.LazyProducedGroups`, `MutField.TryGetEffectLayerKey`, `SaturatingInterlocked`,
+  `NameValidation.IsValidDescription`, `FragmentReassembler.ReassembledCount`/`EvictedCount`, and `long`
+  `SequenceStreamBuffer.BufferedLength`; `JobsLimits.MaxActive` (`jobs.maxActive`), `JobsLimits.MaxQueued`
+  (`jobs.maxQueued`), `JobsLimits.TextLength` (`jobs.textLength`), and `NetworkInspector.Jobs.JobText`; `CivilTime`,
+  `TimeParseOptions` (`Rfc3339`, `ShortForms`), `TimeTextOptions`, and
+  `Timestamp.TryFromCivil`/`FromCivil`/`ToCivil`/`MinValue`/`MaxValue`; and source-generator error diagnostics
+  `NIGEN017`–`NIGEN019` for path-setting attributes and placeholders.
+- **Capture sources limits and diagnostics.** Added `AscSource.MaxReportedSkipsLimit` (`asc.maxReportedSkips`, default
+  `100,000`), `SourcesLimits.All` (18 limits), `CachedFrameSource.CorruptedBlockCount` and
+  `CachedFrameSource.TryFrameById(id, out frame, out corrupted)`, public read-only `LiveSource.StartupWarnings`, and
+  [Sources agent guide](docs/agents/sources.md).
+- **Living specifications, reference docs, and agent guides.** Added synchronized requirement/test specifications,
+  domain specs, reference tables, and library agent guides across Core, Filter, Jobs, Licensing, Limits, Settings,
+  Sources, and BaseApp; retired the unbuilt FrameBuilder draft specification so a future redesign starts fresh.
+
+### Changed
+
+- **Cross-format source limits and precedence.** Aligned `pcapng.maxInterfaces` maximum to `536,870,908` (matching
+  `frames.maxInterfaces`), widened `blf.containerCacheSize` maximum to `64 GiB` with KiB-weighted 2Q caching, raised
+  ASC Ethernet `MaxDataLength` to `9,018` B (supporting 802.1Q VLAN and jumbo frames), and enforced uniform
+  `explicit > LiveLimits > default` option precedence across ASC, PCAPNG, BLF, Cache, and Live options.
+- **Exact extraction watches.** `FieldWatch.ForExtraction` now delivers strictly the requested field IDs while still
+  expanding deferred containers that hold them.
+- **Live capture `off` defaults and multi-interface tuning.** `live.snapLength = off` now requests `16 MiB` and reports
+  the active numeric ceiling on cut; `live.kernelBufferSize = off` tapers per-handle shares across multi-handle `"any"`
+  captures; idle `pcap_stats` polling is amortized once per read timeout with an event-driven wakeable wait instead of
+  busy-sleeping.
+
+### Fixed
+
+- **Filter lexing and hardening (`NetworkInspector.Filter`).** Fixed `0b:`/`0B:`-prefixed MAC addresses, hex-byte
+  sequences, and IPv6 addresses outside `[...]` brackets being misread as binary integers (while keeping slice/binary
+  bounds inside brackets intact), exposed `FilterProgram.MaxDepth`/`TermCount` and `FilterError.UnknownField`, and
+  hardened parser nesting depth, regex quantifiers, string escaping, and diagnostic sanitization.
+- **Limits, Core, and Protocols (`NetworkInspector.Limits`, `NetworkInspector.Core`, `NetworkInspector.Protocols`).**
+  Made 64-bit `Limit` reads/writes tear-free on 32-bit processes (`Interlocked` on 32-bit, zero-overhead `Volatile` on
+  64-bit), validated custom `ILimitUnit` contracts and Unicode scalar text lengths in `LimitDefinition`, and keyed
+  per-packet `EffectStore<TEffect>` entries by `ulong LayerKey` across IPv4, IPv6, TCP, UDP, HTTP/1.1, HTTP/2, TLS,
+  WebSocket, and SOME/IP so encapsulated or tunneled layers do not collide.
+- **BaseApp UI, contrast, virtual lists, and attach startup (`NetworkInspector.BaseApp`).** Darkened seven light-theme
+  state and palette tokens (`ok-line`, `bad-line`, `idle`, `data-2`, `data-4`, `data-7`, `data-10`) to meet WCAG AA
+  contrast (`>= 4.5:1`) on hovered and active surfaces, derived `accent-hover`/`accent-active` via `color-mix()` when
+  applications override `--accent` alone, kept pressed/armed icon buttons filled under pointer hover, prevented
+  `ListController.Measure` from jumping a short list at row `0` to the bottom when measured row heights exceed the
+  viewport, and wrote the host attach record in `WebSession` before printing the entry URL to standard output.
+- **Live capture (`NetworkInspector.Sources.Live`).** Fixed Windows `wpcap.dll` loading via `LoadLibraryExW` with
+  `LOAD_LIBRARY_SEARCH_SYSTEM32` / `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`, widened `NativePcapStatStruct` to 24 bytes for
+  Windows `pcap_stats`, serialized `pcap_compile` under a static lock, added `pcap_get_tstamp_precision` verification,
+  deferred `FrameSlabAllocator` creation until first slab-eligible frame, set non-blocking mode only when multiple
+  handles actually opened, sanitized control-only and Unicode bidi/separator adapter names, rejected embedded NUL bytes,
+  normalized IPv6 scope IDs, fixed macOS DLT 14 mapping, cleaned up cancel registration state on cancellation, and fixed
+  the `NextFrame` vs. `Dispose` race so concurrent disposal throws `ObjectDisposedException`.
+- **PCAP and PCAPNG (`NetworkInspector.Sources.Pcapng`).** Sanitized untrusted `if_description` / `if_name` before
+  registry registration, restricted `if_filter` UTF-8 decoding to filter kind `0`, fixed Lazy + Strict stopping after
+  oversize SHB and non-packet blocks, ensured shrunk live limits never break already-indexed `FrameById` reads, guarded
+  empty-span `FramesById` against disposed/cancelled states, verified open-time file stability on preloaded lazy opens,
+  and reported truncated stream headers and oversize legacy records as `TruncatedStream` while observing cancellation.
+- **BLF (`NetworkInspector.Sources.Blf`).** Rejected `LOBJ` `HeaderSize` underflow below full header size, fixed
+  multi-container spanning objects across empty `LOG_CONTAINER`s and leading alignment zeros, validated zlib RFC 1950
+  headers and max DEFLATE/LZ4 expansion ratios before allocating output buffers, mirrored O(1) payload-length checks in
+  `TryGetChannel`, preserved nested CAN XL classic RTR requested DLC, clamped pre-1970 `BlfDate` underflow to `0`,
+  trimmed multiple trailing NULs and rejected bidi controls in `AppTextParser`, avoided double-inflating Container 1 on
+  spanning reads, used weak references in the per-thread container memo, and freed `BlfStreamSource` buffers on dispose.
+- **ASC (`NetworkInspector.Sources.Asc`).** Fixed relative-mode invalid-clock sentinel and omitted absolute-mode
+  unfolded clock overrides (preventing unbounded memory growth on hostile timestamps), fixed exact power-of-two EOF
+  disk reads without trailing `\n`, fixed 3-character FlexRay `PDU` channel discovery and contiguous-hex V9 payload
+  parsing, stripped leading UTF-8 BOMs, accepted tab delimiters in headers and classifier, handled UTF-8 `Mär` / `Mrz`
+  and explicit-offset ISO dates without leaking host local timezone, enforced strict CAN ID bounds and full-token
+  parsing in LIN/CAN FD, prevented `AscCanXlParser` from mutating `out busType` on failure, and honored `options.UiName`
+  and dense `FrameId` assignment in `AscStreamSource`.
+- **Shared, Cached, Guard, Collections, and Random.** Fixed `CaptureFileGuard` timer cleanup on GC, `StopMonitoring`
+  races, and disposed `ReadAll()`; fixed `PreloadDecision.ShouldPreload` for `0`-byte ceilings; validated gate identity
+  in `ReaderGate.Exit`; wrapped `BitPlanes` prefix sums in `unchecked`; sealed full `PackedLongSequence` groups before
+  publishing `Count`; synchronized `FileSpillStorage.EnsureOpen()` with `ReaderGate`, rejected leaf symlinks/junctions
+  and unsafe Unix permissions, scoped default Unix spill folders per user, caught `UnauthorizedAccessException` without
+  double-wrapping, excluded jumbo blocks from `SpillThreadMemo`, guarded `InMemoryCacheBackend` against duplicate IDs,
+  and fixed `RandomFrameSource` atomic `Start()`, TCP `EstimatedFrameCount`, and `ArrayIndexIdRange.MaxCount` bounds.
+
+---
+
 ## [0.25.0] — Profiles folder, opt-in plugins, typed path settings, Windows network-path guard, tooltips, and placeholders
 
 Delta since 0.24.0. Version is `0.25.0` in `Directory.Build.props`.

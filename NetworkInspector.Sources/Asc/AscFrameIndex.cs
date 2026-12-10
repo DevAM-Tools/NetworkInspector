@@ -70,7 +70,7 @@ internal sealed class AscFrameIndex
 
     /// <summary>Clocks that cannot be re-derived or stored as nanoseconds, in ascending frame order. Normally
     /// empty.</summary>
-    private readonly List<(int FrameIndex, AscTimestamp Clock)> _ClockOverrides = [];
+    private readonly List<(int FrameIndex, AscTimestamp Clock, bool Valid)> _ClockOverrides = [];
 
     #endregion
 
@@ -102,7 +102,7 @@ internal sealed class AscFrameIndex
     /// </summary>
     internal long UsedBytes =>
         _LineOffsets.UsedBytes + (_ClockNanos?.UsedBytes ?? 0) + (_WindowShifts?.Length ?? 0)
-        + (_ClockOverrides.Count * (long)Unsafe.SizeOf<(int FrameIndex, AscTimestamp Clock)>());
+        + (_ClockOverrides.Count * (long)Unsafe.SizeOf<(int FrameIndex, AscTimestamp Clock, bool Valid)>());
 
     #endregion
 
@@ -121,22 +121,25 @@ internal sealed class AscFrameIndex
 
         if (_ClockNanos is not null)
         {
-            // Relative: the running sum; an unrepresentable sum is kept exactly as an override.
-            if (_TryToNanos(clock, out long nanos))
+            // Relative: record an explicit invalid-clock sentinel when the line timestamp did not fold so TryGetClock
+            // returns false (UnusableClock) instead of synthesizing StartUnixNanos + 0.
+            if (!folded)
+            {
+                _ClockNanos.Append(0);
+                _ClockOverrides.Add((frameIndex, default, false));
+            }
+            else if (_TryToNanos(clock, out long nanos))
             {
                 _ClockNanos.Append(nanos);
             }
             else
             {
                 _ClockNanos.Append(0);
-                _ClockOverrides.Add((frameIndex, clock));
+                _ClockOverrides.Add((frameIndex, clock, true));
             }
         }
-        else if (!folded)
-        {
-            // Absolute, but the line's own time did not fold: the scanner used the clock of an earlier line.
-            _ClockOverrides.Add((frameIndex, clock));
-        }
+        // Absolute: when !folded, omit _ClockOverrides (avoiding 24 B/frame amplification on hostile timestamps) so
+        // TryGetClock re-folds the line and returns false (UnusableClock) cleanly.
 
         _LineOffsets.Append(lineOffset);
     }
@@ -233,9 +236,9 @@ internal sealed class AscFrameIndex
     /// <returns>False when the line no longer starts with a timestamp (the bytes changed).</returns>
     internal bool TryGetClock(int frameIndex, ReadOnlySpan<byte> trimmedLine, out AscTimestamp clock)
     {
-        if (_TryFindOverride(frameIndex, out clock))
+        if (_TryFindOverride(frameIndex, out clock, out bool valid))
         {
-            return true;
+            return valid;
         }
 
         if (_ClockNanos is not null)
@@ -259,9 +262,10 @@ internal sealed class AscFrameIndex
     #region Private helpers
 
     /// <summary>Binary search in the ascending override list.</summary>
-    private bool _TryFindOverride(int frameIndex, out AscTimestamp clock)
+    private bool _TryFindOverride(int frameIndex, out AscTimestamp clock, out bool valid)
     {
         clock = default;
+        valid = false;
         int low = 0;
         int high = _ClockOverrides.Count - 1;
         while (low <= high)
@@ -271,6 +275,7 @@ internal sealed class AscFrameIndex
             if (candidate == frameIndex)
             {
                 clock = _ClockOverrides[middle].Clock;
+                valid = _ClockOverrides[middle].Valid;
                 return true;
             }
 

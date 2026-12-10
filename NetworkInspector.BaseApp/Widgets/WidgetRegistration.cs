@@ -106,7 +106,7 @@ internal sealed class WidgetRegistration<TComponent, TState>(WidgetType<TState> 
         }
 
         JsonElement json = JsonSerializer.SerializeToElement(state, BaseJson.Options);
-        return await commands.RunAsync(WidgetCommands.Create.Name, CreateParameters(_Type.Id, json)).ConfigureAwait(
-            true);
+        return await commands.RunAsync(WidgetCommands.Create.Name, CreateParameters(_Type.Id, json),
+            cancellationToken: cancellationToken).ConfigureAwait(true);
     }
 }

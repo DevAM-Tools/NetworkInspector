@@ -44,6 +44,7 @@ internal sealed class LazyStringSemanticsTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-TEXT-LAZY-CACHE")]
     public async Task FactoryRunsOnceAndEveryReadReturnsTheSameString()
     {
         int calls = 0;
@@ -67,6 +68,7 @@ internal sealed class LazyStringSemanticsTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-TEXT-CONCURRENT")]
     public async Task EightConcurrentFirstReadersSeeOneString()
     {
         int calls = 0;
@@ -196,6 +198,7 @@ internal sealed class LazyStringSemanticsTests
     }
 
     [Test]
+    [Property("Card", "TEST-FIELD-TEXT-FAULT-FALLBACK")]
     public async Task ThrowingFactoryCachesTheMarkerAndReportsTheError()
     {
         int calls = 0;

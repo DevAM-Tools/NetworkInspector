@@ -21,25 +21,27 @@ internal readonly record struct RuntimeFramework(string Name, string Version);
 /// <param name="OverridesFile">The override file (it may not exist), or <see langword="null"/>.</param>
 /// <param name="TextsFolder">The folder of the standard license texts.</param>
 /// <param name="Frameworks">The shared frameworks of the runtime entries.</param>
-/// <param name="PackageInputsFile">Optional MSBuild dependency list of the package files read.</param>
 /// <param name="OutputFile">The inventory to write.</param>
+/// <param name="PackageInputsFile">Optional MSBuild dependency list of the package files read.</param>
+/// <param name="NoticesOutputFile">Optional path to write the rendered <c>THIRD-PARTY-NOTICES.txt</c> document.</param>
 /// <remarks>
 /// Sync: the Exec command line of build/NetworkInspector.Licensing.Build.targets (NiCollectLicenses).
 /// </remarks>
 internal sealed record CollectOptions(string AssetsFile, string TargetFramework, string? RuntimeIdentifier,
     string PackagesRoot,
     LicenseEntryKind Kind, string SelfFactsFile, string ProjectFactsFile, string? AssetsListFile, string? OverridesFile,
-    string TextsFolder, IReadOnlyList<RuntimeFramework> Frameworks, string OutputFile, string? PackageInputsFile = null)
+    string TextsFolder, IReadOnlyList<RuntimeFramework> Frameworks, string OutputFile, string? PackageInputsFile = null,
+    string? NoticesOutputFile = null)
 {
     /// <summary>The usage text that follows every problem.</summary>
     private const string _Usage =
         "Usage: dotnet exec NetworkInspector.Licensing.Build.dll collect --assets <project.assets.json> --tfm <tfm> [--rid <rid>]\n"
         + "  --packages <folder> --kind Application|Plugin|Component --self <file> --projects <file> [--assets-list <file>]\n"
-        + "  [--overrides <file>] [--package-inputs <file>] --texts <folder> [--framework <name>=<version>]... --out <json>";
+        + "  [--overrides <file>] [--package-inputs <file>] [--notices-out <file>] --texts <folder> [--framework <name>=<version>]... --out <json>";
 
     /// <summary>The options that take one value and may appear once.</summary>
     private static readonly string[] _Single =
-        ["--assets", "--tfm", "--rid", "--packages", "--kind", "--self", "--projects", "--assets-list", "--overrides", "--texts", "--out", "--package-inputs"];
+        ["--assets", "--tfm", "--rid", "--packages", "--kind", "--self", "--projects", "--assets-list", "--overrides", "--texts", "--out", "--package-inputs", "--notices-out"];
 
     /// <summary>The options that must appear.</summary>
     private static readonly string[] _Required = ["--assets", "--tfm", "--packages", "--kind", "--self", "--projects", "--texts", "--out"];
@@ -75,7 +77,8 @@ internal sealed record CollectOptions(string AssetsFile, string TargetFramework,
 
         options = new CollectOptions(values["--assets"], values["--tfm"], values.GetValueOrDefault("--rid"), values["--packages"], kind,
             values["--self"], values["--projects"], values.GetValueOrDefault("--assets-list"), values.GetValueOrDefault("--overrides"),
-            values["--texts"], frameworks, values["--out"], values.GetValueOrDefault("--package-inputs"));
+            values["--texts"], frameworks, values["--out"], values.GetValueOrDefault("--package-inputs"),
+            values.GetValueOrDefault("--notices-out"));
         usage = null;
         return true;
     }

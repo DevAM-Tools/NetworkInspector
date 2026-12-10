@@ -10,11 +10,11 @@ namespace NetworkInspector.Filter.Lexer;
 /// from most specific to least specific:
 /// </para>
 /// <list type="number">
-///   <item><description>Radix-prefixed integers (<c>0x</c>, <c>0b</c>, <c>0o</c>).</description></item>
 ///   <item><description>Colon-separated hex pairs — six groups produce
 ///     <see cref="TokenKind.MacAddress"/>, any other count produces
 ///     <see cref="TokenKind.HexBytes"/>.</description></item>
 ///   <item><description>IPv6 (hex groups and colons, including the <c>::</c> shorthand).</description></item>
+///   <item><description>Radix-prefixed integers (<c>0x</c>, <c>0b</c>, <c>0o</c>).</description></item>
 ///   <item><description>Dotted decimal groups — four groups produce
 ///     <see cref="TokenKind.Ipv4Address"/>.</description></item>
 ///   <item><description>Decimal integer/float, optionally followed by a duration or
@@ -23,8 +23,10 @@ namespace NetworkInspector.Filter.Lexer;
 ///   <item><description>Dotted identifiers and the small keyword set.</description></item>
 /// </list>
 /// <para>
-/// Between <c>[</c> and <c>]</c> steps 2 and 3 are skipped: brackets only hold integers (slice bounds and
+/// Between <c>[</c> and <c>]</c> steps 1 and 2 are skipped: brackets only hold integers (slice bounds and
 /// scope occurrences), so <c>[10:12]</c> lexes as <c>10</c> <c>:</c> <c>12</c> rather than as a byte literal.
+/// Outside brackets, hex groups and IPv6 run before radix prefixes so literals starting with <c>0b</c>
+/// (<c>0b:11:22:33:44:55</c>, <c>0b:cd</c>, <c>0b::1</c>) are not claimed as binary integers.
 /// </para>
 /// <para>
 /// Removed v1 constructs (<c>seq</c>, <c>stream</c>, <c>window</c>, <c>nav</c>, <c>let</c>,
@@ -264,10 +266,10 @@ internal sealed class FilterLexer
                 return _LexString();
 
             case '-':
-                // '-' exists only as the sign of a decimal integer; there is no subtraction operator.
+                // '-' exists only as the sign of a decimal integer or decimal float; there is no subtraction operator.
                 if (char.IsAsciiDigit(_Peek(1)))
                 {
-                    return _LexSignedInteger();
+                    return _LexSignedNumber();
                 }
 
                 return FilterError.Lexer("Unexpected character '-'", _Position, 1);
@@ -283,7 +285,14 @@ internal sealed class FilterLexer
                 {
                     return _LexIdentifierOrAddress();
                 }
-                return FilterError.Lexer(Invariant($"Unexpected character '{c}'"), _Position, 1);
+
+                // Decode a full Unicode scalar value so surrogate pairs (for example emoji) are never split in the
+                // error span or message, and sanitize control/bidi characters via FilterError.Quote.
+                int unknownLength = Rune.TryGetRuneAt(_Source, _Position, out Rune unknownRune)
+                    ? unknownRune.Utf16SequenceLength
+                    : 1;
+                string safeChar = FilterError.Quote(_Source.AsSpan(_Position, unknownLength));
+                return FilterError.Lexer(Invariant($"Unexpected character '{safeChar}'"), _Position, unknownLength);
         }
     }
 
@@ -356,7 +365,24 @@ internal sealed class FilterLexer
     {
         int start = _Position;
 
-        // Radix prefixes are checked first: "0b1" and "0xAB" would otherwise be read as a decimal "0" followed by an
+        // Inside "[…]" a digit run can only be a slice bound or a scope occurrence, never a MAC, byte or IPv6
+        // literal: "udp.payload[10:12]" must stay Integer ':' Integer. Outside brackets, hex groups and IPv6 must
+        // be probed before radix prefixes because "0b" is both a valid hex byte/hextet and the binary prefix
+        // ("0b:11:22:33:44:55", "0b:cd", "0b::1").
+        if (!_InBrackets)
+        {
+            if (_TryLexHexGroups(start, out Token hexToken))
+            {
+                return hexToken;
+            }
+
+            if (_TryLexIpv6(start, out Token ipv6Token))
+            {
+                return ipv6Token;
+            }
+        }
+
+        // Radix prefixes run before decimal: "0b1" and "0xAB" would otherwise be read as a decimal "0" followed by an
         // identifier. Digits are validated by the literal parser, which also rejects a prefix without digits.
         if (_Source[_Position] == '0' && _Position + 1 < _Source.Length)
         {
@@ -375,34 +401,30 @@ internal sealed class FilterLexer
             }
         }
 
-        // Inside "[…]" a digit run can only be a slice bound or a scope occurrence, never a MAC, byte or IPv6
-        // literal: "udp.payload[10:12]" must stay Integer ':' Integer. Literals after '==' / 'in' are unaffected.
-        if (!_InBrackets)
-        {
-            if (_TryLexHexGroups(start, out Token hexToken))
-            {
-                return hexToken;
-            }
-
-            if (_TryLexIpv6(start, out Token ipv6Token))
-            {
-                return ipv6Token;
-            }
-        }
-
         return _LexDecimalOrIpv4(start);
     }
 
     /// <summary>
-    /// Lexes a decimal integer with a leading minus (<c>-2</c>). Hex prefixes and duration
-    /// suffixes are not part of the signed form; <c>-0x10</c> and <c>-2s</c> are not tokens.
+    /// Lexes a decimal integer (<c>-2</c>) or decimal float (<c>-10.5</c>, <c>-1_000.5</c>) with a leading minus.
+    /// Radix prefixes and duration suffixes are not part of the signed form; <c>-0x10</c>, <c>-2s</c>, and
+    /// <c>-1.5s</c> are never lexed as one token.
     /// Digit separators (<c>-1_000</c>) are allowed the same way as in unsigned decimals.
     /// </summary>
-    private FilterResult<Token> _LexSignedInteger()
+    private FilterResult<Token> _LexSignedNumber()
     {
         int start = _Position;
         _Position++;
         _ConsumeDigitsWithSeparators();
+
+        // A single dot followed by an ASCII digit starts the fractional part of a signed float; ".." belongs to a
+        // range operator and leaves the integer intact.
+        if (_Position < _Source.Length && _Source[_Position] == '.' && _Peek(1) != '.' && char.IsAsciiDigit(_Peek(1)))
+        {
+            _Position++;
+            _ConsumeDigitsWithSeparators();
+            return new Token(TokenKind.Float, new FilterSpan(start, _Position - start), _Slice(start));
+        }
+
         return new Token(TokenKind.Integer, new FilterSpan(start, _Position - start), _Slice(start));
     }
 
@@ -550,7 +572,8 @@ internal sealed class FilterLexer
         string text = _Slice(start);
         if (!IPv6Address.TryParse(text, out _))
         {
-            return FilterError.InvalidValue(Invariant($"Invalid IPv6 address '{text}'"), start, text.Length);
+            return FilterError.InvalidValue(
+                Invariant($"Invalid IPv6 address '{FilterError.Quote(text)}'"), start, text.Length);
         }
         return new Token(TokenKind.Ipv6Address, new FilterSpan(start, text.Length), text);
     }
@@ -563,6 +586,7 @@ internal sealed class FilterLexer
     private FilterResult<Token> _LexDecimalOrIpv4(int start)
     {
         _ConsumeDigitsWithSeparators();
+        bool firstGroupHasSeparator = _Source.AsSpan(start, _Position - start).Contains('_');
 
         if (_Position < _Source.Length && _Source[_Position] == '.')
         {
@@ -574,36 +598,42 @@ internal sealed class FilterLexer
 
             if (char.IsAsciiDigit(_Peek(1)))
             {
-                // Count dot-separated digit groups (at most four) to tell an address from a fraction. IPv4 octets
-                // never use digit separators — keep a plain digit probe.
-                int probe = _Position;
-                int groups = 1;
-                while (probe < _Source.Length && _Source[probe] == '.' && groups < 4)
+                // IPv4 octets never contain '_' separators; only probe dotted-quad runs when the first segment is
+                // plain digits. Consume 5+ dotted digit runs (for example "1.2.3.4.5") as one malformed IPv4 token.
+                if (!firstGroupHasSeparator)
                 {
-                    int afterDot = probe + 1;
-                    if (afterDot >= _Source.Length || !char.IsAsciiDigit(_Source[afterDot]))
+                    int probe = _Position;
+                    int groups = 1;
+                    while (probe < _Source.Length && _Source[probe] == '.')
                     {
-                        break;
+                        int afterDot = probe + 1;
+                        if (afterDot >= _Source.Length || !char.IsAsciiDigit(_Source[afterDot]))
+                        {
+                            break;
+                        }
+                        probe = afterDot;
+                        while (probe < _Source.Length && char.IsAsciiDigit(_Source[probe]))
+                        {
+                            probe++;
+                        }
+                        groups++;
                     }
-                    probe = afterDot;
-                    while (probe < _Source.Length && char.IsAsciiDigit(_Source[probe]))
-                    {
-                        probe++;
-                    }
-                    groups++;
-                }
 
-                // Exactly four groups: commit and let the address parser enforce the 0..255 octet range, so an
-                // invalid address like 300.1.1.1 is reported as such instead of being read as a number.
-                if (groups == 4)
-                {
-                    _Position = probe;
-                    string ipText = _Slice(start);
-                    if (!IPv4Address.TryParse(ipText, out _))
+                    // Four or more plain dotted digit groups: commit and validate as IPv4 so invalid octets
+                    // ("300.1.1.1") and 5+ octet runs ("1.2.3.4.5") report InvalidValue over the whole run.
+                    if (groups >= 4)
                     {
-                        return FilterError.InvalidValue(Invariant($"Invalid IPv4 address '{ipText}'"), start, ipText.Length);
+                        _Position = probe;
+                        string ipText = _Slice(start);
+                        if (groups != 4 || !IPv4Address.TryParse(ipText, out _))
+                        {
+                            return FilterError.InvalidValue(
+                                Invariant($"Invalid IPv4 address '{FilterError.Quote(ipText)}'"),
+                                start,
+                                ipText.Length);
+                        }
+                        return new Token(TokenKind.Ipv4Address, new FilterSpan(start, ipText.Length), ipText);
                     }
-                    return new Token(TokenKind.Ipv4Address, new FilterSpan(start, ipText.Length), ipText);
                 }
 
                 // Two dot-separated groups form a decimal fraction (separators allowed in each run).

@@ -119,6 +119,7 @@ internal sealed class RandomAccessFrameSourceTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-SOURCE-RANGE-CANCEL")]
     public async Task CancellationDuringTheRangeStopsAtTheNextSixtyFourthId()
     {
         // The source cancels the token while it reads id 10 of 200; the default loop checks the token every 64 ids.

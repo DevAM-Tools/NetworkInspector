@@ -153,10 +153,10 @@ internal sealed class PacketBufferTests
         byte[] longer = new byte[packet.Frame.Data.Length + 8];
         packet.Frame.Data.CopyTo(longer);
 
-        bool ok = packet.TryGetEffectLayerKey(longer, out int key);
+        bool ok = packet.TryGetEffectLayerKey(longer, out ulong key);
 
         await Assert.That(ok).IsFalse();
-        await Assert.That(key).IsEqualTo(0);
+        await Assert.That(key).IsEqualTo(0UL);
     }
 
     [Test]

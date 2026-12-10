@@ -59,6 +59,65 @@ public sealed class FilterError
 
     #endregion
 
+    #region Quoting
+
+    /// <summary>Maximum Unicode scalar values included when quoting untrusted expression input in error
+    /// messages.</summary>
+    private const int _MaxQuoteLength = 32;
+
+    /// <summary>
+    /// Formats untrusted expression text for inclusion in a single-line error message: bounds the excerpt to at most
+    /// 32 Unicode scalar values (appending <c>…</c> when longer, never splitting surrogate pairs) and replaces all
+    /// Unicode control characters (<c>Cc</c>), line/paragraph separators (<c>U+2028</c>/<c>U+2029</c>), bidirectional
+    /// formatting controls (<c>U+202A</c>–<c>U+202E</c>, <c>U+2066</c>–<c>U+2069</c>), and unpaired surrogates with
+    /// <c>U+FFFD</c>.
+    /// </summary>
+    /// <param name="text">Untrusted source text or token excerpt.</param>
+    /// <returns>Sanitized single-line excerpt safe for logs, terminals, and UI messages.</returns>
+    /// <remarks>
+    /// Security: untrusted filter expressions reach terminals and logs through error messages. Threat: log forging,
+    /// terminal control injection, bidi spoofing, and unbounded error-message amplification. Mitigation: 32-Rune cap
+    /// and <c>U+FFFD</c> replacement. Rejected: quoting raw source text. Residual risk: shortened diagnostic quote.
+    /// Sync: NetworkInspector.Values/InputQuote.cs Of (same rule).
+    /// </remarks>
+    internal static string Quote(ReadOnlySpan<char> text)
+    {
+        Span<char> buffer = stackalloc char[(_MaxQuoteLength * 2) + 1];
+        int written = 0;
+        int count = 0;
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (count == _MaxQuoteLength)
+            {
+                buffer[written++] = '…';
+                break;
+            }
+
+            Rune output = _IsUnsafeRune(rune)
+                ? Rune.ReplacementChar
+                : rune;
+            written += output.EncodeToUtf16(buffer[written..]);
+            count++;
+        }
+
+        return new string(buffer[..written]);
+    }
+
+    /// <summary>Whether <paramref name="rune"/> must be replaced with <c>U+FFFD</c> in quoted error
+    /// excerpts.</summary>
+    /// <param name="rune">Unicode scalar value to inspect.</param>
+    /// <returns><see langword="true"/> for controls, <c>U+2028</c>/<c>U+2029</c>, and bidi controls.</returns>
+    private static bool _IsUnsafeRune(Rune rune)
+    {
+        int value = rune.Value;
+        return Rune.IsControl(rune)
+            || value is 0x2028 or 0x2029
+            || (value >= 0x202A && value <= 0x202E)
+            || (value >= 0x2066 && value <= 0x2069);
+    }
+
+    #endregion
+
     #region Factories
 
     /// <summary>Creates a lexer error at a specific position.</summary>
@@ -77,7 +136,7 @@ public sealed class FilterError
     public static FilterError UnsupportedFeature(string feature, int position, int length) =>
         new(
             FilterErrorKind.UnsupportedFeature,
-            Invariant($"'{feature}' was removed from the filter language in v1"),
+            Invariant($"'{Quote(feature)}' was removed from the filter language in v1"),
             position,
             length);
 
@@ -89,15 +148,18 @@ public sealed class FilterError
     /// Creates an error for a field name that is unknown on the compile-time stack, naming the closest known
     /// name as <see cref="Suggestion"/> when there is one.
     /// </summary>
-    public static FilterError UnknownField(string name, int position, int length, string? suggestion) =>
-        new(
+    public static FilterError UnknownField(string name, int position, int length, string? suggestion)
+    {
+        string safeName = Quote(name);
+        return new(
             FilterErrorKind.UnknownField,
             suggestion is null
-                ? Invariant($"Unknown field or protocol '{name}'")
-                : Invariant($"Unknown field or protocol '{name}'. Did you mean '{suggestion}'?"),
+                ? Invariant($"Unknown field or protocol '{safeName}'")
+                : Invariant($"Unknown field or protocol '{safeName}'. Did you mean '{suggestion}'?"),
             position,
             length,
             suggestion);
+    }
 
     /// <summary>Creates an operand/operator mismatch error.</summary>
     public static FilterError TypeMismatch(string message, int position, int length) =>

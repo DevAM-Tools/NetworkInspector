@@ -24,7 +24,7 @@ internal sealed class SettingsApplyKeysTests
 
     #region ApplyChanges(names)
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-BULK-APPLY")]
     public async Task OnlyTheNamedSettingIsAppliedAndTheEventListsIt()
     {
         using SettingsManager manager = _Manager(out Setting a, out Setting b);

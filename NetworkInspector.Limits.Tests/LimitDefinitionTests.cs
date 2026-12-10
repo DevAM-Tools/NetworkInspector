@@ -15,7 +15,7 @@ internal sealed class LimitDefinitionTests
 
     #region Declaration data
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-DECLARE")]
     public async Task AValidDefinitionExposesItsKeyPartsAndData()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes(key: "blf.maxContainerSize");
@@ -31,7 +31,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(definition.Texts.Title).IsEqualTo("Largest demo size");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-KEY")]
     [Arguments("ip.reassembly.maxFragments", "ip.reassembly", "maxFragments")]
     [Arguments("a.b.c1.maxItems", "a.b.c1", "maxItems")]
     [Arguments("default.maxItems", "default", "maxItems")]
@@ -49,7 +49,7 @@ internal sealed class LimitDefinitionTests
 
     #region Default in range
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-DECLARE-REFUSE")]
     [Arguments(_KiB - 1)]
     [Arguments(_GiB + 1)]
     public async Task ADefaultOutsideTheRangeIsRefusedAndTheMessageNamesTheKeyAndTheParameter(long defaultValue)
@@ -62,7 +62,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(exception.ParamName).IsEqualTo("defaultValue");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-RANGE-EDGES")]
     public async Task ADefaultEqualToTheMinimumAndTheMaximumIsAccepted()
     {
         LimitDefinition atMinimum = LimitTestDefinitions.Bytes(defaultValue: _KiB, minimum: _KiB, maximum: _GiB);
@@ -111,7 +111,7 @@ internal sealed class LimitDefinitionTests
 
     #region Key and texts
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-KEY-REFUSED")]
     [Arguments("max")]
     [Arguments(".max")]
     [Arguments("blf.")]
@@ -164,7 +164,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(exception.ParamName).IsEqualTo("key");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-KEY-LEGACY")]
     public async Task APreexistingByteKeyCanBeMigratedWithoutRelaxingValidationForNewSettings()
     {
         LimitDefinition original = LimitTestDefinitions.Bytes();
@@ -177,7 +177,7 @@ internal sealed class LimitDefinitionTests
             .Throws<ArgumentException>();
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-KEY-UNIT-SCOPE")]
     public async Task TheForbiddenEndingsBelongToTheUnitOfTheLimit()
     {
         // Ms is a duration word: a byte limit of that name is not a lie, a duration limit of that name is.
@@ -198,7 +198,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(terms.LocalName).IsEqualTo("maxTerms");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-TEXTS")]
     [Arguments("Title", "")]
     [Arguments("Title", "   ")]
     [Arguments("Title", "Ends with a period.")]
@@ -265,11 +265,29 @@ internal sealed class LimitDefinitionTests
             .Throws<ArgumentException>();
     }
 
+    [Test, Property("Card", "TEST-LIMIT-TEXTS-TITLE")]
+    public async Task ATitleCountsUnicodeScalarValuesAndRejectsLineAndParagraphSeparators()
+    {
+        LimitTexts good = LimitTestDefinitions.Texts();
+        string sixtyEmojis = string.Concat(Enumerable.Repeat("\U0001F600", 60));
+        string sixtyOneEmojis = string.Concat(Enumerable.Repeat("\U0001F600", 61));
+
+        LimitDefinition accepted = LimitTestDefinitions.Bytes(texts: good with { Title = sixtyEmojis });
+
+        await Assert.That(accepted.Texts.Title).IsEqualTo(sixtyEmojis);
+        await Assert.That(() => LimitTestDefinitions.Bytes(texts: good with { Title = sixtyOneEmojis }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => LimitTestDefinitions.Bytes(texts: good with { Title = "Line\u2028break" }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => LimitTestDefinitions.Bytes(texts: good with { Description = "Line\u2029break." }))
+            .Throws<ArgumentException>();
+    }
+
     #endregion
 
     #region Range
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-VALIDATE-EDGES")]
     [Arguments(_KiB, true)]
     [Arguments(128 * _GiB, true)]
     [Arguments(_KiB - 1, false)]
@@ -285,7 +303,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(problem is null).IsEqualTo(valid);
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-VALIDATE")]
     public async Task TheRefusalNamesTheKeyAndTheAllowedRange()
     {
         LimitDefinition definition = LimitTestDefinitions.Bytes(minimum: _KiB, maximum: 128 * _GiB);
@@ -387,7 +405,7 @@ internal sealed class LimitDefinitionTests
         await Assert.That(noOffProblem).DoesNotContain("off");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-PARSE")]
     [Arguments("off")]
     [Arguments("OFF")]
     [Arguments(" Off ")]
@@ -524,6 +542,51 @@ internal sealed class LimitDefinitionTests
     {
         await Assert.That(() => new LimitDefinition("fake.maxSeven", new FakeUnit(), 7, 1, 100, LimitTestDefinitions.Texts()))
             .Throws<ArgumentException>();
+    }
+
+    /// <summary>A custom unit that violates contract invariants so guard paths are verified.</summary>
+    private sealed class BrokenContractUnit(string? example, IReadOnlyList<string>? suffixes, long parsedResult)
+        : ILimitUnit
+    {
+        public string Example => example!; // null! is the contract violation under test.
+
+        public long SmallestMinimum => 0;
+
+        public IReadOnlyList<string> ForbiddenKeySuffixes => suffixes!; // null! is the contract violation under test.
+
+        public bool TryParse(ReadOnlySpan<char> text, long maximum, out long value, [NotNullWhen(
+            false)] out string? problem)
+        {
+            value = parsedResult;
+            problem = null;
+            return true;
+        }
+
+        public string Format(long value) => value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    [Test, Property("Card", "TEST-LIMIT-UNIT-CONTRACT")]
+    public async Task CustomUnitContractViolationsAreRefusedCleanly()
+    {
+        LimitTexts texts = LimitTestDefinitions.Texts();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit(null, [], 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit("   ", [], 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit(" 1 ", [], 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit("1", null, 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit("1", [""], 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new LimitDefinition("fake.max", new BrokenContractUnit("1", [null!], 1), 1, 0, 10, texts))
+            .Throws<ArgumentException>();
+
+        LimitDefinition negativeParser = new("fake.max", new BrokenContractUnit("1", [], -5), 1, 0, 10, texts);
+        bool parsed = negativeParser.TryParseShape("1", out _, out string? problem);
+
+        await Assert.That(parsed).IsFalse();
+        await Assert.That(problem).Contains("negative");
     }
 
     #endregion

@@ -56,7 +56,9 @@ internal static class AscLineClassifier
 
         // Header keywords (must come before timestamp check)
         if (line.StartsWith("date ", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("date\t", StringComparison.OrdinalIgnoreCase)
             || line.StartsWith("base ", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("base\t", StringComparison.OrdinalIgnoreCase)
             || line.EndsWith("internal events logged", StringComparison.OrdinalIgnoreCase))
         {
             return AscLineType.Header;
@@ -81,8 +83,8 @@ internal static class AscLineClassifier
         }
 
         // From here, data lines typically start with a timestamp: <digits>.<digits> <...>
-        // Find the first space after the timestamp
-        int firstSpace = line.IndexOf(' ');
+        // Find the first space or tab after the timestamp
+        int firstSpace = line.IndexOfAny(' ', '\t');
         if (firstSpace <= 0)
         {
             return AscLineType.Unknown;
@@ -126,7 +128,8 @@ internal static class AscLineClassifier
         // CAN status: "CAN <ch> Status:..." with the keyword as the token after the channel (a symbolic name elsewhere
         // in
         // the line must not turn a line into a status event).
-        if (rest.StartsWith("CAN ", StringComparison.OrdinalIgnoreCase)
+        if ((rest.StartsWith("CAN ", StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith("CAN\t", StringComparison.OrdinalIgnoreCase))
             && _TokenAtStartsWith(rest, 2, "Status"))
         {
             return AscLineType.CanStatus;
@@ -211,7 +214,9 @@ internal static class AscLineClassifier
 
         // Header keywords
         if (StartsWithAsciiIgnoreCase(line, "date "u8)
+            || StartsWithAsciiIgnoreCase(line, "date\t"u8)
             || StartsWithAsciiIgnoreCase(line, "base "u8)
+            || StartsWithAsciiIgnoreCase(line, "base\t"u8)
             || _EndsWithAsciiIgnoreCase(line, "internal events logged"u8))
         {
             return AscLineType.Header;
@@ -233,8 +238,8 @@ internal static class AscLineClassifier
             return AscLineType.StartOfMeasurement;
         }
 
-        // Timestamp-prefixed lines: find the first space
-        int firstSpace = line.IndexOf((byte)' ');
+        // Timestamp-prefixed lines: find the first space or tab
+        int firstSpace = line.IndexOfAny((byte)' ', (byte)'\t');
         if (firstSpace <= 0)
         {
             return AscLineType.Unknown;
@@ -279,7 +284,8 @@ internal static class AscLineClassifier
 
         // "CAN <ch> Status:..." with the keyword as the token after the channel; a symbolic name elsewhere in the line
         // must not turn it into a status event.
-        if (StartsWithAsciiIgnoreCase(rest, "CAN "u8) && _TokenAtStartsWith(rest, 2, "Status"u8))
+        if ((StartsWithAsciiIgnoreCase(rest, "CAN "u8) || StartsWithAsciiIgnoreCase(rest, "CAN\t"u8))
+            && _TokenAtStartsWith(rest, 2, "Status"u8))
         {
             return AscLineType.CanStatus;
         }

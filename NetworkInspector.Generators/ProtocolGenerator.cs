@@ -51,6 +51,7 @@ public sealed partial class ProtocolGenerator : IIncrementalGenerator
     private const string _FqnBoolSettingAttribute = _FqnNs + "BoolSettingAttribute";
     private const string _FqnStringSettingAttribute = _FqnNs + "StringSettingAttribute";
     private const string _FqnPathSettingAttribute = _FqnNs + "PathSettingAttribute";
+    private const string _FqnPathArraySettingAttribute = _FqnNs + "PathArraySettingAttribute";
     private const string _FqnF64SettingAttribute = _FqnNs + "F64SettingAttribute";
     private const string _FqnU64SettingAttribute = _FqnNs + "U64SettingAttribute";
     private const string _FqnI64SettingAttribute = _FqnNs + "I64SettingAttribute";
@@ -76,7 +77,6 @@ public sealed partial class ProtocolGenerator : IIncrementalGenerator
     private const string _GloBytesKey = "global::NetworkInspector.Core.Tables.BytesKey";
     private const string _GloEnumMetadata = "global::NetworkInspector.Settings.EnumSettingMetadata";
     private const string _GloSettingsRegistrar = "global::NetworkInspector.Settings.SettingsRegistrar";
-    private const string _GloSetting = "global::NetworkInspector.Settings.Setting";
     private const string _GloSettingPathKind = "global::NetworkInspector.Settings.SettingPathKind";
     private const string _GloStack = "global::NetworkInspector.Core.Stack";
     private const string _GloGeneratedCode = "global::System.CodeDom.Compiler.GeneratedCodeAttribute";

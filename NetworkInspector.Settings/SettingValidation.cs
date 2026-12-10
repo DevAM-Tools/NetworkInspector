@@ -29,68 +29,85 @@ internal static class SettingValidation
     private const int _MaxQuotedMessageLength = 200;
 
     /// <summary>
-    /// Shortens input for a refusal and replaces its control characters, so the message stays short and cannot forge a
-    /// line.
+    /// Shortens input for a refusal and replaces unsafe characters, so the message stays short and cannot forge a
+    /// line or reorder terminal output.
     /// </summary>
     /// <param name="text">The input to quote: a value text, a key, or a group name.</param>
     /// <returns>
-    /// The input unchanged when it has at most 32 characters and no control character; otherwise at most 32 characters,
-    /// each
-    /// control character replaced by U+FFFD, followed by an ellipsis when the input was shortened.
+    /// At most 32 Unicode scalar values (never splitting surrogate pairs), each control character, line/paragraph
+    /// separator (<c>U+2028</c>/<c>U+2029</c>), bidirectional formatting control (<c>U+202A</c>–<c>U+202E</c>,
+    /// <c>U+2066</c>–<c>U+2069</c>), or unpaired surrogate replaced by <c>U+FFFD</c>, followed by an ellipsis when
+    /// shortened.
     /// </returns>
     /// <remarks>
     /// Security: the text comes from files, command lines, and remote clients and ends up in terminals and logs.
-    /// Threat: forged
-    /// log lines (CWE-117), terminal control sequences, and a message as large as the input. Mitigation: a length cap
-    /// and U+FFFD
-    /// for each control character. Rejected: quoting as given. Residual risk: none beyond a shortened quote. Cost: one
-    /// small string.
+    /// Threat: forged log lines (CWE-117), terminal control sequences, bidirectional text spoofing, and a message as
+    /// large as the input. Mitigation: a scalar-value length cap and <c>U+FFFD</c> for each control, line/paragraph
+    /// separator, or bidi control character. Rejected: quoting as given. Residual risk: none beyond a shortened quote.
+    /// Cost: one small string.
     /// </remarks>
     internal static string Quote(ReadOnlySpan<char> text)
     {
-        int length = Math.Min(text.Length, _MaxQuotedLength);
-        Span<char> buffer = stackalloc char[_MaxQuotedLength + 1];
-        return _Sanitize(text, length, buffer);
+        Span<char> buffer = stackalloc char[(_MaxQuotedLength * 2) + 1];
+        return _Sanitize(text, _MaxQuotedLength, buffer);
     }
 
     /// <summary>
-    /// Shortens the text of a library exception (a parser failure) that a message repeats, and replaces its control
-    /// characters.
-    /// The parser text can carry names from the file, so it is bounded like any other input.
+    /// Shortens the text of a library exception (a parser failure) that a message repeats, and replaces unsafe
+    /// characters. The parser text can carry names from the file, so it is bounded like any other input.
     /// </summary>
     /// <param name="message">The exception message.</param>
-    /// <returns>At most 200 characters, each control character replaced by U+FFFD, followed by an ellipsis when
-    /// shortened.</returns>
+    /// <returns>
+    /// At most 200 Unicode scalar values, each control, line/paragraph separator, or bidi control character replaced by
+    /// <c>U+FFFD</c>, followed by an ellipsis when shortened.
+    /// </returns>
     /// <remarks>Security: as <see cref="Quote"/>; the larger cap keeps a parser explanation readable. Cost: one small
     /// string.</remarks>
     internal static string QuoteMessage(string message)
     {
-        int length = Math.Min(message.Length, _MaxQuotedMessageLength);
-        Span<char> buffer = stackalloc char[_MaxQuotedMessageLength + 1];
-        return _Sanitize(message, length, buffer);
+        Span<char> buffer = stackalloc char[(_MaxQuotedMessageLength * 2) + 1];
+        return _Sanitize(message, _MaxQuotedMessageLength, buffer);
     }
 
-    /// <summary>Copies the start of a text into a buffer, replaces control characters, and marks a cut with an
-    /// ellipsis.</summary>
+    /// <summary>Copies up to <paramref name="maxRunes"/> Unicode scalar values into <paramref name="buffer"/>,
+    /// replacing unsafe characters with <c>U+FFFD</c> and marking truncation with an ellipsis.</summary>
     /// <param name="text">The input.</param>
-    /// <param name="length">How many characters to keep; at most the length of <paramref name="text"/>.</param>
-    /// <param name="buffer">Scratch space of at least <c>length + 1</c> characters.</param>
+    /// <param name="maxRunes">Maximum Unicode scalar values to keep.</param>
+    /// <param name="buffer">Scratch space of at least <c>(maxRunes * 2) + 1</c> UTF-16 code units.</param>
     /// <returns>The sanitized, possibly shortened text.</returns>
-    private static string _Sanitize(ReadOnlySpan<char> text, int length, Span<char> buffer)
+    private static string _Sanitize(ReadOnlySpan<char> text, int maxRunes, Span<char> buffer)
     {
-        for (int index = 0; index < length; index++)
+        int written = 0;
+        int count = 0;
+        foreach (Rune rune in text.EnumerateRunes())
         {
-            buffer[index] = char.IsControl(text[index])
-                ? '�'
-                : text[index];
+            if (count == maxRunes)
+            {
+                buffer[written++] = '…';
+                break;
+            }
+
+            Rune output = _IsUnsafeQuoteRune(rune)
+                ? Rune.ReplacementChar
+                : rune;
+            written += output.EncodeToUtf16(buffer[written..]);
+            count++;
         }
 
-        if (text.Length > length)
-        {
-            buffer[length++] = '…';
-        }
+        return new string(buffer[..written]);
+    }
 
-        return new string(buffer[..length]);
+    /// <summary>Tells whether <paramref name="rune"/> must be replaced by <c>U+FFFD</c> when quoted.</summary>
+    /// <param name="rune">The scalar value to check.</param>
+    /// <returns><see langword="true"/> for controls, <c>U+2028</c>/<c>U+2029</c>, and bidi formatting
+    /// controls.</returns>
+    private static bool _IsUnsafeQuoteRune(Rune rune)
+    {
+        int value = rune.Value;
+        return Rune.IsControl(rune)
+            || value is 0x2028 or 0x2029
+            || (value >= 0x202A && value <= 0x202E)
+            || (value >= 0x2066 && value <= 0x2069);
     }
 
     #endregion

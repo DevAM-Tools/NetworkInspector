@@ -371,6 +371,79 @@ public class BaseTexts : TextSet
     /// <summary>The button to the parent folder.</summary>
     public virtual string Up => "Up one folder";
 
+    /// <summary>Why the Up button of the file browser is disabled at the top-most level.</summary>
+    public virtual string AlreadyAtTopLevel => "Already at the top level";
+
+    /// <summary>Why the Choose button of the file browser is disabled in Open mode when no file is selected.</summary>
+    public virtual string SelectFileFirst => "Select a file first";
+
+    /// <summary>Why the Save button of the file browser is disabled when the file name is empty.</summary>
+    public virtual string EnterFileNameFirst => "Enter a file name first";
+
+    /// <summary>The Windows drives view title and header switcher option.</summary>
+    public virtual string Drives => "Drives";
+
+    /// <summary>The accessible label of the header drive switcher.</summary>
+    public virtual string DriveSwitcherLabel => "Drive";
+
+    /// <summary>The path input placeholder while the drives view is shown.</summary>
+    public virtual string DrivesPlaceholder => "Drives — type a full path";
+
+    /// <summary>Shown in the drives view when zero drives are permitted.</summary>
+    public virtual string NoDrivesPermitted => "No drives are available.";
+
+    /// <summary>Non-blocking note shown when startup drive enumeration fails or times out.</summary>
+    public virtual string DrivesLoadFailed => "Drives could not be loaded; you can still browse by typing a path.";
+
+    /// <summary>Why the drive switcher is disabled when startup drive enumeration failed.</summary>
+    public virtual string DrivesUnavailable => "Drives are not available";
+
+    /// <summary>Why the Choose button is disabled while the drives view is shown.</summary>
+    public virtual string ChooseDisabledInDrivesView => "Open a drive first";
+
+    /// <summary>Why the type filter is disabled while the drives view is shown.</summary>
+    public virtual string FilterDisabledInDrivesView => "Filter applies inside a folder";
+
+    /// <summary>Status text shown beside the busy pulse while a drive or folder load is in flight.</summary>
+    public virtual string LoadingFolder => "Loading…";
+
+    /// <summary>Why the Choose button is disabled while a drive or folder load is in flight.</summary>
+    public virtual string WaitForLoadToFinish => "Wait for the current load to finish";
+
+    /// <summary>Drive kind label for a fixed local disk.</summary>
+    public virtual string DriveKindFixed => "Fixed";
+
+    /// <summary>Drive kind label for removable media.</summary>
+    public virtual string DriveKindRemovable => "Removable";
+
+    /// <summary>Drive kind label for a mapped network drive.</summary>
+    public virtual string DriveKindNetwork => "Network";
+
+    /// <summary>Drive kind label for an optical drive.</summary>
+    public virtual string DriveKindCdRom => "CD-ROM";
+
+    /// <summary>Drive kind label for a RAM disk.</summary>
+    public virtual string DriveKindRam => "RAM";
+
+    /// <summary>Drive kind label for an unknown drive type.</summary>
+    public virtual string DriveKindUnknown => "Unknown";
+
+    /// <summary>Why a file row is disabled while the file browser is in Folder mode.</summary>
+    public virtual string FileNotSelectableInFolderMode => "Only folders can be selected here";
+
+    /// <summary>Accessible label of a multi-select row checkbox.</summary>
+    /// <param name="name">The entry name.</param>
+    /// <returns>The label.</returns>
+    public virtual string SelectItem(string name) => Invariant($"Select {name}");
+
+    /// <summary>Note shown when a multi-pick into a path list added new entries and skipped existing
+    /// duplicates.</summary>
+    /// <param name="count">Number of skipped duplicates (1 or more).</param>
+    /// <returns>The note sentence.</returns>
+    public virtual string SkippedDuplicatePaths(int count) => count == 1
+        ? "1 duplicate path was already in the list and skipped."
+        : Invariant($"{DisplayFormat.Count(count)} duplicate paths were already in the list and skipped.");
+
     /// <summary>The filter entry that shows every file.</summary>
     public virtual string AllFiles => "All files";
 
@@ -411,6 +484,9 @@ public class BaseTexts : TextSet
 
     /// <summary>The button that adds an entry to a list.</summary>
     public virtual string Add => "Add";
+
+    /// <summary>Why the Add button of a list editor is disabled when the input is empty.</summary>
+    public virtual string EnterValueFirst => "Enter a value first";
 
     /// <summary>Moves a list entry up.</summary>
     public virtual string MoveUp => "Move up";
@@ -698,8 +774,17 @@ public class BaseTexts : TextSet
     /// <summary>Opens every group.</summary>
     public virtual string ExpandAll => "Expand all";
 
+    /// <summary>Why Expand all on Settings is disabled when every group is open.</summary>
+    public virtual string AllGroupsExpanded => "All groups are already expanded";
+
     /// <summary>Closes every group.</summary>
     public virtual string CollapseAll => "Collapse all";
+
+    /// <summary>Why Collapse all on Settings is disabled when every group is closed.</summary>
+    public virtual string AllGroupsCollapsed => "All groups are already collapsed";
+
+    /// <summary>Why Expand all and Collapse all on Settings are disabled when no groups are shown.</summary>
+    public virtual string NoGroupsToToggle => "No groups to expand or collapse";
 
     /// <summary>The group of the limits.</summary>
     public virtual string Limits => "Limits";
@@ -2228,6 +2313,74 @@ public class BaseTextsGerman : BaseTexts
     public override string Up => "Einen Ordner nach oben";
 
     /// <inheritdoc/>
+    public override string AlreadyAtTopLevel => "Bereits auf der obersten Ebene";
+
+    /// <inheritdoc/>
+    public override string SelectFileFirst => "Zuerst eine Datei auswählen";
+
+    /// <inheritdoc/>
+    public override string EnterFileNameFirst => "Zuerst einen Dateinamen eingeben";
+
+    /// <inheritdoc/>
+    public override string Drives => "Laufwerke";
+
+    /// <inheritdoc/>
+    public override string DriveSwitcherLabel => "Laufwerk";
+
+    /// <inheritdoc/>
+    public override string DrivesPlaceholder => "Laufwerke — vollständigen Pfad eingeben";
+
+    /// <inheritdoc/>
+    public override string NoDrivesPermitted => "Keine Laufwerke verfügbar.";
+
+    /// <inheritdoc/>
+    public override string DrivesLoadFailed => "Laufwerke konnten nicht geladen werden; Pfade können weiterhin direkt eingegeben werden.";
+
+    /// <inheritdoc/>
+    public override string DrivesUnavailable => "Laufwerke sind nicht verfügbar";
+
+    /// <inheritdoc/>
+    public override string ChooseDisabledInDrivesView => "Zuerst ein Laufwerk öffnen";
+
+    /// <inheritdoc/>
+    public override string FilterDisabledInDrivesView => "Filter gilt nur innerhalb eines Ordners";
+
+    /// <inheritdoc/>
+    public override string LoadingFolder => "Wird geladen…";
+
+    /// <inheritdoc/>
+    public override string WaitForLoadToFinish => "Auf den Abschluss des Ladevorgangs warten";
+
+    /// <inheritdoc/>
+    public override string DriveKindFixed => "Festplatte";
+
+    /// <inheritdoc/>
+    public override string DriveKindRemovable => "Wechseldatenträger";
+
+    /// <inheritdoc/>
+    public override string DriveKindNetwork => "Netzwerk";
+
+    /// <inheritdoc/>
+    public override string DriveKindCdRom => "CD-ROM";
+
+    /// <inheritdoc/>
+    public override string DriveKindRam => "RAM";
+
+    /// <inheritdoc/>
+    public override string DriveKindUnknown => "Unbekannt";
+
+    /// <inheritdoc/>
+    public override string FileNotSelectableInFolderMode => "Hier können nur Ordner ausgewählt werden";
+
+    /// <inheritdoc/>
+    public override string SelectItem(string name) => Invariant($"{name} auswählen");
+
+    /// <inheritdoc/>
+    public override string SkippedDuplicatePaths(int count) => count == 1
+        ? "1 doppelter Pfad war bereits in der Liste und wurde übersprungen."
+        : Invariant($"{DisplayFormat.Count(count)} doppelte Pfade waren bereits in der Liste und wurden übersprungen.");
+
+    /// <inheritdoc/>
     public override string AllFiles => "Alle Dateien";
 
     /// <inheritdoc/>
@@ -2265,6 +2418,9 @@ public class BaseTextsGerman : BaseTexts
 
     /// <inheritdoc/>
     public override string Add => "Hinzufügen";
+
+    /// <inheritdoc/>
+    public override string EnterValueFirst => "Zuerst einen Wert eingeben";
 
     /// <inheritdoc/>
     public override string MoveUp => "Nach oben";
@@ -2498,7 +2654,16 @@ public class BaseTextsGerman : BaseTexts
     public override string ExpandAll => "Alle aufklappen";
 
     /// <inheritdoc/>
+    public override string AllGroupsExpanded => "Alle Gruppen sind bereits aufgeklappt";
+
+    /// <inheritdoc/>
     public override string CollapseAll => "Alle zuklappen";
+
+    /// <inheritdoc/>
+    public override string AllGroupsCollapsed => "Alle Gruppen sind bereits zugeklappt";
+
+    /// <inheritdoc/>
+    public override string NoGroupsToToggle => "Keine Gruppen zum Auf- oder Zuklappen";
 
     /// <inheritdoc/>
     public override string Limits => "Grenzen";

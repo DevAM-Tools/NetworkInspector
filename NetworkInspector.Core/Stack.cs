@@ -16,10 +16,12 @@ namespace NetworkInspector.Core;
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> after <see cref="StackBuilder.Build"/> returns, all read-only members
-/// (lookups, enumeration, <see cref="BuildDiagnostics"/>, <see cref="FrameInterfaceRegistry"/>) are
-/// safe to call concurrently from any number of threads. Both <see cref="Shutdown"/> and
-/// <see cref="Dispose"/> are thread-safe, race-free, and idempotent: a shared atomic shutdown
-/// latch (<see cref="Interlocked.CompareExchange(ref int, int, int)"/>) guarantees that each protocol's
+/// (lookups, enumeration, <see cref="BuildDiagnostics"/>, <see cref="FrameInterfaceRegistry"/>) and persistent
+/// field-observer registration members (<see cref="RegisterFieldObserver(IFieldObserver, FieldWatch, FieldWatch)"/>,
+/// <see cref="RegisterFieldObserver(in ParseObserver)"/>, <see cref="RemoveFieldObserver"/>,
+/// <see cref="FieldObserverCount"/>) are safe to call concurrently from any number of threads. Both
+/// <see cref="Shutdown"/> and <see cref="Dispose"/> are thread-safe, race-free, and idempotent: a shared atomic
+/// shutdown latch (<see cref="Interlocked.CompareExchange(ref int, int, int)"/>) guarantees that each protocol's
 /// <see cref="NetworkInspector.Core.Protocols.IProtocol.OnShutdown"/> is invoked exactly once
 /// regardless of whether the caller calls <see cref="Shutdown"/> explicitly before
 /// <see cref="Dispose"/> or relies entirely on <see cref="Dispose"/> for teardown. <see cref="Dispose"/> returns only
@@ -142,6 +144,16 @@ public sealed class Stack : IStack, IDisposable
     /// <see cref="Interlocked.Exchange(ref int, int)"/>. Must remain a field.
     /// </summary>
     private volatile int _DisposedFlag;
+
+    /// <summary>
+    /// Immutable snapshot of persistent stack-level field observers. Updated via copy-on-write
+    /// <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/> so concurrent parses read one consistent array
+    /// lock-free and incur zero per-parse overhead when empty.
+    /// </summary>
+    private volatile StackObserverSnapshot _FieldObservers = StackObserverSnapshot.Empty;
+
+    /// <summary>Monotonic identifier generator for persistent stack-level observer handles.</summary>
+    private long _NextFieldObserverId;
 
     /// <summary>
     /// Highest packet id whose first parse on this stack has completed; <c>-1</c> until id 0 is parsed.
@@ -982,8 +994,7 @@ public sealed class Stack : IStack, IDisposable
         return null;
     }
 
-    /// <summary>
-    /// Resolves a <see cref="ProtocolId"/> to its concrete <see cref="ParseDelegate"/>.
+    /// <summary>Resolves a <see cref="ProtocolId"/> to its concrete <see cref="ParseDelegate"/>.
     /// Prefer <see cref="MutField.CallProtocol"/> so invalid ids return
     /// <see cref="ParseError"/> instead of skipping the invoke.
     /// <para>
@@ -1002,6 +1013,161 @@ public sealed class Stack : IStack, IDisposable
         }
         return null;
     }
+
+    #endregion
+
+    #region Persistent Field Observers
+
+    /// <summary>Immutable copy-on-write container holding paired registration IDs and observer entries.</summary>
+    /// <param name="Ids">Registration IDs aligned by index with <paramref name="Observers"/>.</param>
+    /// <param name="Observers">Registered observer entries delivered to every parse.</param>
+    private sealed record StackObserverSnapshot(long[] Ids, ParseObserver[] Observers)
+    {
+        /// <summary>Shared empty snapshot so stacks with no persistent observers allocate nothing.</summary>
+        public static readonly StackObserverSnapshot Empty = new([], []);
+
+        /// <summary>Distinct sentinel installed by <see cref="Dispose"/> so concurrent registrations cannot publish
+        /// observers onto a disposed stack.</summary>
+        public static readonly StackObserverSnapshot Disposed = new([], []);
+    }
+
+    /// <summary>Number of currently registered persistent stack-level field observers. Thread-safe: reads the volatile
+    /// copy-on-write snapshot without locking.</summary>
+    public int FieldObserverCount => _FieldObservers.Observers.Length;
+
+    /// <summary>
+    /// Registers a persistent <see cref="IFieldObserver"/> on this stack so it receives notifications on every
+    /// subsequent parse (initial parse and replay) until removed via <see cref="RemoveFieldObserver"/> or handle
+    /// disposal.
+    /// </summary>
+    /// <param name="observer">Observer to notify on every parse.</param>
+    /// <param name="watch">Fields delivered to <paramref name="observer"/>.</param>
+    /// <param name="displayText">Fields whose custom display text and gated custom representation are built in
+    /// tree-free parses; defaults to <see cref="FieldWatch.None"/>.</param>
+    /// <returns>A registration handle used to remove the observer.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The stack has been disposed.</exception>
+    public FieldObserverRegistration RegisterFieldObserver(
+        IFieldObserver observer,
+        FieldWatch watch,
+        FieldWatch displayText = default)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        ParseObserver entry = new() { Observer = observer, Watch = watch, DisplayText = displayText };
+        return RegisterFieldObserver(in entry);
+    }
+
+    /// <summary>
+    /// Registers a persistent <see cref="ParseObserver"/> on this stack so it receives notifications on every
+    /// subsequent parse (initial parse and replay) until removed via <see cref="RemoveFieldObserver"/> or handle
+    /// disposal.
+    /// </summary>
+    /// <param name="observer">Observer and watches to register; <see cref="ParseObserver.Observer"/> must not be
+    /// <see langword="null"/>.</param>
+    /// <returns>A registration handle used to remove the observer.</returns>
+    /// <exception cref="ArgumentNullException"><see cref="ParseObserver.Observer"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The stack has been disposed.</exception>
+    /// <remarks>
+    /// Thread-safe: copy-on-write compare-exchange allows concurrent registration and removal without locking the
+    /// per-packet parse path. Active parses keep the snapshot they observed at parse entry.
+    /// </remarks>
+    public FieldObserverRegistration RegisterFieldObserver(in ParseObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer.Observer, nameof(observer));
+        ObjectDisposedException.ThrowIf(_DisposedFlag != 0, this);
+
+        long id = Interlocked.Increment(ref _NextFieldObserverId);
+        while (true)
+        {
+            StackObserverSnapshot current = _FieldObservers;
+            ObjectDisposedException.ThrowIf(
+                _DisposedFlag != 0 || ReferenceEquals(current, StackObserverSnapshot.Disposed),
+                this);
+            int length = current.Ids.Length;
+            long[] nextIds = new long[length + 1];
+            ParseObserver[] nextObservers = new ParseObserver[length + 1];
+            if (length > 0)
+            {
+                Array.Copy(current.Ids, nextIds, length);
+                Array.Copy(current.Observers, nextObservers, length);
+            }
+
+            nextIds[length] = id;
+            nextObservers[length] = observer;
+            StackObserverSnapshot next = new(nextIds, nextObservers);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _FieldObservers, next, current), current))
+            {
+                return new FieldObserverRegistration(this, id);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes a persistent field observer previously registered on this stack. Removing an already-removed, default,
+    /// or foreign-stack handle is an idempotent no-op returning <see langword="false"/>. Thread-safe: lock-free
+    /// copy-on-write compare-exchange safe concurrently with registrations, parses, and disposal.
+    /// </summary>
+    /// <param name="registration">Handle returned by <see cref="RegisterFieldObserver(in ParseObserver)"/>.</param>
+    /// <returns><see langword="true"/> when the observer was removed; <see langword="false"/> when it was absent or
+    /// belonged to another stack.</returns>
+    public bool RemoveFieldObserver(FieldObserverRegistration registration)
+    {
+        if (!registration.IsValid || !ReferenceEquals(registration.Owner, this))
+        {
+            return false;
+        }
+
+        long targetId = registration.Id;
+        while (true)
+        {
+            StackObserverSnapshot current = _FieldObservers;
+            int index = Array.IndexOf(current.Ids, targetId);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            StackObserverSnapshot next;
+            int length = current.Ids.Length;
+            if (length == 1)
+            {
+                // Restore the shared empty snapshot so subsequent parses take the zero-overhead fast path.
+                next = StackObserverSnapshot.Empty;
+            }
+            else
+            {
+                long[] nextIds = new long[length - 1];
+                ParseObserver[] nextObservers = new ParseObserver[length - 1];
+                if (index > 0)
+                {
+                    Array.Copy(current.Ids, 0, nextIds, 0, index);
+                    Array.Copy(current.Observers, 0, nextObservers, 0, index);
+                }
+
+                int trailing = length - index - 1;
+                if (trailing > 0)
+                {
+                    Array.Copy(current.Ids, index + 1, nextIds, index, trailing);
+                    Array.Copy(current.Observers, index + 1, nextObservers, index, trailing);
+                }
+
+                next = new StackObserverSnapshot(nextIds, nextObservers);
+            }
+
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _FieldObservers, next, current), current))
+            {
+                return true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns the current immutable array of persistent stack-level field observers in one volatile load.
+    /// Empty when none are registered so the parse hot path pays a single length check with zero allocations.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ParseObserver[] GetFieldObserversSnapshot() => _FieldObservers.Observers;
 
     #endregion
 
@@ -1091,6 +1257,10 @@ public sealed class Stack : IStack, IDisposable
         {
             return;
         }
+
+        // Atomically install the Disposed sentinel so a disposed stack releases existing observers and rejects any
+        // concurrent RegisterFieldObserver CAS.
+        _ = Interlocked.Exchange(ref _FieldObservers, StackObserverSnapshot.Disposed);
 
         // Shutdown must not prevent resource cleanup; capture errors per CA1065.
         try

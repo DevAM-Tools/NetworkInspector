@@ -72,6 +72,18 @@ public static class SettingsManagerExtensions
             return false;
         }
 
+        ISettingsStore? store = settings is ReadOnlySettingsManagerView view
+            ? view.Store
+            : null;
+
+        // Non-filesystem stores serve external configs directly through the store hook (or fail closed when the store
+        // does not implement it) so a logical store label is never treated as a host filesystem directory.
+        if (store is not null and not FileSettingsStore)
+        {
+            return _TryLoadFromStore(store, filePath, stringSettingName, settings.Limits, typeInfo, out value,
+                out warning);
+        }
+
         // Relative paths are resolved against the settings folder, or the application folder when the manager does not
         // persist.
         // Security: the path comes from a user-editable setting and is untrusted. JsonConfigFile.TryLoad confines it to
@@ -109,6 +121,124 @@ public static class SettingsManagerExtensions
                 groupName,
                 stringSettingName,
                 error ?? "Unknown error loading external configuration file.");
+            return false;
+        }
+
+        warning = null;
+        return true;
+    }
+
+    /// <summary>Loads an external configuration JSON payload through a non-filesystem
+    /// <see cref="ISettingsStore"/>.</summary>
+    /// <typeparam name="T">Target configuration model type.</typeparam>
+    /// <param name="store">The non-filesystem persistence store.</param>
+    /// <param name="filePath">The path value from the setting.</param>
+    /// <param name="stringSettingName">Name of the setting that held <paramref name="filePath"/>.</param>
+    /// <param name="limits">Active size and JSON-depth limits of the manager.</param>
+    /// <param name="typeInfo">AOT-compatible JSON type info for <typeparamref name="T"/>.</param>
+    /// <param name="value">Deserialized value on success; otherwise <see langword="null"/>.</param>
+    /// <param name="warning">Failure diagnostic when <see langword="false"/>; <see langword="null"/> on
+    /// success.</param>
+    /// <returns><see langword="true"/> when the configuration loaded and deserialized; otherwise
+    /// <see langword="false"/>.</returns>
+    private static bool _TryLoadFromStore<T>(
+        ISettingsStore store,
+        string filePath,
+        string stringSettingName,
+        SettingsLimitValues limits,
+        JsonTypeInfo<T> typeInfo,
+        [NotNullWhen(true)] out T? value,
+        out SettingsLoadWarning? warning)
+        where T : class
+    {
+        string groupName = _DeriveGroupName(stringSettingName);
+        string label = SettingsFileAccess.SafeFileLabel(filePath);
+        SettingsStoreReadResult readResult;
+        string? storeError;
+        bool handled;
+        try
+        {
+            handled = store.TryReadExternalConfig(filePath, limits.MaxFileSize.Ceiling, out readResult, out storeError);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                Invariant($"Access denied reading '{label}'."));
+            return false;
+        }
+        catch (IOException)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                Invariant($"Failed to read '{label}'."));
+            return false;
+        }
+
+        if (!handled)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                "The configured settings store does not support loading external configuration files.");
+            return false;
+        }
+
+        if (storeError is not null)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                storeError);
+            return false;
+        }
+
+        if (readResult.Kind == SettingsStoreReadKind.NotFound)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                Invariant($"Configuration file not found: {label}"));
+            return false;
+        }
+
+        if (readResult.Kind == SettingsStoreReadKind.TooLarge)
+        {
+            value = null;
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                JsonConfigFile.ExceedsMessage(label, limits.MaxFileSize));
+            return false;
+        }
+
+        if (!JsonConfigFile.TryLoadFromBytes(
+                readResult.Bytes!, // Invariant: SettingsStoreReadKind.Found always carries non-null Bytes.
+                typeInfo,
+                label,
+                limits.MaxFileSize,
+                limits.MaxJsonDepth,
+                out value,
+                out string? parseError))
+        {
+            warning = new SettingsLoadWarning(
+                SettingsLoadWarningKind.ExternalConfigUnavailable,
+                groupName,
+                stringSettingName,
+                parseError ?? "Unknown error loading external configuration file.");
             return false;
         }
 

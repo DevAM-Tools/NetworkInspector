@@ -49,19 +49,18 @@ request.
 - English and German for the base texts; the mechanism for an application to add further languages.
 - The value types package of Network Inspector (MAC address, EUI-64, IPv4 and IPv6 address, UUID, nanosecond timestamp):
   a standalone library that the domain packages share; it is specified here because it has no spec of its own.
-- Newly specified Network Inspector domain capabilities: numeric signal-message decoding and encoding, cross-platform
+- Newly specified Network Inspector domain capabilities: numeric signal-message decoding and encoding, capture-file,
+  stream, and synthetic frame sources (`NetworkInspector.Sources`: PCAP, PCAPNG, Vector BLF, Vector ASC, compact
+  bit-sliced indexing, file-integrity guarding, and deterministic synthetic traffic), cross-platform
   live packet capture (`NetworkInspector.Sources.Live`, including `any`-interface fan-in and tapered kernel buffers) with
   its built-in plugin registration and CLI interface listing, tiered random-access frame caching with scan-resistant `2Q`
   memory retention and optional disk spill (`CachedFrameSource`), and `ni` command-line graceful two-stage stop signals
   plus standard-output frame and packet streaming (`Text` single-line summary and `JSON` line-delimited output).
-- The frame builder library (`NetworkInspector.FrameBuilder`): building valid and malformed frames of every protocol the
-  Network Inspector parsers read, reading wire frames back into layer values, and building new frames from them. Its
-  input is the caller's own values and byte spans; its output is bytes in memory; it reads no file and no network.
 
 ## Out of scope
 
 - Earlier Network Inspector domain packages and capabilities that predate this spec and have not been imported yet
-  (protocol dissectors beyond signal messages, file-based capture readers, and file exporters beyond standard-output
+  (protocol dissectors beyond signal messages, and file exporters beyond standard-output
   streaming and the `text:level=line` / `json:style=lines` modes).
 - Charts: a separate package family next to the base, planned with Network Inspector as its first user and generic from
   the start; it is not part of this spec yet.
@@ -81,7 +80,8 @@ request.
 |------|--------------|-------|--------|
 | Base | [base](requirements/base.md) | [base](tests/base.md) | Packages, identity, start, UI-free core, stability, status, no environment switches, the neutral test run |
 | Plugin | [plugin](requirements/plugin.md) | [plugin](tests/plugin.md) | Generic plugin system, kinds, metadata scan, lifecycle, Plugins page |
-| License | [license](requirements/license.md) | [license](tests/license.md) | Inventory at build, hash, marker, gate, acceptance, popup, the licenses on About |
+| License | [license](requirements/license.md) | [license](tests/license.md) | Application license gate, popup, commands, and About licenses view |
+| Licensing | [licensing](requirements/licensing.md) | [licensing](tests/licensing.md) | Standalone licensing runtime (`NetworkInspector.Licensing`), entry validation, canonical UTF-8 ordering, JSON codec, SHA-256 hash, consent stores/gate, and offline build collector (`NetworkInspector.Licensing.Build`) |
 | Command | [cmd](requirements/cmd.md) | [cmd](tests/cmd.md) | Typed commands, one pipeline, targets, errors, command log, journal and replay |
 | Agent | [agent](requirements/agent.md) | [agent](tests/agent.md) | REST, OpenAPI, MCP, command line, loopback guard, access token |
 | Message | [msg](requirements/msg.md) | [msg](tests/msg.md) | Messages with deduplication, limits, Messages page |
@@ -100,8 +100,18 @@ request.
 | Popup | [popup](requirements/popup.md) | [popup](tests/popup.md) | Page popups and their stack, widget popups, confirm, option form, file browser |
 | Widget | [widget](requirements/widget.md) | [widget](tests/widget.md) | Dashboard, widget types, arranging, detaching, frame, persistence |
 | Values | [values](requirements/values.md) | [values](tests/values.md) | Value types of network identifiers and time: forms, parsing, classification |
+| Limit | [limit](requirements/limit.md) | [limit](tests/limit.md) | Declaring, parsing, holding, and reporting trust-boundary limits; composable and ready units |
+| Setting | [setting](requirements/setting.md) | [setting](tests/setting.md) | Reusable settings library: typed settings, groups, text and JSON codecs, loader limits, sparse/merge persistence, path rules, placeholders, and profiles |
+| Field | [field](requirements/field.md) | [field](tests/field.md) | Typed field values, deferred display text, field storage, read/write tree cursors, display formatting, watches, and field observation |
+| Packet | [packet](requirements/packet.md) | [packet](tests/packet.md) | Captured frames, interface registry, frame slabs, effect stores, packets, parse options, lazy containers, and protocol-depth limits |
+| Reassembly | [reassembly](requirements/reassembly.md) | [reassembly](tests/reassembly.md) | Datagram fragment reassembly, sequence stream buffers, PDU boundary detection, resynchronization, and reassembly limits |
+| Index | [index](requirements/index.md) | [index](tests/index.md) | Compressed roaring bitmaps, live read-only bitmap views, packet presence indexing, and fluent presence queries |
+| ValueCache | [vcache](requirements/vcache.md) | [vcache](tests/vcache.md) | Columnar field-value series, capture modes, frozen snapshot handles, SIMD chunk scans, monotonic range search, and row limits |
+| Filter | [filter](requirements/filter.md) | [filter](tests/filter.md) | Compiled display filters, presence pruning, scopes, flanks, skip-parse observers, and editor completions |
+| Stack | [stack](requirements/stack.md), [stores](requirements/stack-stores.md), [protocols](requirements/stack-protocols.md) | [stack](tests/stack.md), [stores](tests/stack-stores.md), [protocols](tests/stack-protocols.md) | Protocol stack metadata, contracts, limits catalog, settings layout, link types, core primitives, chunked stores, 2Q cache, dispatch tables, parse plans, stack builder, and source-generated protocol authoring |
 | Signal Messages | [signal](requirements/signal.md) | [signal](tests/signal.md) | Signed integers, IEEE 754 signals and unsigned profiles |
-| Frame Builder | [frame](requirements/frame.md) | [frame](tests/frame.md) | Single frames, handles, sessions, header fields and malformed frames, bus carriers, decoding and rebuilding, protocol builders for parity with the parsers |
+| Frame Builder | [frame](requirements/frame.md) | [frame](tests/frame.md) | Retired planned draft (kept for trace history; a future FrameBuilder redesign starts from a fresh specification) |
+| Sources | [sources](requirements/sources.md), [pcapng](requirements/sources-pcapng.md), [blf](requirements/sources-blf.md), [asc](requirements/sources-asc.md) | [sources](tests/sources.md), [pcapng](tests/sources-pcapng.md), [blf](tests/sources-blf.md), [asc](tests/sources-asc.md) | Capture-file, stream, and synthetic frame sources (`NetworkInspector.Sources`: limits, bus wire helpers, compact index, file guard, `RandomFrameSource`, PCAP/PCAPNG, Vector BLF, Vector ASC; tiered caching in `cache.md`, live capture in `live.md`) |
 | Live Capture | [live](requirements/live.md) | [live](tests/live.md) | Live packet capture from local network interfaces, `any`-interface fan-in, overload counters, CLI interface listing |
 | CLI | [cli](requirements/cli.md) | [cli](tests/cli.md) | Two-stage stop signal and standard-output live/file streaming in `ni` (`convert`, `export`, `text:level=line`, `json:style=lines`) |
 | Frame Cache | [cache](requirements/cache.md) | [cache](tests/cache.md) | Tiered `IRandomAccessFrameSource` wrapper (`CachedFrameSource`) with `2Q` block cache and optional disk spill |

@@ -10,9 +10,9 @@ namespace NetworkInspector.Sources.Cached;
 /// disk spill).
 /// </summary>
 /// <remarks>
-/// Thread-safety: <see cref="Bind"/> and <see cref="Append"/> run on the single writer thread; <see cref="TryGet"/>,
-/// <see cref="ReadRange"/>, and all metric getters are safe to call concurrently from any thread;
-/// <see cref="IDisposable.Dispose"/>
+/// Thread-safety: <see cref="Bind"/> and <see cref="Append"/> run on the single writer thread;
+/// <see cref="TryGet(FrameId, FrameInterfaceRegistry, CancellationToken)"/>, <see cref="ReadRange"/>, and all metric
+/// getters are safe to call concurrently from any thread; <see cref="IDisposable.Dispose"/>
 /// is idempotent and drains active readers before releasing unmanaged storage handles.
 /// </remarks>
 /// <seealso cref="CachedFrameSource"/>
@@ -43,6 +43,9 @@ internal interface ICachedFrameStore : IDisposable
     /// <summary>Number of shared-cache misses served from disk in tiered mode (0 in RAM-only mode).</summary>
     long CacheMissCount { get; }
 
+    /// <summary>Number of spilled disk blocks rejected due to CRC32C corruption (0 in RAM-only mode).</summary>
+    long CorruptedBlockCount { get; }
+
     /// <summary>Binds the active <see cref="FrameInterfaceRegistry"/> when the owning source starts.</summary>
     /// <param name="registry">The non-null interface registry bound at <see cref="IFrameSource.Start"/>.</param>
     void Bind(FrameInterfaceRegistry registry);
@@ -60,7 +63,18 @@ internal interface ICachedFrameStore : IDisposable
     /// <param name="registry">Registry bound to the owning source.</param>
     /// <param name="cancellationToken">Cancellation token observed before I/O.</param>
     /// <returns>The frame if published and valid; otherwise <see langword="null"/>.</returns>
-    Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, CancellationToken cancellationToken);
+    Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, CancellationToken cancellationToken) =>
+        TryGet(id, registry, out _, cancellationToken);
+
+    /// <summary>Reads a previously appended frame by <paramref name="id"/>, reporting whether a spilled block failed
+    /// CRC32C verification.</summary>
+    /// <param name="id">Requested frame identifier.</param>
+    /// <param name="registry">Registry bound to the owning source.</param>
+    /// <param name="corrupted">Set to <see langword="true"/> when the frame's spilled block failed CRC32C integrity
+    /// verification.</param>
+    /// <param name="cancellationToken">Cancellation token observed before I/O.</param>
+    /// <returns>The frame if published and valid; otherwise <see langword="null"/>.</returns>
+    Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, out bool corrupted, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads a contiguous range of frames starting at <paramref name="first"/> into <paramref name="destination"/>,

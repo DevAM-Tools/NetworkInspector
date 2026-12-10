@@ -135,14 +135,9 @@ internal static class AppTextParser
             return AppTextChannelName.NotChannelName;
         }
 
-        // A trailing NUL counted in textLength (C-string style writers) is tolerated: drop one so it does not end up in
-        // the
+        // Trailing NUL bytes counted in textLength (C-string/padded writers) are trimmed so they do not pollute the
         // name. This product's own exporter writes no terminator, so both forms round-trip.
-        ReadOnlySpan<byte> textBytes = payload.Slice(_AppTextHeaderSize, (int)textLengthUint);
-        if (textBytes.Length > 0 && textBytes[^1] == 0)
-        {
-            textBytes = textBytes[..^1];
-        }
+        ReadOnlySpan<byte> textBytes = payload.Slice(_AppTextHeaderSize, (int)textLengthUint).TrimEnd((byte)0);
 
         // Token 1 of "Path;ClusterName;..." is the interface name, located on the bytes so the rest of the (possibly
         // long)
@@ -186,7 +181,7 @@ internal static class AppTextParser
 
         string decoded = Encoding.UTF8.GetString(token);
         nameLength = decoded.Length;
-        if (string.IsNullOrWhiteSpace(decoded) || !NameValidation.IsValidUiName(decoded))
+        if (!InterfaceTextSanitizer.IsSafeUiName(decoded))
         {
             return AppTextChannelName.Invalid;
         }

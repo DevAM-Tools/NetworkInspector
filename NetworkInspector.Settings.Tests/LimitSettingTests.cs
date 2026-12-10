@@ -524,7 +524,7 @@ internal sealed class LimitSettingTests
 
     #endregion
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-INHERIT-EXPLICIT")]
     [Arguments(false)]
     [Arguments(true)]
     public async Task ExplicitInheritedDefaultSurvivesSaveReloadAndCanBeUnset(bool merge)
@@ -889,7 +889,7 @@ internal sealed class LimitSettingTests
 
     #region Live limit against concurrent changes
 
-    [Test]
+    [Test, Property("Card", "TEST-SETTING-LIVE-HOLDER")]
     public async Task ReadersSeeOnlyValidValuesWhileApplyChangesTheLiveLimit()
     {
         using SettingsManager manager = new();

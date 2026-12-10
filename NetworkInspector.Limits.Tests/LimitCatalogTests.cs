@@ -48,7 +48,7 @@ internal sealed class LimitCatalogTests
         await Assert.That(problems[0].Message).Contains("3 times");
     }
 
-    [Test]
+    [Test, Property("Card", "TEST-LIMIT-CATALOG-SIZES")]
     public async Task EmptySingleAndDifferentKeysHaveNoProblem()
     {
         LimitDefinition[] different = [LimitTestDefinitions.Bytes(key: "demo.first"), LimitTestDefinitions.Bytes(key: "demo.second")];

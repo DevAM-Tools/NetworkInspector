@@ -178,40 +178,40 @@ internal static class AscCanXlParser
             return false;
         }
 
-        // Dispatch on the format token; busType is set only on the branch that parsed, so a failure leaves Unknown.
+        // Dispatch on the format token; busType is set only when the tail parser succeeds, so failure leaves Unknown.
         if (_TokenEquals(format, "XLFF"u8))
         {
-            if (identifier > _StandardIdMask)
+            if (identifier > _StandardIdMask || !_TryParseXlff(ref tokenizer, identifier, out frame))
             {
                 return false;
             }
 
             busType = AscBusType.CanXl;
-            return _TryParseXlff(ref tokenizer, identifier, out frame);
+            return true;
         }
 
         if (_TokenEquals(format, "CBFF"u8) || _TokenEquals(format, "CEFF"u8))
         {
             bool extended = _TokenEquals(format, "CEFF"u8);
-            if (!_IdFits(identifier, extended))
+            if (!_IdFits(identifier, extended) || !_TryParseClassic(ref tokenizer, identifier, extended, out frame))
             {
                 return false;
             }
 
             busType = AscBusType.Can;
-            return _TryParseClassic(ref tokenizer, identifier, extended, out frame);
+            return true;
         }
 
         if (_TokenEquals(format, "FBFF"u8) || _TokenEquals(format, "FEFF"u8))
         {
             bool extended = _TokenEquals(format, "FEFF"u8);
-            if (!_IdFits(identifier, extended))
+            if (!_IdFits(identifier, extended) || !_TryParseFd(ref tokenizer, identifier, extended, out frame))
             {
                 return false;
             }
 
             busType = AscBusType.CanFd;
-            return _TryParseFd(ref tokenizer, identifier, extended, out frame);
+            return true;
         }
 
         return false;

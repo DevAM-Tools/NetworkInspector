@@ -61,10 +61,16 @@
   color: var(--text);
   text-align: start;
   cursor: pointer;
+  transition: none;
 }
 
-.ni-context-entry:hover, .ni-context-entry:focus-visible {
+.ni-context-entry:hover:where(:not([aria-disabled="true"])),
+.ni-context-entry:focus-visible:where(:not([aria-disabled="true"])) {
   background: var(--hover);
+}
+
+.ni-context-entry:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-context-entry[aria-disabled="true"] {
@@ -72,9 +78,10 @@
   cursor: default;
 }
 
-/* A disabled entry keeps its resting background under the pointer and on focus, so it never looks operable;
+/* A disabled entry keeps its resting background under the pointer, press, and focus, so it never looks operable;
    keyboard focus still shows the focus ring (:focus-visible of Styles/foundation.css), and its tooltip gives the reason. */
 .ni-context-entry[aria-disabled="true"]:hover,
+.ni-context-entry[aria-disabled="true"]:active,
 .ni-context-entry[aria-disabled="true"]:focus-visible {
   background: transparent;
 }
@@ -217,15 +224,18 @@
   overflow-wrap: anywhere;
 }
 
-/* License popup: a gate layer above everything, the shell inert below it. */
+/* License popup: a gate layer above everything, the shell inert below it. On a phone (below 744 layout px) the popup fills
+   the whole window without outer margin, its header scrolls with the list, and Accept stays pinned at the bottom; from 744
+   layout px the popup fills the window less a narrow margin and the entries scroll inside .ni-license-list.
+   Sync: LicensePopup.razor (data-test license-popup, license-list) and the 744 layout px band of StyleValues (46.5rem). */
 .ni-license-layer {
   position: fixed;
   inset: 0;
   z-index: var(--layer-license);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  padding: var(--space-12);
+  padding: 0;
   background: var(--scrim);
 }
 
@@ -233,13 +243,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  width: min(var(--popup-card), 100%);
+  width: 100%;
+  height: 100%;
   max-height: 100%;
-  padding: var(--space-16);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-10);
+  min-width: 0;
+  padding: var(--space-8) var(--space-8) 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 .ni-license-popup > p {
@@ -259,17 +272,16 @@
   overflow-wrap: anywhere;
 }
 
-/* The entries (LicenseEntries without its filter: a table where its columns fit, else cards) scroll inside this region, so Accept
-   below stays in view at every height and the popup never scrolls sideways. Sync: LicensePopup.razor (data-test license-list). */
+/* On a phone the list flows inside the scrolling popup without extra borders or padding; from 744 layout px it becomes the
+   dedicated scrolling region so header and Accept stay fixed. Sync: LicensePopup.razor (data-test license-list). */
 .ni-license-list {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
-  min-height: 0;
   margin: 0;
-  padding: var(--space-8);
-  overflow-y: auto;
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-5);
+  padding: 0;
+  overflow-y: visible;
+  border: 0;
+  border-radius: 0;
   overflow-wrap: anywhere;
 }
 
@@ -280,17 +292,45 @@
   gap: var(--space-8);
 }
 
-.ni-button.ni-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-fill);
+.ni-license-popup > .ni-dialog-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--space-8) 0;
+  border-top: var(--border) solid var(--line);
+  background: var(--panel);
 }
 
-.ni-button[aria-disabled="true"] {
-  border-color: var(--line);
-  background: var(--panel3);
-  color: var(--muted);
-  cursor: default;
+@container ni-window (min-width: 46.5rem) {
+  .ni-license-layer {
+    padding: var(--space-12);
+  }
+
+  .ni-license-popup {
+    padding: var(--space-16);
+    overflow: hidden;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-10);
+    box-shadow: var(--shadow);
+  }
+
+  .ni-license-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--space-8);
+    overflow-y: auto;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-5);
+  }
+
+  .ni-license-popup > .ni-dialog-buttons {
+    position: static;
+    z-index: auto;
+    margin-top: 0;
+    padding: 0;
+    border-top: 0;
+  }
 }
 
 .ni-problem {

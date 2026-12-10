@@ -90,6 +90,9 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     /// <inheritdoc/>
     public long CacheMissCount => 0L;
 
+    /// <inheritdoc/>
+    public long CorruptedBlockCount => 0L;
+
     #endregion
 
     #region Writer path
@@ -106,7 +109,7 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     {
         if (_CacheFailure is not null)
         {
-            throw new InvalidOperationException(_CacheFailure.Message, _CacheFailure);
+            throw _CreateCappedException(_CacheFailure);
         }
     }
 
@@ -116,7 +119,7 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     {
         if (_CacheFailure is not null)
         {
-            throw new InvalidOperationException(_CacheFailure.Message, _CacheFailure);
+            throw _CreateCappedException(_CacheFailure);
         }
 
         if (!frame.Id.IsValid)
@@ -145,6 +148,11 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
             // frames.
             Frame[] chunk = frames.GetOrAllocateChunk(chunkIdx, _NewFrameChunk);
             bool[] validChunk = valid.GetOrAllocateChunk(chunkIdx, _NewValidChunk);
+            if (Volatile.Read(ref validChunk[slotIdx]))
+            {
+                throw new InvalidOperationException(
+                    Invariant($"Frame ID {frame.Id.Value} is already present in the cache."));
+            }
 
             // Invariant: store the non-atomic Frame struct before release-writing validChunk[slotIdx] = true so
             // concurrent
@@ -167,16 +175,28 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
         }
     }
 
+    /// <summary>Creates a fresh <see cref="InvalidOperationException"/> preserving the original inner cause without
+    /// double-wrapping.</summary>
+    private static InvalidOperationException _CreateCappedException(Exception failure) =>
+        failure is InvalidOperationException inv
+            ? new InvalidOperationException(inv.Message, inv.InnerException)
+            : new InvalidOperationException(failure.Message, failure);
+
     #endregion
 
     #region Reader path
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Frame? TryGet(FrameId id, FrameInterfaceRegistry registry, CancellationToken cancellationToken)
+    public Frame? TryGet(
+        FrameId id,
+        FrameInterfaceRegistry registry,
+        out bool corrupted,
+        CancellationToken cancellationToken)
     {
         _ = registry;
         _ = cancellationToken;
+        corrupted = false;
         if (!id.IsValid)
         {
             return null;

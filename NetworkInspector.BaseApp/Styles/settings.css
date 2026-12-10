@@ -36,6 +36,17 @@
   background: none;
   color: var(--muted);
   cursor: pointer;
+  transition: none;
+}
+
+.ni-tab:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ni-tab:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
+  color: var(--text);
 }
 
 .ni-tab[aria-selected="true"] {
@@ -113,6 +124,15 @@
   color: var(--text);
   text-align: start;
   cursor: pointer;
+  transition: none;
+}
+
+.ni-settings-group-head:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+.ni-settings-group-head:active:where(:not([aria-disabled="true"])) {
+  background: var(--active);
 }
 
 .ni-settings-group-head[aria-expanded="true"] {
@@ -307,11 +327,6 @@
 .ni-apply-bar [aria-disabled="true"] {
   color: var(--muted);
   cursor: default;
-}
-
-.ni-button-primary {
-  background: var(--accent);
-  color: var(--on-fill);
 }
 
 .ni-token {

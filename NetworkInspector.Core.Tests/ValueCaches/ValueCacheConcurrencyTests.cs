@@ -203,6 +203,7 @@ internal sealed class ValueCacheConcurrencyTests
     /// </summary>
     [Test]
     [NotInParallel]
+    [Property("Card", "TEST-VCACHE-ENGINE-CONCURRENT")]
     public async Task RecordAllFields_ConcurrentWrongTypeLookup_NeverReturnsASeries()
     {
         using SettingsManager settingsManager = new();

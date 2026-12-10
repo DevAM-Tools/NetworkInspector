@@ -119,10 +119,10 @@ internal sealed class BoundSliceProbeProtocol : IProtocol
     {
         // The same check a stateful nested protocol makes before it records an effect: the bytes must be locatable in
         // the
-        // packet's buffers. The buffer index sits in bits 31..24 of the key.
-        bool isSlice = parentField.TryGetEffectLayerKey(data, out int key);
+        // packet's buffers. The buffer index sits in bits 63..56 of the key.
+        bool isSlice = parentField.TryGetEffectLayerKey(data, out ulong key);
         int bufferIndex = isSlice
-            ? (key >>> 24) & 0xFF
+            ? (int)((key >> 56) & 0xFFUL)
             : -1;
         _Observations.Enqueue(new Observation(data.ToArray(), isSlice, bufferIndex));
 

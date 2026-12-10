@@ -81,20 +81,20 @@ internal sealed class TcpStreamTests
     }
 
     [Test]
-    public async Task Validate_LayoutBeyondIntMax_Throws()
+    public async Task Validate_LayoutBeyondMaxCount_Throws()
     {
-        TcpStreamOptions tooManySegments = new() { StreamCount = 1, SegmentsPerStream = int.MaxValue };
-        TcpStreamOptions tooManyStreams = new() { StreamCount = 2, SegmentsPerStream = int.MaxValue / 2 };
+        TcpStreamOptions tooManySegments = new() { StreamCount = 1, SegmentsPerStream = ArrayIndexIdRange.MaxCount };
+        TcpStreamOptions tooManyStreams = new() { StreamCount = 2, SegmentsPerStream = ArrayIndexIdRange.MaxCount / 2 };
         TcpStreamOptions edge = new()
         {
             StreamCount = 1,
-            SegmentsPerStream = int.MaxValue - 7,
+            SegmentsPerStream = ArrayIndexIdRange.MaxCount - 7,
         };
 
         await Assert.That(tooManySegments.Validate).Throws<ArgumentOutOfRangeException>();
         await Assert.That(tooManyStreams.Validate).Throws<ArgumentOutOfRangeException>();
         edge.Validate();
-        await Assert.That(new TcpStreamLayout(edge).TotalFrameCount).IsEqualTo(int.MaxValue);
+        await Assert.That(new TcpStreamLayout(edge).TotalFrameCount).IsEqualTo(ArrayIndexIdRange.MaxCount);
     }
 
     [Test]

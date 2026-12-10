@@ -345,6 +345,7 @@ public sealed class DetailsPanelTests : JourneyTest
         // Jobs: the failed job's panel shows the failure reason, below the list.
         await ListPageJourneys.OpenAsync(Page, sample, "jobs");
         await failedJob.ClickAsync();
+        await Assertions.Expect(failedJob).ToHaveAttributeAsync("aria-selected", "true");
         await Page.Keyboard.PressAsync("Enter");
         await _ExpectOpenAsync(Page);
         await Assertions.Expect(_Field(Page, "failure")).ToContainTextAsync("The failing demo job failed after three steps, as it was asked to.");
@@ -353,9 +354,16 @@ public sealed class DetailsPanelTests : JourneyTest
         // Commands: the refused call's panel shows its full parameters, below the list.
         // The entry shows the call's name and outcome; its parameters show in the panel.
         await ListPageJourneys.OpenAsync(Page, sample, "commands");
-        await Page.Locator(".ni-list-row[data-state='ready']")
+        ILocator refusedRow = Page.Locator(".ni-list-row[data-state='ready']")
             .Filter(new() { Has = Page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^sample\\.counter\\.add$") }) })
-            .Filter(new() { Has = Page.Locator(".ni-entry-state", new() { HasTextRegex = new Regex("^refused$") }) }).ClickAsync();
+            .Filter(new() { Has = Page.Locator(".ni-entry-state", new() { HasTextRegex = new Regex("^refused$") }) });
+        await refusedRow.ClickAsync();
+        if (await refusedRow.GetAttributeAsync("aria-selected") != "true")
+        {
+            await refusedRow.ClickAsync();
+        }
+
+        await Assertions.Expect(refusedRow).ToHaveAttributeAsync("aria-selected", "true");
         await Page.Keyboard.PressAsync("Enter");
         await _ExpectOpenAsync(Page);
         await Assertions.Expect(_Field(Page, "parameters")).ToContainTextAsync(amount);
@@ -429,7 +437,9 @@ public sealed class DetailsPanelTests : JourneyTest
         // first.
         await Page.Locator(".ni-list").First.FocusAsync();
         await Page.Keyboard.PressAsync("Home");
-        await Assertions.Expect(_Row(Page, "note 10")).ToBeInViewportAsync();
+        await Assertions.Expect(Page.Locator(".ni-list").First).ToHaveAttributeAsync("data-anchor", "0");
+        await Assertions.Expect(Page.Locator(".ni-list").First).ToHaveAttributeAsync("data-offset", "0");
+        await Assertions.Expect(_Row(Page, "note 10")).ToBeInViewportAsync(new() { Ratio = 1 });
         await _Row(Page, "note 10").ClickAsync();
         await Page.Keyboard.PressAsync("Enter");
         await _ExpectOpenAsync(Page);

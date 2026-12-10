@@ -12,7 +12,7 @@
     }
     <div class="ni-dialog-buttons">
         <button type="button" class="ni-button" data-test="form-cancel" @onclick="OnCancelRequestedAsync">@_T.Cancel</button>
-        <button type="button" class="ni-button ni-primary" data-test="form-ok" aria-disabled="@(_Blocked is null ? null : "true")"
-                data-tip="@_Blocked" @onclick="_OkAsync">@_T.Ok</button>
+        <button type="button" class="ni-button ni-button-primary" data-test="form-ok" aria-disabled="@(_Blocked is null ? null : "true")"
+                aria-description="@_Blocked" data-tip="@_Blocked" @onclick="_OkAsync">@_T.Ok</button>
     </div>
 </div>

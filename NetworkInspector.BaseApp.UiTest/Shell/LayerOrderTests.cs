@@ -162,7 +162,7 @@ public sealed class LayerOrderTests : JourneyTest
         await Assertions.Expect(Page.Locator("[data-popover='layer-probe']")).ToHaveCountAsync(0);
 
         // On Counter: the context menu, then a page popup, then the close question over both.
-        await OpenInteractiveAsync(Page, new Uri(sample.Root, "counter").AbsoluteUri);
+        await Shells.Entry(Page, "counter").ClickAsync();
         await Shells.ExpectShownAsync(Page, "counter");
         ILocator panel = Page.Locator("[data-test=counter-panel]");
         await panel.ClickAsync(new() { Button = MouseButton.Right, Position = new() { X = 24, Y = 24 } });

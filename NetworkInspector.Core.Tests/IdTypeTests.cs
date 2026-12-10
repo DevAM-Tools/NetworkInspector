@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Core.Tests;
@@ -535,6 +535,7 @@ internal sealed class IdTypeTests
     }
 
     [Test]
+    [Property("Card", "TEST-STACK-IDS-FAMILY")]
     public async Task PacketId_OperatorsAndFormatting()
     {
         PacketId a = new(100);

@@ -27,7 +27,8 @@
     <EmbeddedResource Include="Styles/*.css" LogicalName="NetworkInspector.BaseApp.Styles.%(Filename)%(Extension)" />
     <!-- Every Lucide 1.73.0 drawing by name, read once by Icons at the first lookup (Sync: Icons._ResourceName). -->
     <EmbeddedResource Include="Components/Shared/Icons/lucide-1.73.0.json" LogicalName="NetworkInspector.BaseApp.Icons.lucide-1.73.0.json" />
-    <None Include="Licenses/*.txt" />
+    <!-- Pack the bundled font and icon license files alongside the font and icon assets inside the NuGet package. -->
+    <None Include="Licenses/*.txt" Pack="true" PackagePath="Licenses/" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.BaseApp.Core\NetworkInspector.BaseApp.Core.csproj" />

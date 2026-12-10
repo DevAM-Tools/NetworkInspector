@@ -191,6 +191,8 @@ internal sealed class AssetsGraph
             {
                 dependencies.Add(dependency.Name);
             }
+
+            dependencies.Sort(StringComparer.Ordinal);
         }
 
         // Location: a package folder relative to a root, or a project path relative to the restored project's folder.

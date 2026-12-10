@@ -86,7 +86,7 @@ public sealed partial class Http2Protocol
         limitHit = false;
         PacketId packetId = parentField.Packet.Id;
         if (!TcpProtocol.TryGetCurrentStream(packetId, out uint stream, out bool forward, out bool isReplay)
-            || !parentField.TryGetEffectLayerKey(data, out int layerKey))
+            || !parentField.TryGetEffectLayerKey(data, out ulong layerKey))
         {
             return null;
         }

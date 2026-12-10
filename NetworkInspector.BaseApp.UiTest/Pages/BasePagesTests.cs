@@ -434,7 +434,7 @@ public sealed class BaseLanguagesTests : JourneyTest
     /// limit names, descriptions), which the requirement leaves to the settings and limits packages.</summary>
     private const string _Texts = "() => { const out = []; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
         + " while (walk.nextNode()) { const t = walk.currentNode.nodeValue.trim(); const p = walk.currentNode.parentElement;"
-        + " if (t && p && !p.closest('.ni-settings-group-title, .ni-field-label, .ni-field-description')"
+        + " if (t && p && !p.closest('.ni-settings-group-title, .ni-field-label, .ni-field-description, .ni-license-name')"
         + " && p.checkVisibility({ checkVisibilityCSS: true })) { out.push(t); } } return out; }";
 
     [Test, Property("Card", "TEST-I18N-BASE-LANGUAGES")]

@@ -83,6 +83,9 @@ internal sealed class FilterParser
     /// </summary>
     private int _Depth;
 
+    /// <summary>Peak nesting level reached during this parse.</summary>
+    private int _MaxDepth;
+
     /// <summary>Terms parsed so far, checked against <see cref="MaxTermCount"/>.</summary>
     private int _TermCount;
 
@@ -157,12 +160,12 @@ internal sealed class FilterParser
         if (current.Kind != TokenKind.Eof)
         {
             return _Failure(FilterError.Syntax(
-                Invariant($"Unexpected '{current.Text}' after a complete expression"),
+                Invariant($"Unexpected '{FilterError.Quote(current.Text)}' after a complete expression"),
                 current.Position,
                 current.Length));
         }
 
-        return new FilterProgram(_Source, node, _Features);
+        return new FilterProgram(_Source, node, _Features, _MaxDepth, _TermCount);
     }
 
     /// <summary>
@@ -326,7 +329,7 @@ internal sealed class FilterParser
                 return FilterError.Syntax(
                     token.Kind == TokenKind.Eof
                         ? "Unexpected end of expression"
-                        : Invariant($"Unexpected '{token.Text}'"),
+                        : Invariant($"Unexpected '{FilterError.Quote(token.Text)}'"),
                     token.Position,
                     token.Length);
         }
@@ -413,7 +416,9 @@ internal sealed class FilterParser
                 if (stringOp == StringOp.Matches && !FilterBinder.TryBuildRegex(pattern.Text, _RegexTimeout, out regex))
                 {
                     return FilterError.InvalidValue(
-                        Invariant($"Invalid regular expression '{pattern.Text}'"), pattern.Position, pattern.Length);
+                        Invariant($"Invalid regular expression '{FilterError.Quote(pattern.Text)}'"),
+                        pattern.Position,
+                        pattern.Length);
                 }
                 return FilterResult.Ok<FilterNode>(
                     new StringPredicateNode(
@@ -716,7 +721,7 @@ internal sealed class FilterParser
 
             if (_Current.Kind != TokenKind.Colon)
             {
-                return _Expected(Invariant($"':' after '{argName}'"));
+                return _Expected(Invariant($"':' after '{FilterError.Quote(argName)}'"));
             }
             _Advance();
 
@@ -781,13 +786,26 @@ internal sealed class FilterParser
                     {
                         return gate;
                     }
+
+                    // A 'when:' gate must be stateless; nested flank(...) calls inside 'when:' are refused with a
+                    // positioned SyntaxError covering the offending nested flank span.
+                    if (_FindFlank(gateNode) is { } nestedFlank)
+                    {
+                        return FilterError.Syntax(
+                            "Nested 'flank(...)' is not allowed inside a 'when:' gate",
+                            nestedFlank.Position,
+                            nestedFlank.Length);
+                    }
+
                     when = gateNode;
                     break;
                 }
 
                 default:
                     return FilterError.Syntax(
-                        Invariant($"Unknown flank argument '{argName}'"), argToken.Position, argToken.Length);
+                        Invariant($"Unknown flank argument '{FilterError.Quote(argName)}'"),
+                        argToken.Position,
+                        argToken.Length);
             }
         }
 
@@ -839,6 +857,20 @@ internal sealed class FilterParser
             flankToken.Position,
             close.End - flankToken.Position));
     }
+
+    /// <summary>Finds the first nested <see cref="FlankNode"/> anywhere inside <paramref name="node"/>, or
+    /// <see langword="null"/> when the predicate is stateless.</summary>
+    /// <param name="node">The AST subtree to walk; recursion depth is bounded by <c>filter.nesting</c>.</param>
+    /// <returns>The first encountered <see cref="FlankNode"/>, or <see langword="null"/>.</returns>
+    private static FlankNode? _FindFlank(FilterNode node) => node switch
+    {
+        FlankNode flank => flank,
+        NotNode not => _FindFlank(not.Operand),
+        LogicalNode logical => _FindFlank(logical.Left)
+            ?? _FindFlank(logical.Right),
+        ScopeNode scope => _FindFlank(scope.Body),
+        _ => null,
+    };
 
     /// <summary>Parses a <c>from:</c> / <c>to:</c> endpoint: an optional comparison operator (default <c>==</c>) and a
     /// literal.</summary>
@@ -907,7 +939,7 @@ internal sealed class FilterParser
             return FilterError.Syntax(
                 token.Kind == TokenKind.Eof
                     ? "Unexpected end of expression — a literal value is required here"
-                    : Invariant($"Expected a literal value but found '{token.Text}'"),
+                    : Invariant($"Expected a literal value but found '{FilterError.Quote(token.Text)}'"),
                 token.Position,
                 token.Length);
         }
@@ -931,7 +963,7 @@ internal sealed class FilterParser
         if (token.Kind != TokenKind.Integer)
         {
             return FilterError.Syntax(
-                Invariant($"Expected a non-negative integer but found '{token.Text}'"),
+                Invariant($"Expected a non-negative integer but found '{FilterError.Quote(token.Text)}'"),
                 token.Position,
                 token.Length);
         }
@@ -945,8 +977,9 @@ internal sealed class FilterParser
         // occurrence limit "occurrence + 1" and slice widths — without overflow.
         if (!value.TryGetAsU64(out ulong raw) || raw > (ulong)ArrayIndexIdRange.MaxValue)
         {
+            string maxText = ArrayIndexIdRange.MaxValue.ToString(CultureInfo.InvariantCulture);
             return FilterError.InvalidValue(
-                Invariant($"Index '{token.Text}' is out of range (maximum {ArrayIndexIdRange.MaxValue.ToString(CultureInfo.InvariantCulture)})"),
+                Invariant($"Index '{FilterError.Quote(token.Text)}' is out of range (maximum {maxText})"),
                 token.Position,
                 token.Length);
         }
@@ -988,6 +1021,10 @@ internal sealed class FilterParser
         }
 
         _Depth++;
+        if (_Depth > _MaxDepth)
+        {
+            _MaxDepth = _Depth;
+        }
         failure = null;
         return true;
     }
@@ -1049,7 +1086,7 @@ internal sealed class FilterParser
         return FilterError.Syntax(
             token.Kind == TokenKind.Eof
                 ? Invariant($"Unexpected end of expression — expected {what}")
-                : Invariant($"Expected {what} but found '{token.Text}'"),
+                : Invariant($"Expected {what} but found '{FilterError.Quote(token.Text)}'"),
             token.Position,
             token.Length);
     }

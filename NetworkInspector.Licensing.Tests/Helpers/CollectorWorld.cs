@@ -3,23 +3,28 @@
 
 namespace NetworkInspector.Licensing.Tests.Helpers;
 
+/// <summary>One shared framework argument (<c>name=version</c>) for <see cref="CollectorWorld"/>.</summary>
+/// <param name="Name">The framework name.</param>
+/// <param name="Version">The framework band.</param>
+internal readonly record struct RuntimeFrameworkArg(string Name, string Version);
+
 /// <summary>The result of one in-process collection.</summary>
-/// <param name="ExitCode">0 written, 1 errors.</param>
+/// <param name="ExitCode">0 written, 1 errors, 2 usage.</param>
 /// <param name="Errors">The error lines.</param>
 /// <param name="Inventory">The written inventory, or <see langword="null"/>.</param>
 internal sealed record CollectorRun(int ExitCode, string Errors, LicenseInventory? Inventory);
 
 /// <summary>
-/// A synthetic build world in a temporary folder for <see cref="LicenseCollector.Run"/>: an assets file, package
-/// folders with
-/// nuspecs, the facts files, assets, and overrides. Not thread-safe; one per test.
+/// A synthetic build world in a temporary folder for <see cref="LicenseBuildCli.Run"/>: an assets file, package
+/// folders with nuspecs, the facts files, assets, and overrides. Not thread-safe; one per test.
 /// </summary>
 internal sealed class CollectorWorld : IDisposable
 {
     #region State
 
     /// <summary>One library of the synthetic target.</summary>
-    private sealed record Library(string Name, string Version, bool IsProject, string[] Dependencies, string[] Files);
+    private sealed record Library(string Name, string Version, bool IsProject, string[] Dependencies, string[] Files,
+        string? PackagePathOverride);
 
     /// <summary>The libraries of the target.</summary>
     private readonly List<Library> _Libraries = [];
@@ -43,6 +48,7 @@ internal sealed class CollectorWorld : IDisposable
         _ = Directory.CreateDirectory(Path.Join(Root, "packages"));
         _ = Directory.CreateDirectory(Path.Join(Root, "app"));
         SelfLine = "self\t" + ProjectPath("App") + "\tExample.App\t1.0.0\tMIT\t\tCopyright (c) Example\t";
+        TextsFolder = Texts;
     }
 
     /// <summary>The world's folder.</summary>
@@ -50,6 +56,18 @@ internal sealed class CollectorWorld : IDisposable
 
     /// <summary>The package root.</summary>
     internal string Packages => Path.Join(Root, "packages");
+
+    /// <summary>Optional package root override passed to <c>--packages</c>.</summary>
+    internal string? PackagesRootOverride { get; set; }
+
+    /// <summary>Optional path passed to <c>--package-inputs</c>.</summary>
+    internal string? PackageInputsFile { get; set; }
+
+    /// <summary>Optional path passed to <c>--notices-out</c>.</summary>
+    internal string? NoticesOutputFile { get; set; }
+
+    /// <summary>Standard texts folder passed to <c>--texts</c>.</summary>
+    internal string TextsFolder { get; set; }
 
     /// <summary>The self facts line (8 columns); tests may replace it.</summary>
     internal string SelfLine { get; set; }
@@ -78,16 +96,20 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="metadataXml">The nuspec elements inside metadata.</param>
     /// <param name="dependencies">The ids it depends on.</param>
     /// <param name="files">Its runtime files; default one dll; empty ships nothing.</param>
+    /// <param name="packagePathOverride">Optional custom <c>libraries[key].path</c> value in assets JSON.</param>
+    /// <param name="rawNuspecXml">Optional full nuspec XML replacing the generated wrapper.</param>
     /// <returns>This world.</returns>
     internal CollectorWorld Package(string name, string version, string metadataXml, string[]? dependencies = null,
-        string[]? files = null)
+        string[]? files = null, string? packagePathOverride = null, string? rawNuspecXml = null)
     {
-        _Libraries.Add(new Library(name, version, false, dependencies ?? [], files ?? ["lib/net10.0/" + name + ".dll"]));
+        _Libraries.Add(new Library(name, version, false, dependencies ?? [],
+            files ?? ["lib/net10.0/" + name + ".dll"], packagePathOverride));
         string folder = PackageFolder(name, version);
         _ = Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Join(folder, name.ToLowerInvariant() + ".nuspec"),
-            "<?xml version=\"1.0\"?><package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><id>" + name
-            + "</id><version>" + version + "</version>" + metadataXml + "</metadata></package>");
+        string xml = rawNuspecXml ?? (
+            "<?xml version=\"1.0\"?><package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><id>"
+            + name + "</id><version>" + version + "</version>" + metadataXml + "</metadata></package>");
+        File.WriteAllText(Path.Join(folder, name.ToLowerInvariant() + ".nuspec"), xml);
         return this;
     }
 
@@ -102,12 +124,11 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="name">The name.</param>
     /// <param name="dependencies">The ids it depends on.</param>
     /// <param name="factsLine">The facts columns after the path (Name, Version, License, LicenseFile, Holder, Link);
-    /// <see langword="null"/>
-    /// for none.</param>
+    /// <see langword="null"/> for none.</param>
     /// <returns>This world.</returns>
     internal CollectorWorld Project(string name, string[]? dependencies = null, string? factsLine = "default")
     {
-        _Libraries.Add(new Library(name, "1.0.0", true, dependencies ?? [], []));
+        _Libraries.Add(new Library(name, "1.0.0", true, dependencies ?? [], [], null));
         if (factsLine is not null)
         {
             string columns = factsLine == "default"
@@ -170,12 +191,12 @@ internal sealed class CollectorWorld : IDisposable
     /// <summary>The output file of a run.</summary>
     internal string Output => Path.Join(Root, "obj", "NetworkInspector.Licenses.json");
 
-    /// <summary>Writes the inputs and runs the collector in process.</summary>
+    /// <summary>Writes the inputs and runs the collector through the public CLI entry point.</summary>
     /// <param name="kind">The self kind.</param>
     /// <param name="frameworks">The runtime frameworks.</param>
     /// <returns>The exit code, the error text, and the inventory when written.</returns>
     internal CollectorRun Run(LicenseEntryKind kind = LicenseEntryKind.Application,
-        params RuntimeFramework[] frameworks)
+        params RuntimeFrameworkArg[] frameworks)
     {
         string assets = Path.Join(Root, "app", "project.assets.json");
         File.WriteAllText(assets, _AssetsJson());
@@ -191,10 +212,40 @@ internal sealed class CollectorWorld : IDisposable
             File.WriteAllText(overrides, OverridesJson);
         }
 
-        CollectOptions options = new(assets, "net10.0", null, Packages, kind, self, projects, assetList, overrides, Texts,
-            frameworks, Output);
+        List<string> args =
+        [
+            "collect",
+            "--assets", assets,
+            "--tfm", "net10.0",
+            "--packages", PackagesRootOverride ?? Packages,
+            "--kind", kind.ToString(),
+            "--self", self,
+            "--projects", projects,
+            "--assets-list", assetList,
+            "--overrides", overrides,
+            "--texts", TextsFolder,
+            "--out", Output,
+        ];
+        if (PackageInputsFile is not null)
+        {
+            args.Add("--package-inputs");
+            args.Add(PackageInputsFile);
+        }
+
+        if (NoticesOutputFile is not null)
+        {
+            args.Add("--notices-out");
+            args.Add(NoticesOutputFile);
+        }
+
+        foreach (RuntimeFrameworkArg framework in frameworks)
+        {
+            args.Add("--framework");
+            args.Add(framework.Name + "=" + framework.Version);
+        }
+
         using StringWriter errors = new();
-        int exit = LicenseCollector.Run(options, errors);
+        int exit = LicenseBuildCli.Run([.. args], errors);
         LicenseInventory? inventory = null;
         if (exit == 0)
         {
@@ -242,7 +293,8 @@ internal sealed class CollectorWorld : IDisposable
                 : new System.Text.Json.Nodes.JsonObject
                 {
                     ["type"] = "package",
-                    ["path"] = library.Name.ToLowerInvariant() + "/" + library.Version.ToLowerInvariant(),
+                    ["path"] = library.PackagePathOverride
+                        ?? (library.Name.ToLowerInvariant() + "/" + library.Version.ToLowerInvariant()),
                 };
         }
 

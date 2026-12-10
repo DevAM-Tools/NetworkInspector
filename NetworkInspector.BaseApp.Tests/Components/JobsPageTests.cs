@@ -761,8 +761,8 @@ public sealed class JobsPageNarrowTests
     #endregion
 }
 
-/// <summary>The job texts of the Jobs page under <c>jobs.textLength</c>: the cut (<see cref="JobsPage.CutLength"/>,
-/// <see cref="JobsPage.TextsOf"/>), the cache (<see cref="JobTextCache"/>), and the entry, copy line, and details that show the cut.</summary>
+/// <summary>The job texts of the Jobs page under <c>jobs.textLength</c>: the bound (<see cref="JobsPage.TextsOf"/>),
+/// the cache (<see cref="JobTextCache"/>), and the entry, copy line, and details that show the cut.</summary>
 /// <remarks>Host effect: Contained (in-process values, no browser).</remarks>
 public sealed class JobsPageTextTests
 {
@@ -786,26 +786,23 @@ public sealed class JobsPageTextTests
     [Arguments(0, 0)]
     [Arguments(100, 100)]
     [Arguments(101, 100)]
-    public async Task TheShownLengthIsTheTextWithinTheLimitElseTheLimit(int characters, int shown) =>
-        await Assert.That(JobsPage.CutLength(new string('a', characters), 100)).IsEqualTo(shown);
-
-    [Test]
-    public async Task TheShownLengthKeepsAPairWhole()
+    public async Task TheShownLengthIsTheTextWithinTheLimitElseTheLimit(int characters, int shown)
     {
-        int split = JobsPage.CutLength(new string('a', 99) + "😀", 100);
-        int whole = JobsPage.CutLength(new string('a', 98) + "😀" + "b", 100);
-        int first = JobsPage.CutLength("😀", 1);
+        JobTexts texts = JobsPage.TextsOf(_Reporting(1, new string('a', characters)), 100, _En);
 
-        await Assert.That(split).IsEqualTo(99);
-        await Assert.That(whole).IsEqualTo(100);
-        await Assert.That(first).IsEqualTo(0);
+        await Assert.That(texts.Status!.Length).IsEqualTo(shown);
     }
 
     [Test]
-    public async Task TheShownLengthRefusesNullAndALimitBelowOne()
+    public async Task TheShownTextCountsScalarValuesAndKeepsSurrogatePairsWhole()
     {
-        await Assert.That(() => JobsPage.CutLength(null!, 100)).Throws<ArgumentNullException>();
-        await Assert.That(() => JobsPage.CutLength("a", 0)).Throws<ArgumentOutOfRangeException>();
+        JobTexts at100 = JobsPage.TextsOf(_Reporting(1, new string('a', 99) + "😀" + "b"), 100, _En);
+        JobTexts single = JobsPage.TextsOf(_Reporting(2, "😀"), 1, _En);
+
+        await Assert.That(at100.Status).IsEqualTo(new string('a', 99) + "😀");
+        await Assert.That(at100.StatusMark).IsEqualTo("shortened · 100 of 101 characters kept · jobs.textLength");
+        await Assert.That(single.Status).IsEqualTo("😀");
+        await Assert.That(single.StatusMark).IsNull();
     }
 
     [Test]

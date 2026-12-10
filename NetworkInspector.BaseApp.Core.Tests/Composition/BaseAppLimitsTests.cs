@@ -6,7 +6,7 @@ namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 /// <summary>The limit catalog of a base application.</summary>
 internal sealed class BaseAppLimitsTests
 {
-    /// <summary>The 38 keys of the base limits register, in catalog order.</summary>
+    /// <summary>The 41 keys of the base limits register, in catalog order.</summary>
     private static readonly string[] _Keys =
     [
         "plugins.metadataSize", "plugins.callTimeout", "plugins.startTimeout", "plugins.stopTimeout", "plugins.abandonedCalls",
@@ -14,12 +14,12 @@ internal sealed class BaseAppLimitsTests
         "commands.journalFiles", "commands.journalLineSize", "messages.entries", "messages.textSize", "log.fileSize", "log.files",
         "agent.requestSize", "agent.requestTime", "agent.connections", "agent.connectionWait", "agent.pageRows", "agent.pageDataSize",
         "agent.clientsListed", "access.startLinkLifetime", "ui.popupsOpen", "ui.widgets", "ui.copyRows", "ui.clipboardReadSize",
-        "ui.fileListEntries", "ui.stateFileSize", "ui.listReadsParallel", "ui.layoutImportSize", "ui.filterPatternSize", "licenses.inventorySize",
-        "jobs.textLength", "jobs.endedKept", "jobs.stopWait",
+        "ui.fileListEntries", "ui.fileListTimeout", "ui.stateFileSize", "ui.listReadsParallel", "ui.layoutImportSize", "ui.filterPatternSize", "licenses.inventorySize",
+        "jobs.maxActive", "jobs.maxQueued", "jobs.endedKept", "jobs.stopWait", "jobs.textLength",
     ];
 
     [Test, Property("Card", "TEST-BASE-LIMITS-CATALOG")]
-    public async Task CatalogHoldsTheThirtyEightBaseKeysWithFiniteDefaults()
+    public async Task CatalogHoldsTheFortyOneBaseKeysWithFiniteDefaults()
     {
         IReadOnlyList<LimitDefinition> all = BaseAppLimits.All;
 

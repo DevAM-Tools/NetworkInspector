@@ -7,8 +7,4 @@
     <!-- The package lists no dependency: formatting uses string.Create with the invariant culture. -->
     <ReferenceInvariantStringHelper>false</ReferenceInvariantStringHelper>
   </PropertyGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="NetworkInspector.Licensing.Tests" />
-  </ItemGroup>
 </Project>

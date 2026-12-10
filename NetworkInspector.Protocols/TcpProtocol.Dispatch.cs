@@ -172,7 +172,7 @@ public sealed partial class TcpProtocol
         int totalConsumed,
         in ParseContext context,
         in TcpAnalysisResult analysis,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         // Publish the ports for the application protocols called from here, on the first parse and on a replay alike:
@@ -208,7 +208,7 @@ public sealed partial class TcpProtocol
         int totalConsumed,
         in ParseContext context,
         in TcpAnalysisResult analysis,
-        int layerKey,
+        ulong layerKey,
         bool isReplay)
     {
         if (isReplay)
@@ -833,7 +833,7 @@ public sealed partial class TcpProtocol
         ReadOnlyMemory<byte> payload,
         int totalConsumed,
         in ParseContext context,
-        int layerKey)
+        ulong layerKey)
     {
         // No recorded effect (the first parse threw before recording): degrade to the stateless low-then-high port
         // dispatch.

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Settings;
@@ -36,6 +36,24 @@ public static class SettingsManagerFactory
     #region Creating a manager for an application
 
     /// <summary>
+    /// Creates a <see cref="SettingsManager"/> backed by a pluggable <see cref="ISettingsStore"/>.
+    /// </summary>
+    /// <param name="store">The persistence backend (for example <see cref="FileSettingsStore"/> or
+    /// <see cref="MemorySettingsStore"/>).</param>
+    /// <param name="limits">
+    /// The values of the limits of <see cref="SettingsLimits"/>; omit (<see langword="null"/>) for the secure defaults
+    /// (<see cref="SettingsLimitValues.Default"/>).
+    /// </param>
+    /// <returns>A new <see cref="SettingsManager"/> wired to <paramref name="store"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="store"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="limits"/> is outside the range of its
+    /// definition.</exception>
+    public static SettingsManager Create(
+        ISettingsStore store,
+        SettingsLimitValues? limits = null) =>
+        new(store, limits ?? SettingsLimitValues.Default);
+
+    /// <summary>
     /// Creates a <see cref="SettingsManager"/> whose storage path is resolved from
     /// an optional explicit base directory and an optional profile name.
     /// </summary>
@@ -70,6 +88,31 @@ public static class SettingsManagerFactory
         SettingsLimitValues? limits = null)
     {
         string storagePath = ResolvePath(layout, settingsPath, profileName);
+        return new SettingsManager(storagePath, layout, limits ?? SettingsLimitValues.Default);
+    }
+
+    /// <summary>
+    /// Creates a <see cref="SettingsManager"/> for the application-scoped settings folder
+    /// (<c>&lt;base&gt;/application</c>).
+    /// </summary>
+    /// <param name="layout">The file names and the application folder name of the application.</param>
+    /// <param name="settingsPath">
+    /// Explicit base directory for settings storage. Pass <see langword="null"/> to use the platform default.
+    /// </param>
+    /// <param name="limits">
+    /// The values of the limits of <see cref="SettingsLimits"/>; omit (<see langword="null"/>) for the secure defaults
+    /// (<see cref="SettingsLimitValues.Default"/>).
+    /// </param>
+    /// <returns>A new <see cref="SettingsManager"/> targeting <c>&lt;base&gt;/application</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="limits"/> is outside the range of its
+    /// definition.</exception>
+    public static SettingsManager CreateApplication(
+        SettingsStorageLayout layout,
+        string? settingsPath = null,
+        SettingsLimitValues? limits = null)
+    {
+        string storagePath = ResolveApplicationPath(layout, settingsPath);
         return new SettingsManager(storagePath, layout, limits ?? SettingsLimitValues.Default);
     }
 

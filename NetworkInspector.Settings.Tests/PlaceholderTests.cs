@@ -14,6 +14,7 @@ public sealed class PlaceholderTests
             : "/" + string.Join('/', segments);
 
     [Test, Property("Card", "TEST-SETTINGS-PLACEHOLDER")]
+    [Property("Card", "TEST-SETTING-PLACEHOLDER")]
     public async Task SupportedFactoriesAndRegistrarRoundTripPlaceholdersAndRefuseInvalidOnes()
     {
         // All 12 supported Setting factories accept and expose Placeholder.

@@ -99,6 +99,14 @@ internal interface IPcapNative
     /// microsecond precision.</returns>
     bool TryEnableNanoPrecision(nint handle);
 
+    /// <summary>Confirms whether an activated handle actually delivers nanosecond timestamps
+    /// (<c>pcap_get_tstamp_precision</c>), falling back to <paramref name="requestedNano"/> when absent.</summary>
+    /// <param name="handle">Activated capture handle.</param>
+    /// <param name="requestedNano">Result of <see cref="TryEnableNanoPrecision"/> prior to activation.</param>
+    /// <returns><see langword="true"/> when nanosecond precision is active; <see langword="false"/> for
+    /// microsecond precision.</returns>
+    bool IsNanoPrecisionActive(nint handle, bool requestedNano);
+
     /// <summary>Configures non-blocking packet read mode (<c>pcap_setnonblock</c>) when exported by the host
     /// runtime.</summary>
     /// <param name="handle">Activated capture handle.</param>
