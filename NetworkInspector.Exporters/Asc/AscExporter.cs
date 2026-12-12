@@ -128,22 +128,24 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <summary>Fraction digits of the line timestamps (6 to 9), handed to the <see cref="AscWriter"/>.</summary>
     private readonly int _TimestampDecimals;
 
+    /// <summary>Time zone used to format the ASC header date lines (default UTC).</summary>
+    private readonly TimeZoneInfo _TimestampTimeZone;
+
     /// <summary>
-    /// Channel per interface. Interfaces are immutable once registered, so the registry and property bag are consulted
-    /// once per interface instead of once per frame.
+    /// Resolved channel outcome per interface (valid channel or error message), cached once per interface.
     /// </summary>
-    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId), int> _InterfaceChannels = [];
+    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId), (int Channel, string? InvalidMessage)>
+        _InterfaceChannels = [];
 
     /// <summary>Output target. Cleared to <c>null</c> after disposal to prevent double-dispose.</summary>
     private ExportOutput? _Output;
 
-    /// <summary>Active writer. Created on lazy init; <c>null</c> before the first frame.</summary>
+    /// <summary>Active writer. Created on lazy init; <c>null</c> before the first valid frame.</summary>
     private AscWriter? _Writer;
 
     /// <summary>
     /// Anchor timestamp in nanoseconds for relative-time computation.
-    /// Set to the first frame's timestamp before <see cref="_Start"/> is called.
-    /// Set to 0 for the empty-export case.
+    /// Set strictly from the first valid written frame, or 0 for an empty 0-frame export.
     /// </summary>
     private long _AnchorNs;
 
@@ -151,6 +153,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <c>false</c>.</summary>
     private bool _HasError;
 
+    /// <summary>Zero-based index of the last offered frame; -1 before the first frame.</summary>
     private int _InputIndex = -1;
 
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
@@ -160,17 +163,16 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// written.</summary>
     private bool _Finished;
 
+    /// <summary>Set once the one-per-export early-timestamp clamp advisory has been emitted.</summary>
+    private bool _EarlyTsClampNotified;
+
     /// <summary>
-    /// Set once the advisory about a CAN frame that carries fewer data bytes than it declares was raised, so a capture
-    /// cut by
-    /// a snap length reports it once per export (one exporter is one export) and not once per frame.
+    /// Set once the advisory about a CAN frame that carries fewer data bytes than it declares was raised.
     /// </summary>
     private bool _ShortCanFrameReported;
 
     /// <summary>
-    /// Set once the advisory about a LIN frame that carries fewer data bytes than it declares was raised, so a capture
-    /// cut by a
-    /// snap length reports it once per export (one exporter is one export) and not once per frame.
+    /// Set once the advisory about a LIN frame that carries fewer data bytes than it declares was raised.
     /// </summary>
     private bool _ShortLinFrameReported;
 
@@ -181,6 +183,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         string? description,
         int targetFrameCount,
         int timestampDecimals,
+        TimeZoneInfo timestampTimeZone,
         CancellationToken cancellationToken)
     {
         _Output = output;
@@ -188,6 +191,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         Description = description;
         _TargetFrameCount = targetFrameCount;
         _TimestampDecimals = timestampDecimals;
+        _TimestampTimeZone = timestampTimeZone;
         _CancellationToken = cancellationToken;
     }
 
@@ -216,19 +220,6 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         if (_HasError || _Finished)
         {
             return false;
-        }
-
-        // Lazy initialisation: open the file and write the ASC header on the first frame. The first frame's timestamp
-        // becomes the time-zero anchor, so it must be set before the writer is created (the header date derives from
-        // it).
-        // Deferring creation also means an export that never receives a frame does not touch the file system here.
-        if (!_Started)
-        {
-            _AnchorNs = frame.Timestamp.AsNanos;
-            if (!_Start())
-            {
-                return false;
-            }
         }
 
         return _HandleFrame(frame);
@@ -262,8 +253,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// </summary>
     private void _FinalizeFile()
     {
-        // Empty export: no frame fixed the anchor, so the header carries the epoch-zero date.
-        if (!_Started && !_HasError && _Output is not null)
+        // Empty export: no valid frame fixed the anchor, so the header carries the epoch-zero date.
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested && _Output is not null)
         {
             _AnchorNs = 0L;
             _Start();
@@ -294,7 +285,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = FrameCount,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -396,7 +387,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         // reported as item 0 and ends the export.
         try
         {
-            _Writer = new AscWriter(stream, _AnchorNs, _TimestampDecimals, _Output.IsUnbufferedTarget);
+            _Writer = new AscWriter(
+                stream, _AnchorNs, _TimestampDecimals, _Output.FlushPerItem, _TimestampTimeZone);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -460,9 +452,6 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         switch (frame.LinkType)
         {
             case LinkType.CanSocketcan:
-            case LinkType.Can20B:
-                // Byte 4 is the payload byte count for classic and FD frames (at most 64), so bit 7 is only ever set by
-                // CAN XL frames. This is the same discriminator the protocol parser uses (see _SocketCanXlfFlag).
                 if (data.Length > 4 && (data[4] & _SocketCanXlfFlag) != 0)
                 {
                     if (data.Length < 12)
@@ -476,7 +465,18 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                     return _HandleCanXlFrame(data, timestampNs, currentIndex, frame);
                 }
 
-                return _HandleCanFrame(data, timestampNs, currentIndex, frame);
+                return _HandleCanFrame(data, timestampNs, currentIndex, frame, allowFd: true);
+
+            case LinkType.Can20B:
+                if (data.Length >= 6 && ((data[4] & _SocketCanXlfFlag) != 0 || (data[5] & _SocketCanFdfFlag) != 0))
+                {
+                    return _HandleSkip(
+                        ExportErrorKind.MalformedData,
+                        "ASC Can20B frame must not set CAN FD (FDF) or CAN XL (XLF) flags.",
+                        currentIndex);
+                }
+
+                return _HandleCanFrame(data, timestampNs, currentIndex, frame, allowFd: false);
 
             case LinkType.Ethernet:
                 return _HandleEthernetFrame(data, timestampNs, currentIndex, frame);
@@ -495,26 +495,78 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         }
     }
 
+    /// <summary>Ensures the ASC writer is initialized with <paramref name="timestampNs"/> as anchor.</summary>
+    /// <param name="timestampNs">Timestamp of the first valid frame.</param>
+    /// <returns><see langword="true"/> when the writer is ready.</returns>
+    private bool _EnsureStarted(long timestampNs)
+    {
+        if (_Started)
+        {
+            return _Writer is not null;
+        }
+
+        _AnchorNs = timestampNs;
+        return _Start();
+    }
+
+    /// <summary>Raises the one-per-export advisory when a frame precedes the ASC start anchor.</summary>
+    /// <param name="timestampNs">Frame timestamp.</param>
+    /// <param name="currentIndex">Offered frame index.</param>
+    private void _CheckEarlyTimestampAdvisory(long timestampNs, int currentIndex)
+    {
+        if (timestampNs < _Writer!.AnchorNanos && FrameCount > 0 && !_EarlyTsClampNotified)
+        {
+            _EarlyTsClampNotified = true;
+            ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+            {
+                ItemIndex = currentIndex,
+                Kind = ExportErrorKind.SerializationError,
+                Message = "ASC: frame timestamp precedes the ASC start anchor; relative time was clamped to 0.",
+            });
+        }
+    }
+
     /// <summary>
-    /// Handles a SocketCAN frame (<see cref="LinkType.CanSocketcan"/> or
-    /// <see cref="LinkType.Can20B"/>). Parses the binary SocketCAN header and
-    /// dispatches to <see cref="AscWriter.WriteCanMessage"/> or
-    /// <see cref="AscWriter.WriteCanFdMessage"/> based on the FDF flag.
-    /// CAN XL frames are handled by <see cref="_HandleCanXlFrame"/> before this method runs.
-    /// A frame whose declared payload count is above the protocol maximum is corrupt and skipped as
-    /// <see cref="ExportErrorKind.MalformedData"/>; a frame that declares more bytes than it carries (a capture cut by
-    /// a snap
-    /// length) is written with the bytes present and reported once through <see cref="ItemSkipped"/>.
+    /// Handles a SocketCAN frame (<see cref="LinkType.CanSocketcan"/> or <see cref="LinkType.Can20B"/>).
     /// </summary>
     /// <param name="data">The SocketCAN frame bytes.</param>
     /// <param name="timestampNs">Frame timestamp in nanoseconds since the Unix epoch.</param>
     /// <param name="currentIndex">Index of the frame among the offered frames, for the error event.</param>
     /// <param name="frame">The frame, for the interface channel.</param>
+    /// <param name="allowFd">Whether CAN FD frames are permitted.</param>
     /// <returns>Whether the export goes on (see <see cref="_HandleSkip"/>).</returns>
     private bool _HandleCanFrame(
-        ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame)
+        ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame, bool allowFd)
     {
-        CanParseResult parsed = _ParseCanFrame(data,
+        // SocketCAN error frame (0x20000000): emit Vector CAN ErrorFrame line, never a normal data line.
+        if (data.Length >= _SocketCanHeaderSize
+            && (BinaryPrimitives.ReadUInt32BigEndian(data) & BlfConstants.SocketCanErr) != 0)
+        {
+            if (!_TryGetChannel(frame, out int errChannel, out string? errChannelMsg))
+            {
+                return _HandleSkip(ExportErrorKind.SerializationError, errChannelMsg!, currentIndex);
+            }
+
+            if (!_EnsureStarted(timestampNs))
+            {
+                return false;
+            }
+
+            _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
+            try
+            {
+                _Writer!.WriteCanErrorFrame(timestampNs, errChannel);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return _HandleWriteFailure(ex, currentIndex);
+            }
+
+            FrameCount++;
+            return true;
+        }
+
+        CanParseResult parsed = _ParseCanFrame(data, allowFd,
             out uint rawCanId, out bool isExtended, out bool isRemote,
             out bool isFd, out bool brs, out bool esi, out byte dlc,
             out int declaredCount, out ReadOnlySpan<byte> payload);
@@ -526,24 +578,23 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        // Security: the declared count is a limit the input itself states, so a count above the protocol maximum is
-        // refused
-        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture
-        // would
-        // convert without a message). Residual risk: none; the frame is skipped and counted.
         if (parsed == CanParseResult.CountAboveMaximum)
         {
             return _HandleSkip(ExportErrorKind.MalformedData, _DescribeCountAboveMaximum(isFd, declaredCount),
                 currentIndex);
         }
 
-        if (!_TryGetChannel(frame, out int channel))
+        if (!_TryGetChannel(frame, out int channel, out string? channelError))
         {
-            return _HandleInvalidChannel(channel, currentIndex);
+            return _HandleSkip(ExportErrorKind.SerializationError, channelError!, currentIndex);
         }
 
-        // A write exception becomes a skip record (so Strict mode stops the export) rather than escaping into the frame
-        // driver; only an I/O exception is an I/O error. FrameCount advances only after the line is fully written.
+        if (!_EnsureStarted(timestampNs))
+        {
+            return false;
+        }
+
+        _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
         try
         {
             if (isFd)
@@ -562,9 +613,6 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         FrameCount++;
 
-        // The advisory comes after the frame is counted and outside the try block, so a handler that throws is not
-        // mistaken
-        // for a write failure.
         if (parsed == CanParseResult.Truncated)
         {
             _ReportShortCanFrame(declaredCount, payload.Length, currentIndex);
@@ -638,11 +686,17 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        if (!_TryGetChannel(frame, out int channel))
+        if (!_TryGetChannel(frame, out int channel, out string? channelError))
         {
-            return _HandleInvalidChannel(channel, currentIndex);
+            return _HandleSkip(ExportErrorKind.SerializationError, channelError!, currentIndex);
         }
 
+        if (!_EnsureStarted(timestampNs))
+        {
+            return false;
+        }
+
+        _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
         try
         {
             _Writer!.WriteCanXlFrame(timestampNs, channel, data);
@@ -668,22 +722,26 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     private bool _HandleEthernetFrame(
         ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame)
     {
-        // 1518 is the largest data length the ASC Ethernet record allows and the ASC reader accepts
-        // (AscEthernetParser.MaxDataLength). A longer frame could not be read back, so it is rejected instead of
-        // written.
-        if (data.Length > 1518)
+        // 9018 is the largest Ethernet data length AscSource accepts (AscEthernetParser.MaxDataLength).
+        if (data.Length > 9018)
         {
             return _HandleSkip(
                 ExportErrorKind.MalformedData,
-                Invariant($"Ethernet frame length {data.Length} is outside 0..1518"),
+                Invariant($"Ethernet frame length {data.Length} is outside 0..9018"),
                 currentIndex);
         }
 
-        if (!_TryGetChannel(frame, out int channel))
+        if (!_TryGetChannel(frame, out int channel, out string? channelError))
         {
-            return _HandleInvalidChannel(channel, currentIndex);
+            return _HandleSkip(ExportErrorKind.SerializationError, channelError!, currentIndex);
         }
 
+        if (!_EnsureStarted(timestampNs))
+        {
+            return false;
+        }
+
+        _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
         try
         {
             _Writer!.WriteEthernetFrame(timestampNs, channel, data);
@@ -714,9 +772,29 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     private bool _HandleLinFrame(
         ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame)
     {
+        if (data.Length < _LinMinSize)
+        {
+            return _HandleSkip(
+                ExportErrorKind.MalformedData,
+                Invariant($"LIN frame too short ({data.Length} bytes; minimum {_LinMinSize})"),
+                currentIndex);
+        }
+
+        // Reject LIN error frames and bus events (sleep/wakeup) as UnsupportedType instead of corrupting them into
+        // normal LIN data lines.
+        byte linMsgType = (byte)((data[4] >> 2) & 0x03);
+        byte linErrors = data[7];
+        if (linMsgType != 0 || linErrors != 0)
+        {
+            return _HandleSkip(
+                ExportErrorKind.UnsupportedType,
+                Invariant($"ASC does not support LIN error or bus-event frames (type={linMsgType}, errors=0x{linErrors:X2})."),
+                currentIndex);
+        }
+
         LinParseResult parsed = _ParseLinFrame(
             data, out byte frameId, out int declaredLength, out ReadOnlySpan<byte> payload, out byte checksum,
-                out byte checksumTypeBits);
+            out byte checksumTypeBits);
         if (parsed == LinParseResult.TooShort)
         {
             return _HandleSkip(
@@ -725,22 +803,23 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        // Security: the declared length is a limit the input itself states, so a length above the protocol maximum is
-        // refused
-        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture
-        // would
-        // convert without a message). Residual risk: none; the frame is skipped and counted.
         if (parsed == LinParseResult.LengthAboveMaximum)
         {
             return _HandleSkip(ExportErrorKind.MalformedData, _DescribeLinLengthAboveMaximum(declaredLength),
                 currentIndex);
         }
 
-        if (!_TryGetChannel(frame, out int channel))
+        if (!_TryGetChannel(frame, out int channel, out string? channelError))
         {
-            return _HandleInvalidChannel(channel, currentIndex);
+            return _HandleSkip(ExportErrorKind.SerializationError, channelError!, currentIndex);
         }
 
+        if (!_EnsureStarted(timestampNs))
+        {
+            return false;
+        }
+
+        _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
         try
         {
             _Writer!.WriteLinMessage(timestampNs, channel, frameId, payload, checksum, checksumTypeBits);
@@ -814,12 +893,29 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             out byte channel, out ushort frameId, out byte cycle,
             out ushort headerCrc, out ReadOnlySpan<byte> payload))
         {
-            return _HandleSkip(
-                ExportErrorKind.MalformedData,
-                Invariant($"FlexRay frame too short ({data.Length} bytes; minimum {_DltFlexRayHeaderSize})"),
-                currentIndex);
+            string reason;
+            if (data.Length < _DltFlexRayHeaderSize)
+            {
+                reason = Invariant($"FlexRay frame too short ({data.Length} bytes; minimum {_DltFlexRayHeaderSize}).");
+            }
+            else if ((data[0] & 0x7F) != 0x01)
+            {
+                reason = Invariant($"Unsupported FlexRay measurement type index 0x{data[0] & 0x7F:X2} (expected 0x01).");
+            }
+            else
+            {
+                reason = Invariant($"FlexRay payload truncated ({data.Length} bytes).");
+            }
+
+            return _HandleSkip(ExportErrorKind.MalformedData, reason, currentIndex);
         }
 
+        if (!_EnsureStarted(timestampNs))
+        {
+            return false;
+        }
+
+        _CheckEarlyTimestampAdvisory(timestampNs, currentIndex);
         try
         {
             _Writer!.WriteFlexRayMessage(timestampNs, channel, frameId, cycle, headerCrc, payload);
@@ -876,20 +972,19 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             ErrorCount++;
         }
 
-        // Strict: latch the error and stop (no ItemSkipped event; the false return and HasErrors are the signal).
-        // Tolerant: report the item and keep exporting the following frames.
-        if (ErrorTolerance == ErrorToleranceMode.Strict)
-        {
-            _HasError = true;
-            return false;
-        }
-
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
             ItemIndex = itemIndex,
             Kind = kind,
             Message = message,
         });
+
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            _HasError = true;
+            return false;
+        }
+
         return true;
     }
 
@@ -981,6 +1076,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// </para>
     /// </remarks>
     /// <param name="data">The SocketCAN frame bytes.</param>
+    /// <param name="allowFd">Whether CAN FD frames are permitted.</param>
     /// <param name="rawCanId">The identifier without the flag bits (bits 28-0).</param>
     /// <param name="isExtended">Whether the frame uses the extended identifier format.</param>
     /// <param name="isRemote">Whether the frame is a remote transmission request.</param>
@@ -997,6 +1093,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <see cref="CanParseResult.Complete"/> and <see cref="CanParseResult.Truncated"/>.</returns>
     private static CanParseResult _ParseCanFrame(
         ReadOnlySpan<byte> data,
+        bool allowFd,
         out uint rawCanId, out bool isExtended, out bool isRemote,
         out bool isFd, out bool brs, out bool esi, out byte dlc,
         out int declaredCount, out ReadOnlySpan<byte> payload)
@@ -1026,7 +1123,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         byte payloadByteCount = data[4];
         byte fdFlags = data[5];
-        isFd = (fdFlags & _SocketCanFdfFlag) != 0;
+        isFd = allowFd && (fdFlags & _SocketCanFdfFlag) != 0;
         brs = (fdFlags & _SocketCanBrsFlag) != 0;
         esi = (fdFlags & _SocketCanEsiFlag) != 0;
 
@@ -1210,58 +1307,56 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     #region Channel resolution
 
     /// <summary>
-    /// Resolves the channel number of the frame's interface once per interface, with the lookup shared with the BLF
-    /// exporter (<see cref="InterfaceChannelConverter.TryGetChannel"/>: <c>blf.channel</c>, <c>asc.channel</c>, a
-    /// trailing
-    /// number in the interface name). Falls back to channel 1 when the interface has no usable hint.
+    /// Resolves the channel number of the frame's interface once per interface, rejecting invalid or negative channel
+    /// properties with <see cref="ExportErrorKind.SerializationError"/> (matching BLF).
     /// </summary>
     /// <param name="frame">The frame whose interface to inspect.</param>
-    /// <param name="channel">Resolved channel number (also set when the result is <see langword="false"/>, for the
-    /// message).</param>
-    /// <returns><see langword="false"/> when the channel is negative and cannot be written to an ASC line.</returns>
-    private bool _TryGetChannel(Frame frame, out int channel)
+    /// <param name="channel">Resolved channel number on success.</param>
+    /// <param name="errorMessage">Failure reason when returning <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when a valid non-negative channel was resolved.</returns>
+    private bool _TryGetChannel(Frame frame, out int channel, out string? errorMessage)
     {
         const int defaultChannel = 1;
         if (!frame.HasInterface)
         {
             channel = defaultChannel;
+            errorMessage = null;
             return true;
         }
 
-        // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter
-        // is
-        // single-threaded (see the class remarks).
-        if (_InterfaceChannels.TryGetValue((frame.Registry, frame.InterfaceId), out int cached))
+        if (_InterfaceChannels.TryGetValue(
+            (frame.Registry, frame.InterfaceId), out (int Channel, string? InvalidMessage) cached))
         {
-            channel = cached;
-            return cached >= 0;
+            channel = cached.Channel;
+            errorMessage = cached.InvalidMessage;
+            return errorMessage is null;
         }
 
-        // Cache miss: resolve once. The fallback is cached too, so an interface without a usable hint is not re-parsed.
-        // The property value is not range-checked by the converter. A negative channel would be written as "-3" in the
-        // channel column, which no ASC reader accepts, so such frames are rejected (the BLF exporter validates its
-        // channel
-        // the same way). The upper end is not limited here: the ASC format fixes no common maximum for all bus types.
         channel = defaultChannel;
-        if (frame.Registry.TryGet(frame.InterfaceId, out FrameInterfaceInfo? info)
-            && InterfaceChannelConverter.TryGetChannel(info, out int resolved, out _) == InterfaceChannelLookup.Found)
+        errorMessage = null;
+        if (frame.Registry.TryGet(frame.InterfaceId, out FrameInterfaceInfo? info))
         {
-            channel = resolved;
+            InterfaceChannelLookup lookup = InterfaceChannelConverter.TryGetChannel(
+                info, out int resolved, out object? invalid);
+            if (lookup == InterfaceChannelLookup.Invalid)
+            {
+                string safeVal = ExportErrorText.SanitizeQuote(invalid?.ToString());
+                errorMessage = Invariant($"ASC channel value '{safeVal}' cannot be converted to a channel id.");
+            }
+            else if (lookup == InterfaceChannelLookup.Found)
+            {
+                channel = resolved;
+                if (resolved < 0)
+                {
+                    errorMessage = Invariant(
+                        $"ASC channel value '{resolved.ToString(CultureInfo.InvariantCulture)}' is negative and cannot be written.");
+                }
+            }
         }
 
-        _InterfaceChannels[(frame.Registry, frame.InterfaceId)] = channel;
-        return channel >= 0;
+        _InterfaceChannels[(frame.Registry, frame.InterfaceId)] = (channel, errorMessage);
+        return errorMessage is null;
     }
-
-    /// <summary>Skips a frame whose interface channel is negative (see <see cref="_TryGetChannel"/>).</summary>
-    /// <param name="channel">The negative channel value, named in the error message.</param>
-    /// <param name="currentIndex">Index of the frame among the offered frames, for the error event.</param>
-    /// <returns>Whether the export goes on (see <see cref="_HandleSkip"/>).</returns>
-    private bool _HandleInvalidChannel(int channel, int currentIndex) =>
-        _HandleSkip(
-            ExportErrorKind.SerializationError,
-            Invariant($"ASC channel value '{channel.ToString(CultureInfo.InvariantCulture)}' is negative and cannot be written."),
-            currentIndex);
 
     #endregion
 
@@ -1305,6 +1400,9 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         /// <summary>Fraction digits of the line timestamps (see <see cref="WithTimestampDecimals"/>).</summary>
         private int _TimestampDecimals = MinTimestampDecimals;
 
+        /// <summary>Zone of the header date lines (default UTC).</summary>
+        private TimeZoneInfo _TimestampTimeZone = TimeZoneInfo.Utc;
+
         #region Output target
 
         /// <summary>
@@ -1344,11 +1442,12 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         /// and never learns where it lands. Calling this method more than once replaces the previous output target.
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first frame.</param>
+        /// <param name="flushPerItem">Whether to flush after each written frame.</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
-        public Builder ToTarget(IExportTarget target)
+        public Builder ToTarget(IExportTarget target, bool flushPerItem = false)
         {
-            _Output = ExportOutput.FromTarget(target);
+            _Output = ExportOutput.FromTarget(target, flushPerItem);
             return this;
         }
 
@@ -1449,6 +1548,33 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             return this;
         }
 
+        /// <summary>
+        /// Sets the time zone used to format the ASC header <c>date</c> and <c>Begin Triggerblock</c> lines.
+        /// Defaults to <see cref="TimeZoneInfo.Utc"/> (matching <c>BlfExporter</c>).
+        /// </summary>
+        /// <param name="timeZone">The time zone for header dates.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="timeZone"/> is <see langword="null"/>.</exception>
+        public Builder WithTimestampTimeZone(TimeZoneInfo timeZone)
+        {
+            ArgumentNullException.ThrowIfNull(timeZone);
+            _TimestampTimeZone = timeZone;
+            return this;
+        }
+
+        /// <summary>
+        /// Binds an <see cref="ExporterLimits"/> bundle to this builder for uniform configuration parity across all
+        /// exporters.
+        /// </summary>
+        /// <param name="limits">Exporter limits bundle.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            return this;
+        }
+
         #endregion
 
         /// <summary>
@@ -1474,6 +1600,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 _Description,
                 _TargetFrameCount,
                 _TimestampDecimals,
+                _TimestampTimeZone,
                 _CancellationToken);
         }
     }

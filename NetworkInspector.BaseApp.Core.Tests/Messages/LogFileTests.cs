@@ -208,6 +208,44 @@ internal sealed class LogFileTests
         await Assert.That(log.Enabled).IsFalse();
     }
 
+    [Test]
+    public async Task ConcurrentReEnableCannotReviveBrokenLogWriter()
+    {
+        using TempFolder folder = new();
+        using ManualResetEventSlim failed = new(false);
+        int failCount = 0;
+        LogFile log = _Open(folder.Path, openFile: static _ => new FailingStream());
+        log.Failed += message =>
+        {
+            _ = message;
+            _ = Interlocked.Increment(ref failCount);
+            failed.Set();
+        };
+
+        using CancellationTokenSource stop = new();
+        Task enabler = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                log.Enabled = true;
+            }
+        });
+
+        log.Write(_Time, "Info", "S", "trigger-failure");
+        bool notified = await Task.Run(() => failed.Wait(TimeSpan.FromSeconds(10)));
+        bool flushedAfterFailure = log.TryWriteNow(_Time, "Info", "S", "after-failure", TimeSpan.FromSeconds(5));
+        bool enabledAfterFailure = log.Enabled;
+        await stop.CancelAsync();
+        await enabler.WaitAsync(TimeSpan.FromSeconds(5));
+        await log.DisposeAsync();
+
+        await Assert.That(notified).IsTrue();
+        await Assert.That(failCount).IsEqualTo(1);
+        await Assert.That(enabledAfterFailure).IsFalse();
+        await Assert.That(flushedAfterFailure).IsFalse();
+        await Assert.That(log.Enabled).IsFalse();
+    }
+
     #endregion
 
     #region Synchronous write

@@ -75,6 +75,59 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
         await Assert.That(still).IsEqualTo(3);
     }
 
+    [Test, Property("Card", "TEST-WIDGET-ARRANGE")]
+    public async Task CanceledDividerDragRestoresSharesAndLogsNoResize()
+    {
+        await using UiSample sample = await Shells.StartAcceptedAsync();
+        await Page.SetViewportSizeAsync(1920, 1080);
+        await DashboardJourneys.OpenAsync(Page, sample);
+
+        string[] sharesBefore = await _SharesAsync(Page, DashboardJourneys.A, DashboardJourneys.B);
+        ILocator divider = Page.Locator(Invariant($".ni-divider[data-left='{DashboardJourneys.A}']"));
+        LocatorBoundingBoxResult box = (await divider.BoundingBoxAsync())!;
+
+        // Start a real divider drag, move past SPLIT_START to mutate --share, then cancel the pointer.
+        _ = await Page.EvaluateAsync("""
+            ([leftId, startX, startY]) => {
+              const divider = document.querySelector(`.ni-divider[data-left='${leftId}']`);
+              const init = { bubbles: true, cancelable: true, button: 0, pointerId: 7, clientX: startX, clientY: startY };
+              divider.dispatchEvent(new PointerEvent("pointerdown", init));
+              divider.dispatchEvent(new PointerEvent("pointermove", { ...init, clientX: startX + 80 }));
+              divider.dispatchEvent(new PointerEvent("pointercancel", { ...init, clientX: startX + 80 }));
+            }
+            """, new object[]
+            {
+                DashboardJourneys.A.ToString(CultureInfo.InvariantCulture),
+                (double)(box.X + (box.Width / 2)),
+                (double)(box.Y + (box.Height / 2)),
+            });
+
+        string[] sharesAfterCancel = await _SharesAsync(Page, DashboardJourneys.A, DashboardJourneys.B);
+        (_, int resizesAfterCancel) = await _CountAsync(sample);
+
+        // A subsequent completed resize still reaches the command log.
+        await divider.FocusAsync();
+        await Page.Keyboard.PressAsync("ArrowRight");
+        _ = await Page.WaitForFunctionAsync("([id, before]) => getComputedStyle(document.querySelector(`.ni-widget[data-widget-id='${id}']`)).getPropertyValue('--share').trim() !== before",
+            new object[] { DashboardJourneys.A.ToString(CultureInfo.InvariantCulture), sharesBefore[0] });
+        (_, int resizesAfterKeyboard) = await _CountAsync(sample);
+
+        await Assert.That(sharesAfterCancel).IsEquivalentTo(sharesBefore, CollectionOrdering.Matching);
+        await Assert.That(resizesAfterCancel).IsEqualTo(0);
+        await Assert.That(resizesAfterKeyboard).IsEqualTo(1);
+    }
+
+    /// <summary>The CSS <c>--share</c> custom property of two frames.</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="left">The left widget.</param>
+    /// <param name="right">The right widget.</param>
+    /// <returns>The two share strings.</returns>
+    private static Task<string[]> _SharesAsync(IPage page, long left, long right) =>
+        page.EvaluateAsync<string[]>("""
+            ([a, b]) => [a, b].map(id =>
+              getComputedStyle(document.querySelector(`.ni-widget[data-widget-id='${id}']`)).getPropertyValue('--share').trim())
+            """, new object[] { left.ToString(CultureInfo.InvariantCulture), right.ToString(CultureInfo.InvariantCulture) });
+
     /// <summary>The width of a frame.</summary>
     /// <param name="page">The page.</param>
     /// <param name="widget">The widget.</param>

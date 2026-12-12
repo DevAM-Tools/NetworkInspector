@@ -65,15 +65,26 @@ internal static class AscSourceRegistration
             return false;
         }
 
-        AscSourceOptions options = new()
-        {
-            UiName = FileSourceOptions.GetUiName(values),
-            LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
-            ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
-            PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
-            TimestampTimeZone = zone,
-            FrameSlabSize = slab,
-        };
+        bool hasExplicitPreload =
+            values.GetSetting(FileSourceOptions.PreloadBudgetOption) is { HasExplicitValue: true };
+        AscSourceOptions options = hasExplicitPreload
+            ? new()
+            {
+                UiName = FileSourceOptions.GetUiName(values),
+                LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
+                ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
+                PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
+                TimestampTimeZone = zone,
+                FrameSlabSize = slab,
+            }
+            : new()
+            {
+                UiName = FileSourceOptions.GetUiName(values),
+                LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
+                ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
+                TimestampTimeZone = zone,
+                FrameSlabSize = slab,
+            };
 
         // The Core source itself is the result; there is no wrapper type.
         return FileSourceOptions.TryOpen(() => AscSource.Open(path, options), path, Kind, out source, out error);

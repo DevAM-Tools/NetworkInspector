@@ -77,7 +77,8 @@ internal static class DashboardView
         double[] mins = new double[known.Count];
         for (int i = 0; i < known.Count; i++)
         {
-            mins[i] = (known[i].MinWidthRem * rem) + (i > 0 ? DividerPx : 0);
+            bool divider = i > 0 && HasDivider(known[i - 1], known[i]);
+            mins[i] = (known[i].MinWidthRem * rem) + (divider ? DividerPx : 0);
         }
 
         int count = DashboardRules.VisibleCount(mins, widthPx);
@@ -85,14 +86,22 @@ internal static class DashboardView
         for (int i = 0; i < count; i++)
         {
             // A divider only between stored neighbors that are both docked (dashboard.resize splits such a pair only).
-            bool divider = i + 1 < count && known[i + 1].StoredIndex == known[i].StoredIndex + 1
-                && known[i].Column.Placement == WidgetPlacement.Docked && known[i + 1].Column.Placement
-                    == WidgetPlacement.Docked;
+            bool divider = i + 1 < count && HasDivider(known[i], known[i + 1]);
             visible.Add(known[i] with { DividerAfter = divider });
         }
 
         return new DashboardViewResult(visible, known.GetRange(count, known.Count - count), false);
     }
+
+    /// <summary>Whether a divider renders between two adjacent visible slots: they must be consecutive in stored order
+    /// and both docked.</summary>
+    /// <param name="left">The left slot.</param>
+    /// <param name="right">The right slot.</param>
+    /// <returns><see langword="true"/> when a divider separates them.</returns>
+    internal static bool HasDivider(DashboardSlot left, DashboardSlot right) =>
+        right.StoredIndex == left.StoredIndex + 1
+        && left.Column.Placement == WidgetPlacement.Docked
+        && right.Column.Placement == WidgetPlacement.Docked;
 
     /// <summary>The entries of the widget chooser: every column of <paramref name="view"/>, shown or hidden, in the
     /// stored column order,

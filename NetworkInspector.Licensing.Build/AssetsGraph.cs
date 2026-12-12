@@ -216,7 +216,8 @@ internal sealed class AssetsGraph
     }
 
     /// <summary>Whether a package ships a file: one entry in a shipped group whose path does not end in
-    /// <c>/_._</c>.</summary>
+    /// <c>/_._</c> and that is not a design-only <c>contentFiles</c> entry (<c>buildAction=None</c> with
+    /// <c>copyToOutput=false</c>).</summary>
     /// <param name="library">The target entry of the package.</param>
     /// <returns><see langword="true"/> when the package ships.</returns>
     private static bool _Ships(JsonElement library)
@@ -230,7 +231,7 @@ internal sealed class AssetsGraph
 
             foreach (JsonProperty file in files.EnumerateObject())
             {
-                if (!file.Name.EndsWith("/_._", StringComparison.Ordinal))
+                if (_IsShippedFile(group, file))
                 {
                     return true;
                 }
@@ -238,6 +239,31 @@ internal sealed class AssetsGraph
         }
 
         return false;
+    }
+
+    /// <summary>Classifies one asset-group file entry as shipped or non-shipped.</summary>
+    /// <param name="group">The target asset group name (for example <c>runtime</c> or <c>contentFiles</c>).</param>
+    /// <param name="file">The file entry property from <c>project.assets.json</c>.</param>
+    /// <returns><see langword="true"/> when the file contributes to the shipped output.</returns>
+    private static bool _IsShippedFile(string group, JsonProperty file)
+    {
+        if (file.Name.EndsWith("/_._", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (string.Equals(group, "contentFiles", StringComparison.Ordinal)
+            && file.Value.ValueKind == JsonValueKind.Object
+            && file.Value.TryGetProperty("buildAction", out JsonElement action)
+            && action.ValueKind == JsonValueKind.String
+            && string.Equals(action.GetString(), "None", StringComparison.OrdinalIgnoreCase)
+            && (!file.Value.TryGetProperty("copyToOutput", out JsonElement copy)
+                || copy.ValueKind != JsonValueKind.True))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>The direct packages of the target framework.</summary>

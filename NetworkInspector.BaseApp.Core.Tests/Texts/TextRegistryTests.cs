@@ -130,6 +130,24 @@ internal sealed class TextRegistryTests
         await Assert.That(() => texts.AddLanguage(new TextLanguage("it", " "))).Throws<ArgumentException>();
     }
 
+    [Test]
+    public async Task PublishedLanguageCatalogIsImmutableAcrossConsumersAndLaterAdds()
+    {
+        TextRegistry texts = new();
+        IReadOnlyList<TextLanguage> firstSnapshot = texts.Languages;
+
+        await Assert.That(firstSnapshot is TextLanguage[]).IsFalse();
+        IList<TextLanguage> asList = (IList<TextLanguage>)firstSnapshot;
+        _ = Assert.Throws<NotSupportedException>(() => asList[0] = new TextLanguage("xx", "Tampered"));
+
+        texts.AddLanguage(new TextLanguage("fr", "Français"));
+
+        await Assert.That(firstSnapshot.Select(static language => language.Code).ToArray())
+            .IsEquivalentTo(["en", "de"], CollectionOrdering.Matching);
+        await Assert.That(texts.Languages.Select(static language => language.Code).ToArray())
+            .IsEquivalentTo(["en", "de", "fr"], CollectionOrdering.Matching);
+    }
+
     #endregion
 
     #region Text sets

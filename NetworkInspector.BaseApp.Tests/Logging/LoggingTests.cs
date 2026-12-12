@@ -196,4 +196,26 @@ public sealed class BaseLoggerProviderTests
         await Assert.That(lines.Count).IsEqualTo(1);
         await Assert.That(lines[0]).EndsWith("failed (InvalidOperationException: broken ***)");
     }
+
+    [Test]
+    public async Task DynamicLoggerCategoryIsRedactedAtWriteTime()
+    {
+        using TempFolder temp = new();
+        LogFile log = _Open(temp.Path);
+        SecretRedactor redactor = new();
+        using (BaseLoggerProvider provider = new(TimeProvider.System, redactor))
+        {
+            provider.Attach(log);
+            ILogger logger = provider.CreateLogger("Plugin.tok-42-secret.Worker");
+            redactor.Add("tok-42-secret");
+            logger.Log(LogLevel.Warning, new EventId(3), "saw tok-42-secret", null, static (state, _) => state);
+        }
+
+        await log.DisposeAsync();
+        IReadOnlyList<string> lines = InProcessSample.LogLines(temp.Path);
+
+        await Assert.That(lines.Count).IsEqualTo(1);
+        await Assert.That(lines[0]).DoesNotContain("tok-42-secret");
+        await Assert.That(lines[0]).Contains("Plugin.***.Worker: saw ***");
+    }
 }

@@ -24,9 +24,9 @@ namespace NetworkInspector.BaseApp.Core.Ui;
 /// <c>stateVersion</c> is
 /// version 1. <c>detailsShares</c> is optional too (keys in ordinal order); a file without it reads as
 /// <see cref="DetailsShares.Empty"/>, so the format version stays 1.
-/// <para>Thread safety: the save timer and the shutdown may save at the same time; each writes its own temporary file
-/// and moves it
-/// into place (the last move wins with a complete file). The once-per-run Warning flags are atomic.</para>
+/// <para>Thread safety: saves are serialized under one lock (never holding a UI-state lock across file I/O) and
+/// shutdown awaits timer drainage before the final write, so an older timer snapshot cannot overwrite a newer save or
+/// the final shutdown state. The once-per-run Warning flags are atomic.</para>
 /// <para>Security: the file is input a person can edit: bounded by <c>ui.stateFileSize</c> before any byte is read,
 /// nesting depth
 /// 64, strict typed reads of every entry. Threat: a hostile file crashes the start or exhausts memory. Rejected:
@@ -59,6 +59,17 @@ internal sealed class UiStateFile
 
     /// <summary>Whether this run restores and saves (a window mode).</summary>
     private readonly bool _Active;
+
+    /// <summary>Whether dashboard layout persistence is enabled for this run.</summary>
+    private readonly bool _PersistDashboard;
+
+    /// <summary>Serializes saves so an older timer write cannot overwrite a newer write or the final shutdown
+    /// save.</summary>
+    private readonly Lock _SaveLock = new();
+
+    /// <summary>Set once <see cref="CloseAsync"/> finished the final save; guards against late timer callbacks from
+    /// custom timers.</summary>
+    private bool _Closed;
 
     /// <summary>The store.</summary>
     private readonly UiStateStore _Store;
@@ -101,6 +112,10 @@ internal sealed class UiStateFile
     /// save).</remarks>
     internal Action? BeforeMove { get; set; }
 
+    /// <summary>Test seam: replaces the file open used by <see cref="Restore"/> so tests can inject short, growing,
+    /// or unreadable streams deterministically. Null in every run of an application.</summary>
+    internal Func<string, Stream>? OpenRead { get; set; }
+
     /// <summary>Creates the file of one composition.</summary>
     /// <param name="folder">The settings root.</param>
     /// <param name="mode">How the application runs.</param>
@@ -111,12 +126,14 @@ internal sealed class UiStateFile
     /// <param name="limit">Live <c>ui.stateFileSize</c>.</param>
     /// <param name="messages">The hub.</param>
     /// <param name="time">The clock of the save timer.</param>
+    /// <param name="persistDashboard">Whether the <c>"dashboard"</c> entry is restored and saved.</param>
     internal UiStateFile(string folder, StartMode mode, UiStateStore store, PageRegistry pages,
         DashboardState dashboard, DetailsSharesState details,
-        Limit limit, IMessageSink messages, TimeProvider time)
+        Limit limit, IMessageSink messages, TimeProvider time, bool persistDashboard = true)
     {
         _Path = Path.Combine(folder, FileName);
         _Active = mode is StartMode.Web or StartMode.Desktop;
+        _PersistDashboard = persistDashboard;
         _Store = store;
         _Pages = pages;
         _Dashboard = dashboard;
@@ -154,51 +171,73 @@ internal sealed class UiStateFile
     /// <summary>Writes the file now from the part snapshots: a temporary file, flushed, then moved into place. A
     /// failure is one
     /// Warning per run; the previous file stays.</summary>
-    internal void SaveNow()
+    internal void SaveNow() => _SaveNow(closing: false);
+
+    /// <summary>Serialized implementation of <see cref="SaveNow"/> and <see cref="CloseAsync"/>.</summary>
+    /// <param name="closing">Whether this is the final shutdown save.</param>
+    private void _SaveNow(bool closing)
     {
         if (!_Active)
         {
             return;
         }
 
-        string temporary = Invariant($"{_Path}.{Guid.NewGuid():N}.tmp");
-        try
+        lock (_SaveLock)
         {
-            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            if (_Closed)
             {
-                using (Utf8JsonWriter writer = new(stream))
-                {
-                    _Write(writer);
-                }
-
-                stream.Flush(flushToDisk: true);
+                return;
             }
 
-            // Invariant: the file is replaced in one move, so a process that ends at any point leaves the old or the
-            // new content,
-            // never a part; an end before the move leaves the temporary file, which the next start deletes.
-            BeforeMove?.Invoke();
-            File.Move(temporary, _Path, overwrite: true);
-        }
-        // Top-level boundary of the timer callback: an escaping exception would end the process. A part that cannot be
-        // written
-        // (NaN under strict numbers, a converter fault) is a bug of its owner and is reported once like an I/O failure.
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _TryDelete(temporary);
-            if (Interlocked.Exchange(ref _SaveReported, 1) == 0)
+            string temporary = Invariant($"{_Path}.{Guid.NewGuid():N}.tmp");
+            try
             {
-                _Messages.Emit(MessageType.Warning, _Source,
-                    Invariant($"The UI state cannot be saved to {_Path}: {SafeExceptionText.Message(exception)}"), exception);
+                using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    using (Utf8JsonWriter writer = new(stream))
+                    {
+                        _Write(writer);
+                    }
+
+                    stream.Flush(flushToDisk: true);
+                }
+
+                // Invariant: the file is replaced in one move, so a process that ends at any point leaves the old or
+                // the new content, never a part; an end before the move leaves the temporary file, which the next
+                // start deletes.
+                BeforeMove?.Invoke();
+                File.Move(temporary, _Path, overwrite: true);
+            }
+            // Top-level boundary of the timer callback: an escaping exception would end the process. A part that
+            // cannot be written (NaN under strict numbers, a converter fault) is a bug of its owner and is reported
+            // once like an I/O failure.
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _TryDelete(temporary);
+                if (Interlocked.Exchange(ref _SaveReported, 1) == 0)
+                {
+                    _Messages.Emit(MessageType.Warning, _Source,
+                        Invariant($"The UI state cannot be saved to {_Path}: {SafeExceptionText.Message(exception)}"), exception);
+                }
+            }
+
+            if (closing)
+            {
+                _Closed = true;
             }
         }
     }
 
-    /// <summary>Stops the timer at shutdown and saves once more.</summary>
-    internal void Close()
+    /// <summary>Stops the timer at shutdown, waits for any running callback to finish, and saves once more.</summary>
+    /// <returns>A task that completes after the final save.</returns>
+    internal async ValueTask CloseAsync()
     {
-        _Timer?.Dispose();
-        SaveNow();
+        if (_Timer is not null)
+        {
+            await _Timer.DisposeAsync().ConfigureAwait(false);
+        }
+
+        _SaveNow(closing: true);
     }
 
     /// <summary>Writes the file content.</summary>
@@ -215,26 +254,30 @@ internal sealed class UiStateFile
         _WriteRawOrNull(writer, page.ParametersJson);
         writer.WriteEndObject();
 
-        writer.WriteStartArray("dashboard");
-        foreach (DashboardColumn column in _Dashboard.Part.Value.Columns)
+        if (_PersistDashboard)
         {
-            writer.WriteStartObject();
-            writer.WriteNumber("widget", column.Widget.Value);
-            writer.WriteString("type", column.TypeId);
-            writer.WriteNumber("share", column.WidthShare);
-            writer.WriteString("placement", column.Placement == WidgetPlacement.Detached ? "detached" : "docked");
-
-            // The color is optional: a widget without one writes none, so a file without colors keeps its former shape.
-            if (column.Color is { } color)
+            writer.WriteStartArray("dashboard");
+            foreach (DashboardColumn column in _Dashboard.Part.Value.Columns)
             {
-                writer.WriteNumber("color", color);
+                writer.WriteStartObject();
+                writer.WriteNumber("widget", column.Widget.Value);
+                writer.WriteString("type", column.TypeId);
+                writer.WriteNumber("share", column.WidthShare);
+                writer.WriteString("placement", column.Placement == WidgetPlacement.Detached ? "detached" : "docked");
+
+                // The color is optional: a widget without one writes none, so a file without colors keeps its former
+                // shape.
+                if (column.Color is { } color)
+                {
+                    writer.WriteNumber("color", color);
+                }
+
+                _WriteState(writer, column);
+                writer.WriteEndObject();
             }
 
-            _WriteState(writer, column);
-            writer.WriteEndObject();
+            writer.WriteEndArray();
         }
-
-        writer.WriteEndArray();
 
         // Ordinal key order: the same shares always give the same file text, whatever order the commands set them in.
         writer.WriteStartObject("detailsShares");
@@ -328,27 +371,59 @@ internal sealed class UiStateFile
 
         // A save that a forced end interrupted left its temporary file; the file itself holds its old content.
         _DeleteStaleTemporaries();
-        if (!File.Exists(_Path))
-        {
-            return;
-        }
 
-        // The size first, from the file system: an oversized file is never read.
-        long length = new FileInfo(_Path).Length;
-        if (length > _Limit.Ceiling)
-        {
-            _Damaged(BaseAppLimits.HitMessage(_Limit, Invariant($"The UI state file is {_Limit.Definition.Format(LimitValue.Of(length))}")));
-            return;
-        }
-
+        // Single-handle open and bounded read: size is checked on the open handle before allocation, and growth or
+        // truncation during the read routes into the fallback without reading past the ceiling.
         byte[] bytes;
+        long? oversized = null;
         try
         {
-            bytes = File.ReadAllBytes(_Path);
+            using Stream stream = OpenRead is { } open
+                ? open(_Path)
+                : new FileStream(_Path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1,
+                    FileOptions.SequentialScan);
+            long length = stream.Length;
+            if (length > _Limit.Ceiling)
+            {
+                oversized = length;
+                bytes = [];
+            }
+            else if (length > Array.MaxLength)
+            {
+                _Messages.Emit(MessageType.Warning, _Source,
+                    Invariant($"The UI state file {_Path} is larger than one read can hold."));
+                return;
+            }
+            else
+            {
+                bytes = new byte[(int)length];
+                stream.ReadExactly(bytes);
+                if (stream.ReadByte() != -1)
+                {
+                    _Messages.Emit(MessageType.Warning, _Source,
+                        Invariant($"The UI state file {_Path} grew while it was read."));
+                    return;
+                }
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            _Messages.Emit(MessageType.Warning, _Source, Invariant($"The UI state file {_Path} cannot be read: {exception.Message}"));
+            return;
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
+            or ArgumentException)
+        {
+            _Messages.Emit(MessageType.Warning, _Source,
+                Invariant($"The UI state file {_Path} cannot be read: {exception.Message}"));
+            return;
+        }
+
+        if (oversized is { } oversizedLength)
+        {
+            _Damaged(BaseAppLimits.HitMessage(_Limit,
+                Invariant($"The UI state file is {_Limit.Definition.Format(LimitValue.Of(oversizedLength))}")));
             return;
         }
 
@@ -370,7 +445,11 @@ internal sealed class UiStateFile
             }
 
             _RestorePage(root);
-            _RestoreDashboard(root);
+            if (_PersistDashboard)
+            {
+                _RestoreDashboard(root);
+            }
+
             _RestoreDetailsShares(root);
             _RestoreParts(root);
         }

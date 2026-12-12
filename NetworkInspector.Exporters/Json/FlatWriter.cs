@@ -113,7 +113,7 @@ internal static class FlatWriter
                 }
 
                 firstValue = false;
-                _WriteOccurrence(stage, in entry, content, ref buffer);
+                _WriteOccurrence(stage, in entry, content, indent, ref buffer);
             }
 
             if (asArray)
@@ -170,7 +170,7 @@ internal static class FlatWriter
             buffer.Write(",\"value\":"u8);
             _Space(indent, ref buffer);
             _WriteValue(stage, in entry, ref buffer);
-            _WriteTexts(in entry, content, ref buffer);
+            _WriteTexts(in entry, content, indent, ref buffer);
             buffer.WriteByte((byte)'}');
         }
 
@@ -274,7 +274,33 @@ internal static class FlatWriter
             _Break(indent, level + 1, ref buffer);
             buffer.Write("\"buffers\":"u8);
             _Space(indent, ref buffer);
-            JsonHelpers.WriteBuffers(ref buffer, packet);
+            if (indent)
+            {
+                buffer.WriteByte((byte)'[');
+                int bufferCount = packet.BufferCount;
+                for (int index = 1; index < bufferCount; index++)
+                {
+                    if (index > 1)
+                    {
+                        buffer.WriteByte((byte)',');
+                    }
+
+                    _Break(indent, level + 2, ref buffer);
+                    buffer.Write("{\"index\": "u8);
+                    JsonHelpers.WriteU64(ref buffer, (ulong)index);
+                    buffer.Write(", \"bytes\": "u8);
+                    JsonHelpers.WriteBase64String(ref buffer, PacketBuffers.Get(packet, index));
+                    buffer.WriteByte((byte)'}');
+                }
+
+                _Break(indent, level + 1, ref buffer);
+                buffer.WriteByte((byte)']');
+            }
+            else
+            {
+                JsonHelpers.WriteBuffers(ref buffer, packet);
+            }
+
             buffer.WriteByte((byte)',');
         }
 
@@ -291,9 +317,10 @@ internal static class FlatWriter
     /// <param name="stage">The committed stage; owns the bytes arena of the entry.</param>
     /// <param name="entry">The staged occurrence.</param>
     /// <param name="content">The content; decides whether the text members are written.</param>
+    /// <param name="indent">Whether the output is indented (<c>Pretty</c> format).</param>
     /// <param name="buffer">Target buffer.</param>
     private static void _WriteOccurrence(RowFieldStage stage, in RowFieldStage.Entry entry, ExportContent content,
-        ref PooledBuffer buffer)
+        bool indent, ref PooledBuffer buffer)
     {
         if (!content.CustomText && !content.CustomRepresentation)
         {
@@ -302,8 +329,9 @@ internal static class FlatWriter
         }
 
         buffer.Write("{\"value\":"u8);
+        _Space(indent, ref buffer);
         _WriteValue(stage, in entry, ref buffer);
-        _WriteTexts(in entry, content, ref buffer);
+        _WriteTexts(in entry, content, indent, ref buffer);
         buffer.WriteByte((byte)'}');
     }
 
@@ -311,18 +339,22 @@ internal static class FlatWriter
     /// text).</summary>
     /// <param name="entry">The staged occurrence.</param>
     /// <param name="content">The content; decides which text members are written.</param>
+    /// <param name="indent">Whether the output is indented (<c>Pretty</c> format).</param>
     /// <param name="buffer">Target buffer.</param>
-    private static void _WriteTexts(in RowFieldStage.Entry entry, ExportContent content, ref PooledBuffer buffer)
+    private static void _WriteTexts(
+        in RowFieldStage.Entry entry, ExportContent content, bool indent, ref PooledBuffer buffer)
     {
         if (content.CustomRepresentation && entry.Representation is not null)
         {
             buffer.Write(",\"custom_representation\":"u8);
+            _Space(indent, ref buffer);
             JsonHelpers.WriteJsonString(ref buffer, entry.Representation);
         }
 
         if (content.CustomText && entry.Text is not null)
         {
             buffer.Write(",\"custom_text\":"u8);
+            _Space(indent, ref buffer);
             JsonHelpers.WriteJsonString(ref buffer, entry.Text);
         }
     }

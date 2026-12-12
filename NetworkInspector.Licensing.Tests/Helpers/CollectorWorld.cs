@@ -24,7 +24,7 @@ internal sealed class CollectorWorld : IDisposable
 
     /// <summary>One library of the synthetic target.</summary>
     private sealed record Library(string Name, string Version, bool IsProject, string[] Dependencies, string[] Files,
-        string? PackagePathOverride);
+        string? PackagePathOverride, (string Path, string BuildAction, bool CopyToOutput)[] ContentFiles);
 
     /// <summary>The libraries of the target.</summary>
     private readonly List<Library> _Libraries = [];
@@ -100,10 +100,11 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="rawNuspecXml">Optional full nuspec XML replacing the generated wrapper.</param>
     /// <returns>This world.</returns>
     internal CollectorWorld Package(string name, string version, string metadataXml, string[]? dependencies = null,
-        string[]? files = null, string? packagePathOverride = null, string? rawNuspecXml = null)
+        string[]? files = null, string? packagePathOverride = null, string? rawNuspecXml = null,
+        (string Path, string BuildAction, bool CopyToOutput)[]? contentFiles = null)
     {
         _Libraries.Add(new Library(name, version, false, dependencies ?? [],
-            files ?? ["lib/net10.0/" + name + ".dll"], packagePathOverride));
+            files ?? ["lib/net10.0/" + name + ".dll"], packagePathOverride, contentFiles ?? []));
         string folder = PackageFolder(name, version);
         _ = Directory.CreateDirectory(folder);
         string xml = rawNuspecXml ?? (
@@ -128,7 +129,7 @@ internal sealed class CollectorWorld : IDisposable
     /// <returns>This world.</returns>
     internal CollectorWorld Project(string name, string[]? dependencies = null, string? factsLine = "default")
     {
-        _Libraries.Add(new Library(name, "1.0.0", true, dependencies ?? [], [], null));
+        _Libraries.Add(new Library(name, "1.0.0", true, dependencies ?? [], [], null, []));
         if (factsLine is not null)
         {
             string columns = factsLine == "default"
@@ -277,12 +278,28 @@ internal sealed class CollectorWorld : IDisposable
                 runtime[file] = new System.Text.Json.Nodes.JsonObject();
             }
 
-            target[key] = new System.Text.Json.Nodes.JsonObject
+            System.Text.Json.Nodes.JsonObject contentFiles = [];
+            foreach ((string path, string buildAction, bool copyToOutput) in library.ContentFiles)
+            {
+                contentFiles[path] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["buildAction"] = buildAction,
+                    ["copyToOutput"] = copyToOutput,
+                };
+            }
+
+            System.Text.Json.Nodes.JsonObject entry = new()
             {
                 ["type"] = library.IsProject ? "project" : "package",
                 ["dependencies"] = dependencies,
                 ["runtime"] = runtime,
             };
+            if (contentFiles.Count > 0)
+            {
+                entry["contentFiles"] = contentFiles;
+            }
+
+            target[key] = entry;
             libraries[key] = library.IsProject
                 ? new System.Text.Json.Nodes.JsonObject
                 {

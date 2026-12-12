@@ -42,6 +42,21 @@ public sealed class WidgetBuilder
     /// </code></example>
     public WidgetStatuses Statuses { get; }
 
+    /// <summary>Whether dashboard layout persistence is enabled (the default); <see langword="false"/> after
+    /// <see cref="DisableLayoutPersistence"/>.</summary>
+    public bool IsLayoutPersistenceEnabled => _Registry.IsLayoutPersistenceEnabled;
+
+    /// <summary>Disables dashboard layout persistence for this application run: the dashboard starts from
+    /// <see cref="DefaultLayout"/>, neither reads nor writes <c>"dashboard"</c> in <c>ui-state.json</c>, and omits the
+    /// dashboard layout menu, layout transfer/reset commands, and <c>ui.layoutImportSize</c>. Idempotent before
+    /// <c>Build</c>.</summary>
+    /// <exception cref="InvalidOperationException"><c>Build</c> ran.</exception>
+    public void DisableLayoutPersistence()
+    {
+        _ThrowIfFrozen();
+        _Registry.DisableLayoutPersistence();
+    }
+
     /// <summary>The application's default dashboard: what a fresh settings folder and <c>dashboard.reset</c> show.
     /// Every column
     /// must name a registered type (checked when the core is composed).</summary>

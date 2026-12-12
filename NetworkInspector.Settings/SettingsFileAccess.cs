@@ -183,8 +183,26 @@ internal sealed class BoundedReadStream : Stream
     /// <summary>The cap in bytes; one byte more than this is delivered at most.</summary>
     private readonly long _MaxBytes;
 
+    /// <summary>Whether JSON nesting depth is tracked across delivered bytes.</summary>
+    private readonly bool _TrackDepth;
+
+    /// <summary>Maximum allowed JSON nesting depth when <see cref="_TrackDepth"/> is set.</summary>
+    private readonly long _MaxJsonDepth;
+
     /// <summary>The bytes delivered so far; not thread-safe, like the stream.</summary>
     private long _Total;
+
+    /// <summary>Running JSON nesting depth across delivered chunks.</summary>
+    private long _Depth;
+
+    /// <summary>Whether the incremental depth scan is currently inside a JSON string.</summary>
+    private bool _InString;
+
+    /// <summary>Whether the previous byte inside a string was a backslash.</summary>
+    private bool _Escaped;
+
+    /// <summary>Whether delivered UTF-8 bytes exceeded <see cref="_MaxJsonDepth"/>.</summary>
+    private bool _DepthExceeded;
 
     #endregion
 
@@ -204,12 +222,29 @@ internal sealed class BoundedReadStream : Stream
         _MaxBytes = maxBytes;
     }
 
+    /// <summary>Wraps <paramref name="inner"/> with a byte cap and optional forward-only JSON depth tracking.</summary>
+    /// <param name="inner">Readable stream; not disposed by the wrapper.</param>
+    /// <param name="maxBytes">Largest accepted size in bytes; must be positive.</param>
+    /// <param name="maxJsonDepth">The active JSON depth limit; <see cref="LimitValue.Off"/> disables tracking.</param>
+    internal BoundedReadStream(Stream inner, long maxBytes, LimitValue maxJsonDepth)
+        : this(inner, maxBytes)
+    {
+        if (!maxJsonDepth.IsOff)
+        {
+            _TrackDepth = true;
+            _MaxJsonDepth = maxJsonDepth.Value;
+        }
+    }
+
     #endregion
 
     #region Overrun report and stream capabilities
 
     /// <summary>True once more than the cap was delivered; the reader then saw a truncated input.</summary>
     internal bool Exceeded => _Total > _MaxBytes;
+
+    /// <summary>True once delivered UTF-8 bytes exceeded the active JSON depth limit.</summary>
+    internal bool DepthExceeded => _DepthExceeded;
 
     /// <inheritdoc/>
     public override bool CanRead => true;
@@ -259,6 +294,13 @@ internal sealed class BoundedReadStream : Stream
             : (int)remaining + 1;
         int read = _Inner.Read(buffer[..toRead]);
         _Total += read;
+        if (_TrackDepth
+            && read > 0
+            && !_DepthExceeded
+            && JsonDepthProbe.ScanChunk(buffer[..read], _MaxJsonDepth, ref _Depth, ref _InString, ref _Escaped))
+        {
+            _DepthExceeded = true;
+        }
         return read;
     }
 
@@ -339,7 +381,7 @@ internal static class JsonDepthProbe
         long depth = 0;
         bool inString = false;
         bool escaped = false;
-        return _ScanChunk(utf8Json, maxDepth.Value, ref depth, ref inString, ref escaped);
+        return ScanChunk(utf8Json, maxDepth.Value, ref depth, ref inString, ref escaped);
     }
 
     /// <summary>Scans a file for the deepest nesting of objects and arrays, outside strings.</summary>
@@ -369,7 +411,7 @@ internal static class JsonDepthProbe
             int read;
             while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
-                if (_ScanChunk(buffer.AsSpan(0, read), maxDepth.Value, ref depth, ref inString, ref escaped))
+                if (ScanChunk(buffer.AsSpan(0, read), maxDepth.Value, ref depth, ref inString, ref escaped))
                 {
                     return true;
                 }
@@ -391,7 +433,7 @@ internal static class JsonDepthProbe
     /// <param name="escaped">Whether the previous byte inside a string was a backslash.</param>
     /// <returns><see langword="true"/> as soon as <paramref name="depth"/> exceeds <paramref name="maxDepth"/>.
     /// </returns>
-    private static bool _ScanChunk(
+    internal static bool ScanChunk(
         ReadOnlySpan<byte> chunk,
         long maxDepth,
         ref long depth,

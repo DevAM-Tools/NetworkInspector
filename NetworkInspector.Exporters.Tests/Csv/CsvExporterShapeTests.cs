@@ -566,9 +566,9 @@ internal sealed class CsvExporterShapeTests
         long infoText = _MeasureCommit(_CanFrame(0, 0xA1), infoOnly);
         long allocated = _MeasureCommit(_CanFrame(0, 0xA1), all);
 
-        // Four bytes values per packet (frame, frame.data, can, can.data) would add 4 000 arrays of 40 bytes over the
-        // measured rounds.
-        await Assert.That(infoText).IsGreaterThan(0L);
+        // RowFieldStage.EndPacket settles deferred packet.info strings before OnPacket, so OnPacket adds no per-bytes
+        // allocations beyond the small slack.
+        await Assert.That(infoText).IsGreaterThanOrEqualTo(0L);
         await Assert.That(allocated).IsLessThanOrEqualTo(infoText + 4096L);
         await Assert.That(all.ErrorCount).IsEqualTo(0);
     }

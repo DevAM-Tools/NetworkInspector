@@ -67,6 +67,7 @@ internal static class ParquetExporterRegistration
     {
         ExportContentOptions.RegisterContent(options, ParquetExporter.DefaultContent, _Members);
         ExportContentOptions.RegisterBatching(options);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
         options.RegisterEnumSetting(_CompressionOption, "Compression", "", (ulong)ParquetExporter.DefaultCompression,
             EnumSettingMetadata.FromPairs(
             [
@@ -129,17 +130,28 @@ internal static class ParquetExporterRegistration
 
         BatchingOptions batching = ExportContentOptions.ReadBatching(request.Options);
         return ExporterBuild.TryBuildOnTarget<IPacketListener>(
-            () => ParquetExporter.CreateBuilder()
-                .ToTarget(request.Target)
-                .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
-                .WithWriteMode(batching.WriteMode)
-                .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
-                .WithMaxBlockSize(batching.MaxBatchBytes)
-                .WithLimits(ExportContentOptions.ReadLimits(request.Options))
-                .WithTimestampSorted(sorted)
-                .WithCompression(compression, level)
-                .WithCancellationToken(request.CancellationToken)
-                .Build(),
+            () =>
+            {
+                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder()
+                    .ToTarget(request.Target)
+                    .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
+                    .WithWriteMode(batching.WriteMode)
+                    .WithLimits(ExportContentOptions.ReadLimits(request.Options, nesting: true))
+                    .WithTimestampSorted(sorted)
+                    .WithCompression(compression, level)
+                    .WithCancellationToken(request.CancellationToken);
+                if (batching.HasExplicitPackets)
+                {
+                    builder.WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch);
+                }
+
+                if (batching.HasExplicitBytes)
+                {
+                    builder.WithMaxBlockSize(batching.MaxBatchBytes);
+                }
+
+                return builder.Build();
+            },
             out listener, out error);
     }
 

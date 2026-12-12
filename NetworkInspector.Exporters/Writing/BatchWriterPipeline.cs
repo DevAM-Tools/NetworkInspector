@@ -246,21 +246,48 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
 
     #endregion
 
+    #region Output byte progress
+
+    /// <summary>
+    /// Active monotonic output byte tracker; <see langword="null"/> until <see cref="TrackOutput"/> runs or after
+    /// <see cref="Dispose"/>.
+    /// </summary>
     private Progress? _Progress;
+
+    /// <summary>
+    /// Peak output byte estimate snapshot preserved after <see cref="Dispose"/> releases <see cref="_Progress"/>.
+    /// </summary>
     private long _FinalOutputBytes;
 
+    /// <summary>Attaches a committed-byte reader for monotonic <see cref="EstimateOutput"/> reporting.</summary>
+    /// <param name="committed">Callback returning bytes committed to the underlying target.</param>
     internal void TrackOutput(Func<long> committed) => _Progress = new Progress(committed);
 
+    /// <summary>Returns the monotonic estimated output size in bytes.</summary>
+    /// <returns>Estimated output bytes.</returns>
     internal long EstimateOutput() => _Progress?.Read(CurrentEstimatedSizeBytes)
         ?? _FinalOutputBytes;
 
+    /// <summary>
+    /// Thread-safe monotonic byte progress accumulator bridging caller and background writer threads.
+    /// </summary>
+    /// <param name="committed">Callback returning committed target bytes.</param>
     private sealed class Progress(Func<long> committed)
     {
-        private readonly object _Gate = new();
+        /// <summary>Synchronizes pending/settled/peak progress updates across caller and writer threads.</summary>
+        private readonly Lock _Gate = new();
+
+        /// <summary>Estimated bytes currently in flight with the background writer.</summary>
         private long _Pending;
+
+        /// <summary>Last committed byte baseline observed while batches were in flight.</summary>
         private long _Settled;
+
+        /// <summary>Highest byte estimate returned so far (guarantees monotonicity).</summary>
         private long _Peak;
 
+        /// <summary>Records an in-flight batch submission.</summary>
+        /// <param name="bytes">Estimated bytes of the submitted batch.</param>
         internal void Submit(long bytes)
         {
             lock (_Gate)
@@ -273,6 +300,8 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
             }
         }
 
+        /// <summary>Settles a finished background batch and refreshes the committed baseline.</summary>
+        /// <param name="bytes">Estimated bytes of the completed batch.</param>
         internal void Settle(long bytes)
         {
             lock (_Gate)
@@ -282,6 +311,9 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
             }
         }
 
+        /// <summary>Computes the monotonic progress estimate including the caller's current open batch.</summary>
+        /// <param name="current">Estimated bytes currently buffered in the caller's open batch.</param>
+        /// <returns>Monotonic output byte estimate.</returns>
         internal long Read(long current)
         {
             lock (_Gate)
@@ -294,6 +326,8 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
             }
         }
     }
+
+    #endregion
 
     #region Writer thread
 
@@ -361,7 +395,7 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
                 Invariant($"{_FormatName} batch write failed, {job.PacketCount} packets lost: {failure.Message}")));
 
             // After the enqueue: a reader that sees true finds the item.
-            _HasLost = true;
+            Volatile.Write(ref _HasLost, true);
         }
     }
 
@@ -373,12 +407,14 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
     /// caller.</summary>
     private readonly ConcurrentQueue<LostBatch> _Lost = new();
 
-    /// <summary>Set by the writer after the enqueue; read per packet by the caller.</summary>
-    private volatile bool _HasLost;
+    /// <summary>
+    /// Set by the writer after the enqueue; read per packet by the caller via <see cref="Volatile"/>.
+    /// </summary>
+    private bool _HasLost;
 
     /// <summary>Whether a lost batch waits for <see cref="TryTakeLost"/>; one volatile read, cheap enough per
     /// packet.</summary>
-    internal bool HasLost => _HasLost;
+    internal bool HasLost => Volatile.Read(ref _HasLost);
 
     /// <summary>Takes the oldest lost batch, if any. Caller's thread only.</summary>
     /// <param name="lost">The lost batch on success.</param>
@@ -386,13 +422,31 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
     /// waiting.</returns>
     internal bool TryTakeLost(out LostBatch lost)
     {
-        // Cleared before the read: a batch the writer queues meanwhile sets the flag again, so the next check sees it.
-        // A flag
-        // that is set without an item (the writer enqueued, the caller took the item, the writer then set the flag)
-        // only costs
-        // one empty dequeue.
-        _HasLost = false;
-        return _Lost.TryDequeue(out lost);
+        // Keep _HasLost true while additional lost batches remain queued, and issue a full memory barrier after
+        // clearing so a concurrent enqueue from the writer thread is never missed under Store-Load reordering.
+        if (_Lost.TryDequeue(out lost))
+        {
+            if (_Lost.IsEmpty)
+            {
+                Volatile.Write(ref _HasLost, false);
+                Interlocked.MemoryBarrier();
+                if (!_Lost.IsEmpty)
+                {
+                    Volatile.Write(ref _HasLost, true);
+                }
+            }
+
+            return true;
+        }
+
+        Volatile.Write(ref _HasLost, false);
+        Interlocked.MemoryBarrier();
+        if (!_Lost.IsEmpty)
+        {
+            Volatile.Write(ref _HasLost, true);
+        }
+
+        return false;
     }
 
     #endregion
@@ -468,12 +522,37 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
             _FinalOutputBytes = progress.Read(0);
             _Progress = null; // Release the delegate's writer, including its block index and stream.
         }
+        List<Exception>? disposeErrors = null;
         foreach (TBatch batch in _AllBatches)
         {
-            batch.Dispose();
+            try
+            {
+                batch.Dispose();
+            }
+            catch (Exception ex)
+            {
+                disposeErrors ??= [];
+                disposeErrors.Add(ex);
+            }
         }
 
-        _HandOff?.Dispose();
+        if (_HandOff is not null)
+        {
+            try
+            {
+                _HandOff.Dispose();
+            }
+            catch (Exception ex)
+            {
+                disposeErrors ??= [];
+                disposeErrors.Add(ex);
+            }
+        }
+
+        if (disposeErrors is not null)
+        {
+            throw new AggregateException("One or more batch pipeline resources failed to dispose.", disposeErrors);
+        }
     }
 
     /// <summary>Tells the writer thread that no more batches follow and waits until it ended; does nothing without a

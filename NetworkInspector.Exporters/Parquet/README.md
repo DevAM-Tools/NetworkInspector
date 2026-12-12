@@ -69,13 +69,13 @@ JOIN 'packets_dataset/fields/field_42.parquet' f USING (packet_id);
 
 | File | Contents |
 | --- | --- |
-| `packets.parquet` | `packet_id` (INT32), `timestamp_ns` (INT64), optional `info`, optional `frame_bytes` (only with `FrameBytes = true`, CLI `parquet:frames=true`; an empty frame is an empty byte array) |
-| `packet_buffers.parquet` | `packet_id` (INT32), `buffer_index` (UINT_8), `bytes` (BYTE_ARRAY): one row per additional packet buffer; only with `Buffers = true`, CLI `parquet:buffers=true`, and only when a packet had one |
-| `topology.parquet` | `packet_id`, `node_id`, `field_id`, `parent_node_id` (−1 at the top level), and with `CustomText` the nullable string `custom_text` (the display line of a node without a value); hierarchy shape only |
+| `packets.parquet` | `packet_id` (INT64), `timestamp_ns` (INT64), optional `info`, optional `frame_bytes` (only with `FrameBytes = true`, CLI `parquet:frames=true`; an empty frame is an empty byte array) |
+| `packet_buffers.parquet` | `packet_id` (INT64), `buffer_index` (UINT_8), `bytes` (BYTE_ARRAY): one row per additional packet buffer; only with `Buffers = true`, CLI `parquet:buffers=true`, and only when a packet had one |
+| `topology.parquet` | `packet_id` (INT64), `node_id` (INT32), `field_id` (INT32), `parent_node_id` (INT32, −1 at the top level), and with `CustomText` the nullable string `custom_text` (the display line of a node without a value); hierarchy shape only |
 | `export_info.parquet` | `key`, `value`: the shape marker (`shape`, `fields`, `occurrences`, `layout_version`) |
-| `catalog.parquet` | `field_id`, `name`, `ui_name`, `field_type`, `protocol_id`, `table_name`, `description` |
+| `catalog.parquet` | `field_id`, `name`, `ui_name`, `field_type`, `protocol_id`, `table_name`, `description` (ordered by ascending `field_id`) |
 | `protocols.parquet` | `protocol_id`, `name`, `ui_name` for every protocol in the stack |
-| `fields/field_{id}.parquet` | `packet_id`, `node_id` (hierarchy) or `occurrence` (flat shapes), `value`, optional `custom_repr`, `custom_text` |
+| `fields/field_{id}.parquet` | `packet_id` (INT64), `node_id` (hierarchy) or `occurrence` (flat shapes), `value` (`value_timestamp_ns` for `Timestamp`), optional `custom_repr`, `custom_text` |
 
 - The value column of a `FieldType.Timestamp` field is named `value_timestamp_ns`.
 - **Additional buffers** (`packet_buffers.parquet`, off by default). Protocols attach bytes to a packet that the field tree shows only
@@ -116,8 +116,7 @@ JOIN 'packets_dataset/fields/field_42.parquet' f USING (packet_id);
   [exporter guide](../EXPORTER_GUIDE.md#123-rebuilding-the-display-line): `custom_text` when it is not null; else the UI name
   (`catalog.ui_name`), `: `, and `custom_repr`, or the default text of `value` when `custom_repr` is null. With
   `CustomText = false` or `CustomRepresentation = false` the column does not exist.
-- `topology.parquet` is written only in the hierarchy shape and with a non-empty topology. Empty
-  catalog and protocol files are omitted.
+- `topology.parquet` is written only in the hierarchy shape and with a non-empty topology. On zero packets, `OnFinish()` creates a valid empty dataset containing `export_info.parquet` and a 0-row `packets.parquet` (plus seeded `catalog.parquet` with `table_name = NULL` for `SelectedFields`).
 - Each table file gets one row group per flushed batch. The protocols file is written at the start, the catalog at
   the end. New catalog columns are only ever appended, so positional readers stay valid.
 
@@ -158,7 +157,8 @@ ParseDemand demand = exporter.ParseDemand;   // combine with other demands in a 
 | `ToDirectory(path)` / `ToTarget(IExportTarget)` | Output directory, created on the first packet and cleared of an earlier dataset; or a host target that receives one named stream per file as given (no clearing) | one of the two is required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
 | `WithMaxPacketsPerBlock(int)` | Flush a row group after N packets (1 – `int.MaxValue`) | 50 000 |
-| `WithMaxBlockSize(long)` | Flush a row group at this estimated size (1 – `long.MaxValue`) | 16 MiB |
+| `WithMaxBlockSize(long)` | Flush a row group at this estimated size (`1 B` – `1 GiB`) | 16 MiB |
+| `WithLimits(ExporterLimits)` | Live limits (`export.maxBatchPackets`, `export.maxBatchSize`, `export.maxNestingDepth`) | catalog defaults |
 | `WithWriteMode(ExportWriteMode)` | `Background` writer thread or `Synchronous` writes on the caller thread | `Background` |
 | `WithContent(ExportContent)` | Shape, selected fields, and optional columns and files (info, frame bytes (default off), additional buffers (default off), custom texts) | `DefaultContent` |
 | `WithTimestampSorted(bool)` | Declare non-decreasing timestamps | `false` |
@@ -212,8 +212,7 @@ allowed values; the CLI refuses an option text outside the tables with the allow
   that refuses an entry makes the export report an `ExportErrorKind.IoError` with the target's reason; a target that limits
   its entries or open streams refuses the entry beyond the limit, and the entries opened before stay readable. Every entry is
   opened once and closed by the end of `OnFinish`. There is no stdout target.
-- If no packets arrive, no entry is opened and, with `ToDirectory`, no directory is created. The first packet opens the
-  first entry (with `ToDirectory`: creates the directory and clears old dataset files), even when that packet is then skipped.
+- If no packets arrive (and no fatal error or pre-open cancellation occurred), `OnFinish()` initializes the dataset and writes `export_info.parquet` plus a valid 0-row `packets.parquet` (and seeded `catalog.parquet` with `table_name = NULL` for `SelectedFields`). On the first packet (or empty finish), `ToDirectory` creates the directory and clears old dataset files.
 - A hierarchy packet without a field tree is skipped and counted: `ItemSkipped` carries `ExportErrorKind.SerializationError`
   and the message `Skip packets cannot be exported (HasFieldTree is false).`
 - A packet that cannot be added to a batch leaves the batch unchanged and is skipped. When writing a batch fails, the

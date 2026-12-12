@@ -45,7 +45,7 @@ internal sealed class DuckDbExporterFlushFailureTests
                     : "BIGINT";
                 DuckDbReadBack.Execute(
                     connection,
-                    Invariant($"CREATE TABLE field_{bag.Key}(packet_id INTEGER, node_id INTEGER, value {valueType}, PRIMARY KEY (packet_id, node_id))"));
+                    Invariant($"CREATE TABLE field_{bag.Key}(packet_id BIGINT, node_id INTEGER, value {valueType}, PRIMARY KEY (packet_id, node_id))"));
                 DuckDbReadBack.Execute(connection, Invariant($"INSERT INTO field_{bag.Key} VALUES ({rejected.Id.Value}, {bag.Value.Positions[0]}, 0)"));
                 return;
             }
@@ -197,7 +197,7 @@ internal sealed class DuckDbExporterFlushFailureTests
         await Assert.That(exporter.HasErrors).IsTrue();
         await Assert.That(exporter.SkippedCount).IsEqualTo(2);
         await Assert.That(exporter.ErrorCount).IsEqualTo(1);
-        await Assert.That(events).IsEqualTo(0);
+        await Assert.That(events).IsEqualTo(1);
     }
 
     /// <summary>

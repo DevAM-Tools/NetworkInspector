@@ -94,7 +94,7 @@ internal sealed class TextLineDetailTests
             using TextExporter unlimited = TextExporter.CreateBuilder()
                 .ToStream(unlimitedStream)
                 .WithDetailLevel(TextDetailLevel.Line)
-                .WithMaxTextLength(0)
+                .WithMaxTextLength(LimitValue.Off)
                 .Build();
 
             await Assert.That(unlimited.OnPacket(fullPacket)).IsTrue();

@@ -36,7 +36,19 @@ public sealed class ExportOutput : IDisposable
 
     /// <summary>Creates an output over <paramref name="target"/>.</summary>
     /// <param name="target">The target; already validated by the factory.</param>
-    private ExportOutput(IExportTarget target) => _Target = target;
+    /// <param name="flushPerItem">Whether streaming exporters flush each written item immediately.</param>
+    private ExportOutput(IExportTarget target, bool flushPerItem = false)
+    {
+        _Target = target;
+        FlushPerItem = flushPerItem;
+    }
+
+    /// <summary>
+    /// Whether streaming/container-buffering exporters should flush every written record immediately instead of
+    /// batching across items (set to <see langword="true"/> for <see cref="Stdout"/> or explicitly requested on a
+    /// stream or target).
+    /// </summary>
+    public bool FlushPerItem { get; }
 
     #endregion
 
@@ -56,25 +68,28 @@ public sealed class ExportOutput : IDisposable
     /// <summary>Creates an output that writes to an existing stream. The caller keeps ownership and the stream stays
     /// open.</summary>
     /// <param name="stream">The target stream; it may be non-seekable.</param>
+    /// <param name="flushPerItem">Whether streaming exporters should flush after each item.</param>
     /// <returns>A new <see cref="ExportOutput"/> that writes to the given stream.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="stream"/> is not writable.</exception>
-    public static ExportOutput FromStream(Stream stream) => new(new StreamExportTarget(stream));
+    public static ExportOutput FromStream(Stream stream, bool flushPerItem = false)
+        => new(new StreamExportTarget(stream), flushPerItem);
 
     /// <summary>Creates an output that writes to stdout.</summary>
     /// <returns>A new <see cref="ExportOutput"/> writing to the standard output stream, closed when the output is
     /// disposed.</returns>
-    public static ExportOutput Stdout() => new(StreamExportTarget.Stdout());
+    public static ExportOutput Stdout() => new(StreamExportTarget.Stdout(), flushPerItem: true);
 
     /// <summary>Creates an output that opens <see cref="ExportEntryName.Main"/> of a host target on its first
     /// write.</summary>
     /// <param name="target">The host's target.</param>
+    /// <param name="flushPerItem">Whether streaming exporters should flush after each item.</param>
     /// <returns>A new <see cref="ExportOutput"/> over <paramref name="target"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
-    public static ExportOutput FromTarget(IExportTarget target)
+    public static ExportOutput FromTarget(IExportTarget target, bool flushPerItem = false)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return new ExportOutput(target);
+        return new ExportOutput(target, flushPerItem);
     }
 
     #endregion
@@ -112,14 +127,6 @@ public sealed class ExportOutput : IDisposable
     #endregion
 
     #region Stream access
-
-    /// <summary>
-    /// Whether this output writes to an unbuffered streaming target (<see cref="Stdout"/> or an owning
-    /// <see cref="StreamExportTarget"/>) where container/line-buffering exporters flush every written record
-    /// immediately
-    /// instead of batching across frames.
-    /// </summary>
-    internal bool IsUnbufferedTarget => _Target is StreamExportTarget { OwnsStream: true };
 
     /// <summary>
     /// Returns the entry stream, opening it on the first call, and reports a refused open without an exception. A

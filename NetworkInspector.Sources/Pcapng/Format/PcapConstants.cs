@@ -174,7 +174,7 @@ internal static class PcapConstants
     /// Default snap length (262144 bytes), the implicit cap on a legacy PCAP record when the global header declares a
     /// snaplen of 0. Constant. Threat: a hostile record header demanding a huge allocation in a file that declares no
     /// limit; a capture with larger packets must declare its snaplen. Applied by the legacy record validation of the
-    /// readers (<c>PcapngBlockLayout.TryValidateLegacyInclLen</c>).
+    /// readers (<c>PcapngReadLimits.TryAcceptLegacyRecord</c>).
     /// </summary>
     /// <remarks>
     /// Sync: <c>NetworkInspector.Exporters/Pcapng/PcapngExporter.cs</c> (default snap length): the writer default
@@ -206,8 +206,6 @@ internal static class PcapConstants
     /// backends rely on it). The upper end of <c>pcapng.maxBlockSize</c> and the bound that remains when it is
     /// <c>off</c>.
     /// </summary>
-    internal const uint MaxBlockSize = (uint)DefaultMaxBlockSize;
-
     internal const uint MaxBlockSizeCeiling = int.MaxValue & ~3u;
 
     /// <summary>SHB fixed size before options: type(4) + len(4) + magic(4) + ver(4) + section_len(8) + trailing_len(4)

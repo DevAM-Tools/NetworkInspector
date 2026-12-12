@@ -107,8 +107,10 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// </summary>
     private readonly PooledBuffer _CompressedBuf;
 
-    /// <summary>Number of objects written into containers so far (the header <c>obj_count</c>).</summary>
-    private int _ObjectsWritten;
+    /// <summary>
+    /// Number of objects written into containers so far (the header <c>obj_count</c>, checked against u32 max).
+    /// </summary>
+    private ulong _ObjectsWritten;
 
     /// <summary>Bytes of containers written to the stream after the file header (padded, as stored).</summary>
     private long _BytesWritten;
@@ -183,8 +185,19 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         _HeaderPosition = stream.CanSeek
             ? stream.Position
             : 0L;
-        _WriteFileHeader(_StartNs);
+        try
+        {
+            _WriteFileHeader(_StartNs);
+        }
+        catch
+        {
+            _CompressedBuf.Return();
+            throw;
+        }
     }
+
+    /// <summary>Returns rented compression buffers cleanly on disposal or abort (idempotent).</summary>
+    internal void ReturnBuffers() => _CompressedBuf.Return();
 
     #endregion
 
@@ -296,15 +309,11 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// date.</param>
     private void _WriteBlfDate(Span<byte> dest, long unixNanos)
     {
-        if (unixNanos <= 0)
-        {
-            dest.Slice(0, 16).Clear();
-            return;
-        }
+        long clamped = unixNanos < 0 ? 0L : unixNanos;
 
         // The BLF header stores wall-clock SYSTEMTIME without a zone; the zone is a builder option (default UTC) so
         // writer and reader agree on a machine-independent zone, independent of the host's local time.
-        DateTimeOffset dto = DateTimeOffset.FromUnixTimeMilliseconds(unixNanos / 1_000_000);
+        DateTimeOffset dto = DateTimeOffset.FromUnixTimeMilliseconds(clamped / 1_000_000);
         DateTime local = TimeZoneInfo.ConvertTime(dto, _TimestampTimeZone).DateTime;
 
         BinaryPrimitives.WriteUInt16LittleEndian(dest, (ushort)local.Year);
@@ -314,7 +323,7 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(8), (ushort)local.Hour);
         BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(10), (ushort)local.Minute);
         BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(12), (ushort)local.Second);
-        BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(14), (ushort)(unixNanos / 1_000_000 % 1_000));
+        BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(14), (ushort)(clamped / 1_000_000 % 1_000));
     }
 
     #endregion
@@ -432,8 +441,14 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         // padded to 4-byte alignment.
         int uncompressedTotal = containerHeaderTotal + (int)uncompressedSize;
         int uncompressedPadded = uncompressedTotal + BlfConstants.AlignmentPaddingByteCount(uncompressedTotal);
+        if (_ObjectsWritten > uint.MaxValue - (ulong)container.ObjectCount)
+        {
+            throw new InvalidOperationException(
+                "BLF object count exceeds the 32-bit header limit (4,294,967,295 objects).");
+        }
+
         _UncompressedBytesWritten += uncompressedPadded;
-        _ObjectsWritten += container.ObjectCount;
+        _ObjectsWritten += (ulong)container.ObjectCount;
     }
 
     /// <summary>
@@ -474,10 +489,15 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// <returns>A <see cref="BlfWriterFinishResult"/> with the finalized file header.</returns>
     internal BlfWriterFinishResult Finish(long endNs)
     {
-        _Stream.Flush();
-
-        // Return the compressed buffer to the pool (no longer needed)
-        _CompressedBuf.Return();
+        try
+        {
+            _Stream.Flush();
+        }
+        finally
+        {
+            // Return the compressed buffer to the pool even if Flush throws.
+            _CompressedBuf.Return();
+        }
 
         // Build the finalized 144-byte file header with all statistics
         byte[] finalHeader = new byte[FileHeaderSize];
@@ -507,7 +527,7 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         // h[72..76] = 0  (restore_point_offset, already zeroed)
         // h[76..144] = 0 (padding, already zeroed)
 
-        return new BlfWriterFinishResult(finalHeader, _ObjectsWritten, _HeaderPosition);
+        return new BlfWriterFinishResult(finalHeader, (uint)_ObjectsWritten, _HeaderPosition);
     }
 
     /// <summary>
@@ -550,7 +570,7 @@ internal sealed class BlfWriterFinishResult
     /// <param name="objectCount">Total number of objects written.</param>
     /// <param name="headerPosition">Stream position where the file (and its header) starts; 0 for a fresh
     /// stream.</param>
-    internal BlfWriterFinishResult(byte[] finalizedHeader, int objectCount, long headerPosition = 0)
+    internal BlfWriterFinishResult(byte[] finalizedHeader, uint objectCount, long headerPosition = 0)
     {
         _FinalizedHeader = finalizedHeader;
         ObjectCount = objectCount;
@@ -558,7 +578,7 @@ internal sealed class BlfWriterFinishResult
     }
 
     /// <summary>Total number of objects written to the BLF file.</summary>
-    internal int ObjectCount
+    internal uint ObjectCount
     {
         get;
     }

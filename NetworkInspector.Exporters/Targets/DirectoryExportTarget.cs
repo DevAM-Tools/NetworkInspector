@@ -18,10 +18,10 @@ namespace NetworkInspector.Exporters;
 /// </summary>
 /// <remarks>
 /// Security: the entry grammar keeps every name relative and free of <c>..</c> (<see cref="ExportEntryName"/>); the
-/// target also
-/// resolves the full path and confirms it stays below the root (defence in depth against a future grammar change).
-/// Rejected:
-/// trusting the grammar alone. Residual risk: a symbolic link inside the root that points elsewhere is followed.
+/// target also resolves the full path, confirms it stays below the root, and rejects symbolic links and reparse points
+/// at the root, every subdirectory below the root, and the entry file via <see cref="EnsureUnlinked"/>. Rejected:
+/// trusting the grammar alone or rejecting OS ancestor symlinks above the root (e.g. <c>/tmp</c>).
+/// Residual risk: a TOCTOU race if a local attacker swaps a subdirectory for a symlink between validation and open.
 /// </remarks>
 /// <seealso cref="IExportTarget"/>
 /// <seealso cref="FileExportTarget"/>

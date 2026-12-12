@@ -402,6 +402,12 @@ internal abstract class ColumnarExportCore<TBatch>
             });
         }
 
+        // Report per-packet nesting truncation (Columnar hierarchy shape) once per packet.
+        if (!AfterPacketAdded())
+        {
+            return false;
+        }
+
         // The packet is counted before the hand-off: the batch that leaves includes it, and a batch that is dropped or
         // lost
         // takes its packets back out of the count together with the others (see DrainLostBatches).
@@ -477,9 +483,57 @@ internal abstract class ColumnarExportCore<TBatch>
 
 
     /// <summary>
-    /// Handles a skipped packet: increments the counters, raises <c>ItemSkipped</c> in tolerant mode, and latches the
-    /// error in
-    /// strict mode.
+    /// Runs after <see cref="TryAddPacket"/> succeeded (and before counting/flushing) so a format can report
+    /// per-packet nesting truncation via <see cref="ReportNestingTruncation"/>.
+    /// </summary>
+    /// <returns><see langword="true"/> to keep the packet and continue; <see langword="false"/> when strict mode
+    /// rolled back the packet and aborted.</returns>
+    protected virtual bool AfterPacketAdded() => true;
+
+    /// <summary>
+    /// Reports a nesting-depth truncation hit using <see cref="ExporterLimits.NestingDepth"/>'s hit sentence.
+    /// In tolerant mode the packet or block is kept and written, so <see cref="ErrorCount"/> increments and
+    /// <c>ItemSkipped</c> is raised without incrementing <see cref="SkippedCount"/>; in strict mode the item is
+    /// dropped, both counters increment, and the export stops.
+    /// </summary>
+    /// <param name="error">The truncation error details.</param>
+    /// <returns><see langword="true"/> in tolerant mode; <see langword="false"/> in strict mode (abort).</returns>
+    protected bool ReportTruncation(ExportErrorEventArgs error)
+    {
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            return HandleSkip(error);
+        }
+
+        if (ErrorCount < int.MaxValue)
+        {
+            ErrorCount++;
+        }
+
+        _RaiseItemSkipped(error);
+        return true;
+    }
+
+    /// <summary>
+    /// Reports a nesting-depth truncation hit using <see cref="ExporterLimits.NestingDepth"/>'s hit sentence.
+    /// </summary>
+    /// <param name="truncatedCount">Number of subtrees truncated in the current packet.</param>
+    /// <param name="depthLimit">Effective depth ceiling that triggered truncation.</param>
+    /// <returns><see langword="true"/> in tolerant mode; <see langword="false"/> in strict mode (abort).</returns>
+    protected bool ReportNestingTruncation(int truncatedCount, int depthLimit) =>
+        ReportTruncation(new ExportErrorEventArgs
+        {
+            ItemIndex = _InputIndex,
+            Kind = ExportErrorKind.MalformedData,
+            Message = ExporterLimits.NestingDepth.HitMessage(
+                Invariant($"{truncatedCount} field subtree(s) exceeded the maximum nesting depth in packet {_InputIndex}"),
+                LimitValue.Of(depthLimit),
+                "Change the maxNestingDepth export setting."),
+        });
+
+    /// <summary>
+    /// Handles a skipped packet: increments the counters, raises <c>ItemSkipped</c> (in both tolerant mode and once for
+    /// the triggering error in strict mode), and latches the error in strict mode.
     /// </summary>
     /// <param name="error">The error to report; its <see cref="ExportErrorEventArgs.ItemIndex"/> names the skipped
     /// item.</param>
@@ -497,13 +551,13 @@ internal abstract class ColumnarExportCore<TBatch>
             ErrorCount++;
         }
 
+        _RaiseItemSkipped(error);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             HasError = true;
             return false;
         }
 
-        _RaiseItemSkipped(error);
         return true;
     }
 
@@ -539,23 +593,22 @@ internal abstract class ColumnarExportCore<TBatch>
                 ErrorCount++;
             }
 
-            if (!reportAlways && ErrorTolerance == ErrorToleranceMode.Strict)
-            {
-                HasError = true;
-                continue;
-            }
-
-            if (reportAlways)
-            {
-                HasError = true;
-            }
-
             _RaiseItemSkipped(new ExportErrorEventArgs
             {
                 ItemIndex = lost.FirstItemIndex,
                 Kind = lost.Kind,
                 Message = lost.Message,
             });
+
+            if (reportAlways || ErrorTolerance == ErrorToleranceMode.Strict)
+            {
+                HasError = true;
+            }
+
+            if (!reportAlways && ErrorTolerance == ErrorToleranceMode.Strict)
+            {
+                break;
+            }
         }
     }
 
@@ -598,7 +651,7 @@ internal abstract class ColumnarExportCore<TBatch>
 
         _RaiseItemSkipped(new ExportErrorEventArgs
         {
-            ItemIndex = _InputIndex,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });

@@ -198,7 +198,9 @@ internal sealed class JsonLinesFormatTests
                 emptyFileExporter.OnFinish();
             }
 
-            await Assert.That(File.Exists(emptyFile)).IsFalse();
+            // Empty JsonExportFormat.Lines ToFile creates a valid 0-byte NDJSON file on disk.
+            await Assert.That(File.Exists(emptyFile)).IsTrue();
+            await Assert.That(new FileInfo(emptyFile).Length).IsEqualTo(0L);
         }
         finally
         {
@@ -223,7 +225,9 @@ internal sealed class JsonLinesFormatTests
         using (MemoryStream ascRaw = new())
         {
             StreamExportTarget ascTarget = new(ascRaw, ownsStream: true);
-            using AscExporter ascExporter = AscExporter.CreateBuilder().ToTarget(ascTarget).Build();
+            using AscExporter ascExporter = AscExporter.CreateBuilder()
+                .ToTarget(ascTarget, flushPerItem: true)
+                .Build();
             await Assert.That(ascExporter.OnFrame(canFrame1)).IsTrue();
             long afterFirst = ascRaw.Length;
             await Assert.That(afterFirst).IsGreaterThan(0L);
@@ -237,7 +241,7 @@ internal sealed class JsonLinesFormatTests
         {
             StreamExportTarget blfTarget = new(blfRaw, ownsStream: true);
             using BlfExporter blfExporter = BlfExporter.CreateBuilder()
-                .ToTarget(blfTarget)
+                .ToTarget(blfTarget, flushPerItem: true)
                 .WithWriteMode(ExportWriteMode.Synchronous)
                 .Build();
             await Assert.That(blfExporter.OnFrame(ethFrames[0])).IsTrue();

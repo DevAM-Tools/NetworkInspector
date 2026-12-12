@@ -59,7 +59,7 @@ internal sealed class SemanticVersionTests
     [Test]
     public async Task AcceptsLeadingZerosInBuildMetadata() => await Assert.That(_Parses("1.2.3+001")).IsTrue();
 
-    [Test]
+    [Test, Property("Card", "TEST-PLUGIN-HOST-VERSION")]
     public async Task RefusesEmptyNullAndOverlongText()
     {
         string atBound = "1.0.0-" + new string('a', SemanticVersion.MaxTextLength - 6);
@@ -69,6 +69,15 @@ internal sealed class SemanticVersionTests
         await Assert.That(atBound.Length).IsEqualTo(256);
         await Assert.That(_Parses(atBound)).IsTrue();
         await Assert.That(_Parses(atBound + "a")).IsFalse();
+
+        // Public constructor enforces the same 256-character ceiling so ToString always round-trips through TryParse.
+        SemanticVersion maxValid = new(1, 0, 0, new string('a', SemanticVersion.MaxTextLength - 6));
+        await Assert.That(maxValid.ToString().Length).IsEqualTo(SemanticVersion.MaxTextLength);
+        await Assert.That(SemanticVersion.TryParse(maxValid.ToString(), out SemanticVersion roundTripped)).IsTrue();
+        await Assert.That(roundTripped).IsEqualTo(maxValid);
+
+        await Assert.That(() => new SemanticVersion(1, 0, 0, new string('a', SemanticVersion.MaxTextLength - 5)))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

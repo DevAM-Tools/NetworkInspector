@@ -66,7 +66,7 @@ internal static class PathRules
             copy[i] = filter;
         }
 
-        return copy;
+        return Array.AsReadOnly(copy);
     }
 
     /// <summary>Whether a filter matches <c>*.</c> followed by one or more ASCII letters or digits.</summary>

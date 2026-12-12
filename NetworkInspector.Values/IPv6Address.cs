@@ -150,6 +150,13 @@ public readonly record struct IPv6Address
         text = text.Trim(HexDigits.Surrounding);
         result = default;
 
+        // Perf: the full grammar (eight 4-digit hex groups + 7 colons) is at most 39 chars;
+        // reject impossible lengths before scanning.
+        if (text.Length > MaxFormattedLength)
+        {
+            return false;
+        }
+
         // Locate a '::' expansion, if present.
         int colonColon = -1;
         for (int i = 0; i < text.Length - 1; i++)
@@ -188,7 +195,8 @@ public readonly record struct IPv6Address
             if (leftCount + rightCount > 7) { return false; } // at least one zero group needed
 
             for (int i = 0; i < leftCount; i++) { groups[i] = leftGroups[i]; }
-            // Zero groups are already zeroed by stackalloc
+            // Explicitly clear the compressed gap so correctness does not rely on implicit stack zeroing.
+            groups.Slice(leftCount, 8 - leftCount - rightCount).Clear();
             for (int i = 0; i < rightCount; i++) { groups[8 - rightCount + i] = rightGroups[i]; }
             groupsFilled = 8;
         }

@@ -133,7 +133,11 @@ internal sealed class PbfExportCore : ColumnarExportCore<PbfBlock>
 
         try
         {
-            shouldFlush = Pipeline.Current.AddPacket(packet);
+            PbfBlock open = Pipeline.Current;
+            shouldFlush = open.Columnar is not null
+                ? open.Columnar.Batch.AddPacket(
+                    packet, rollbackOnNestingTruncation: ErrorTolerance == ErrorToleranceMode.Strict)
+                : open.AddPacket(packet);
         }
         catch (Exception ex)
         {
@@ -147,6 +151,18 @@ internal sealed class PbfExportCore : ColumnarExportCore<PbfBlock>
 
         kind = default;
         message = null;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected override bool AfterPacketAdded()
+    {
+        ColumnarPacketBatch? batch = Pipeline.Current.Columnar?.Batch;
+        if (batch is not null && batch.LastTruncatedFieldCount > 0)
+        {
+            return ReportNestingTruncation(batch.LastTruncatedFieldCount, batch.LastTruncatedAtDepth);
+        }
+
         return true;
     }
 
@@ -194,7 +210,7 @@ internal sealed class PbfExportCore : ColumnarExportCore<PbfBlock>
         // block is the
         // unit that is written (tolerant) or dropped (strict).
         int firstItemIndex = BatchFirstIndex;
-        if (HandleSkip(new ExportErrorEventArgs
+        if (ReportTruncation(new ExportErrorEventArgs
         {
             ItemIndex = firstItemIndex,
             Kind = ExportErrorKind.MalformedData,

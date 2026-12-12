@@ -1465,13 +1465,6 @@ public sealed partial class SettingsManager : IDisposable
         bool complete = false;
         try
         {
-            IReadOnlyList<string> groupFiles = _Store.ListGroupFiles();
-            if (groupFiles.Count == 0)
-            {
-                complete = true;
-                return [];
-            }
-
             // The file of the own limits first: a stored limit then bounds every other file of this load. Only a
             // manager that registered its own limits reads it first; for every other manager it is an ordinary group
             // file below.
@@ -1479,12 +1472,20 @@ public sealed partial class SettingsManager : IDisposable
             string? actualOwnFileName = null;
             if (_OwnLimitsRegistered != 0)
             {
-                foreach (string candidate in groupFiles)
+                if (_Store.GroupFileExists(ownFileName))
                 {
-                    if (string.Equals(candidate, ownFileName, StringComparison.OrdinalIgnoreCase))
+                    actualOwnFileName = ownFileName;
+                }
+                else
+                {
+                    // Legacy case variant on case-sensitive filesystems: scan lazily without retaining all names.
+                    foreach (string candidate in _EnumerateStoreGroupFiles())
                     {
-                        actualOwnFileName = candidate;
-                        break;
+                        if (string.Equals(candidate, ownFileName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            actualOwnFileName = candidate;
+                            break;
+                        }
                     }
                 }
             }
@@ -1501,8 +1502,8 @@ public sealed partial class SettingsManager : IDisposable
             }
 
             // Each group file is independent: a bad file produces a warning and is skipped, only I/O errors abort the
-            // load.
-            foreach (string fileName in groupFiles)
+            // load. Enumerate lazily so settings.maxGroupFiles bounds listing work and memory.
+            foreach (string fileName in _EnumerateStoreGroupFiles())
             {
                 if (actualOwnFileName is not null
                     && string.Equals(fileName, actualOwnFileName, StringComparison.OrdinalIgnoreCase))
@@ -2073,9 +2074,34 @@ public sealed partial class SettingsManager : IDisposable
                 _ = _ParseGroupObject(staleFileName, existing);
             }
 
+            // Preflight: serialize every group file and the resulting ownership manifest and verify each fits within
+            // settings.maxFileSize before performing any irreversible write or delete.
+            List<(string FileName, byte[] Bytes)> serializedGroups = new(groups.Count);
             foreach (KeyValuePair<string, JsonObject> group in groups)
             {
-                storeLock.WriteGroupFile(Invariant($"{group.Key}.json"), _SerializeGroupObject(group.Value));
+                string fileName = Invariant($"{group.Key}.json");
+                byte[] bytes = _SerializeGroupObject(group.Value);
+                if (bytes.LongLength > maxBytes)
+                {
+                    throw new JsonException(_OversizedText(fileName));
+                }
+
+                serializedGroups.Add((fileName, bytes));
+            }
+
+            HashSet<string> nextOwned = new(previouslyOwned, StringComparer.OrdinalIgnoreCase);
+            nextOwned.UnionWith(currentGroupFiles);
+            nextOwned.ExceptWith(staleFiles);
+            byte[] manifestBytes = _SerializeOwnedGroupFiles(nextOwned);
+            if (manifestBytes.LongLength > maxBytes)
+            {
+                // Invariant: Save verifies _Store is non-null before acquiring the lock.
+                throw new JsonException(_OversizedText(_Store!.ManifestLabel));
+            }
+
+            foreach ((string fileName, byte[] bytes) in serializedGroups)
+            {
+                storeLock.WriteGroupFile(fileName, bytes);
             }
 
             HashSet<string> deleted = new(StringComparer.OrdinalIgnoreCase);
@@ -2087,9 +2113,7 @@ public sealed partial class SettingsManager : IDisposable
 
             // Keep the manifest entries of files that other managers own; add what this save wrote, drop what it
             // deleted.
-            previouslyOwned.UnionWith(currentGroupFiles);
-            previouslyOwned.ExceptWith(deleted);
-            storeLock.WriteOwnedManifest(_SerializeOwnedGroupFiles(previouslyOwned));
+            storeLock.WriteOwnedManifest(manifestBytes);
             storeLock.CleanupTempFiles();
             storeLock.Commit();
 
@@ -2120,6 +2144,14 @@ public sealed partial class SettingsManager : IDisposable
             throw PersistenceSettingsException.ForAccessDenied(ex);
         }
     }
+
+    /// <summary>Returns a lazy group-file stream when the store supports one, falling back to
+    /// <see cref="ISettingsStore.ListGroupFiles"/> for custom stores.</summary>
+    /// <returns>Sequence of group file names in the store.</returns>
+    private IEnumerable<string> _EnumerateStoreGroupFiles() =>
+        _Store is IGroupFileEnumerator streaming
+            ? streaming.EnumerateGroupFiles()
+            : _Store!.ListGroupFiles(); // Invariant: callers verify _Store is non-null before loading.
 
     /// <summary>
     /// Reads the owned-group manifest from the locked store. Missing files yield an empty set so unrelated JSON is

@@ -29,6 +29,9 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Source has stopped, exhausted its bounds, errored fatally, or been disposed.</summary>
     private const int _StateStopped = 2;
 
+    /// <summary>Startup is in progress registering interfaces before publishing <see cref="_StateRunning"/>.</summary>
+    private const int _StateStarting = 3;
+
     /// <summary>Native <c>PCAP_ERROR_NO_SUCH_DEVICE</c> activation error code. Format fact.</summary>
     private const int _PcapErrorNoSuchDevice = -5;
 
@@ -910,7 +913,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _Disposed) != 0, this);
         ArgumentNullException.ThrowIfNull(registry);
 
-        if (Interlocked.CompareExchange(ref _State, _StateRunning, _StateCreated) != _StateCreated)
+        if (Interlocked.CompareExchange(ref _State, _StateStarting, _StateCreated) != _StateCreated)
         {
             throw new InvalidOperationException("LiveSource has already been started. Open a fresh LiveSource for another capture.");
         }
@@ -920,6 +923,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             ? null
             : _Options.CaptureFilter;
 
+        FrameInterfaceRegistration[] registrations = new FrameInterfaceRegistration[_Slots.Length];
         for (int i = 0; i < _Slots.Length; i++)
         {
             LiveHandleSlot slot = _Slots[i];
@@ -945,17 +949,40 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 properties[PcapInterfacePropertyKeys.Speed] = slot.Interface.SpeedBitsPerSecond.Value;
             }
 
-            slot.InterfaceId = registry.Register(
-                sourceId,
+            registrations[i] = new FrameInterfaceRegistration(
                 slot.UiName,
                 slot.Interface.Description,
                 slot.LinkType,
                 properties);
         }
 
+        FrameInterfaceId[] assigned;
+        try
+        {
+            assigned = registry.RegisterBatch(sourceId, registrations);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+
+        for (int i = 0; i < _Slots.Length; i++)
+        {
+            _Slots[i].InterfaceId = assigned[i];
+        }
+
         _StartTimestamp = Stopwatch.GetTimestamp();
         _LastIdleStatsPollTimestamp = _StartTimestamp;
         Volatile.Write(ref _Registry, registry);
+        if (Interlocked.CompareExchange(ref _State, _StateRunning, _StateStarting) != _StateStarting)
+        {
+            // Concurrent Dispose moved _State to _StateStopped while Start was registering; never overwrite Stopped.
+            Volatile.Write(ref _Registry, null);
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _Disposed) != 0, this);
+            throw new InvalidOperationException("LiveSource was stopped during Start.");
+        }
+
         _PollStatsWithGate();
     }
 
@@ -974,6 +1001,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
         if (Volatile.Read(ref _Exhausted) != 0 || Volatile.Read(ref _StopRequested) != 0)
         {
+            _ReleaseCancelRegistration();
             Volatile.Write(ref _State, _StateStopped);
             return null;
         }
@@ -981,6 +1009,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         if (_IsBoundReached())
         {
             _PollStatsWithGate();
+            _ReleaseCancelRegistration();
             Volatile.Write(ref _Exhausted, 1);
             Volatile.Write(ref _State, _StateStopped);
             return null;
@@ -1548,6 +1577,7 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     private void _ThrowCanceled(CancellationToken cancellationToken)
     {
         _ReleaseCancelRegistration();
+        Volatile.Write(ref _Exhausted, 1);
         Volatile.Write(ref _State, _StateStopped);
         cancellationToken.ThrowIfCancellationRequested();
         throw new OperationCanceledException(cancellationToken);

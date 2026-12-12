@@ -100,19 +100,30 @@ internal static class PbfExporterRegistration
 
         BatchingOptions batching = ExportContentOptions.ReadBatching(values);
         return ExporterBuild.TryBuildOnTarget<IPacketListener>(
-            () => PbfExporter.CreateBuilder()
-                .ToTarget(request.Target)
-                .WithFormat(format)
-                .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
-                .WithWriteMode(batching.WriteMode)
-                .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
-                .WithMaxBlockSize(batching.MaxBatchBytes)
-                .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
-                .WithCompressed(compressed)
-                .WithTrailerIndex(trailer)
-                .WithTimestampSorted(sorted)
-                .WithCancellationToken(request.CancellationToken)
-                .Build(),
+            () =>
+            {
+                PbfExporter.Builder builder = PbfExporter.CreateBuilder()
+                    .ToTarget(request.Target)
+                    .WithFormat(format)
+                    .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
+                    .WithWriteMode(batching.WriteMode)
+                    .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
+                    .WithCompressed(compressed)
+                    .WithTrailerIndex(trailer)
+                    .WithTimestampSorted(sorted)
+                    .WithCancellationToken(request.CancellationToken);
+                if (batching.HasExplicitPackets)
+                {
+                    builder.WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch);
+                }
+
+                if (batching.HasExplicitBytes)
+                {
+                    builder.WithMaxBlockSize(batching.MaxBatchBytes);
+                }
+
+                return builder.Build();
+            },
             out listener, out error);
     }
 

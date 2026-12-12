@@ -34,7 +34,7 @@ internal readonly struct PcapPacketHeader
 
     /// <summary>
     /// Number of octets captured and saved in the file. Untrusted: it sizes the record data read, so it must pass
-    /// <see cref="PcapngBlockLayout.TryValidateLegacyInclLen"/> (snaplen and size cap) before it is used.
+    /// <see cref="PcapngReadLimits.TryAcceptLegacyRecord"/> (snaplen and live size limit) before it is used.
     /// </summary>
     public uint InclLen
     {

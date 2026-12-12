@@ -1190,7 +1190,83 @@ internal sealed class JsonConfigFileTests
             out TestSimpleConfig? _, out string? error);
 
         await Assert.That(result).IsFalse();
-        await Assert.That(error!).Contains("Failed to parse JSON");
+        await Assert.That(error!).Contains(SettingsLimits.MaxJsonDepth.Key);
+    }
+
+    [Test]
+    public async Task AForwardOnlyStreamNamesMaxJsonDepthAndDistinguishesShallowSyntaxErrors()
+    {
+        // Forward-only stream that delivers 3 bytes at a time, splitting escaped quotes and nested brackets.
+        string deepJson = "{\"Label\":\"a\\\"[{{]]\",\"Count\":1,\"extra\":[[[[[1]]]]]}";
+        using OneWayChunkStream deepStream = new(Encoding.UTF8.GetBytes(deepJson), chunkSize: 3);
+        bool deepLoaded = JsonConfigStream.TryLoad(
+            deepStream,
+            TestJsonContext.Default.TestSimpleConfig,
+            out TestSimpleConfig? _,
+            out string? deepError,
+            new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+        await Assert.That(deepLoaded).IsFalse();
+        await Assert.That(deepError!).Contains(SettingsLimits.MaxJsonDepth.Key);
+        await Assert.That(deepStream.CanRead).IsTrue();
+
+        // Exactly at the depth limit succeeds even with escaped quotes/brackets inside string values.
+        string atLimitJson = "{\"Label\":\"a\\\"[[[[[[[\",\"Count\":1,\"extra\":[[[1]]]}";
+        using OneWayChunkStream atLimitStream = new(Encoding.UTF8.GetBytes(atLimitJson), chunkSize: 2);
+        bool atLimitLoaded = JsonConfigStream.TryLoad(
+            atLimitStream,
+            TestJsonContext.Default.TestSimpleConfig,
+            out TestSimpleConfig? parsed,
+            out string? atLimitError,
+            new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+        await Assert.That(atLimitLoaded).IsTrue();
+        await Assert.That(atLimitError).IsNull();
+        await Assert.That(parsed!.Count).IsEqualTo(1);
+
+        // Shallow syntax error retains parse diagnostic and does not misreport depth.
+        using OneWayChunkStream badStream = new(Encoding.UTF8.GetBytes("{\"Label\": broken}"), chunkSize: 3);
+        bool badLoaded = JsonConfigStream.TryLoad(
+            badStream,
+            TestJsonContext.Default.TestSimpleConfig,
+            out TestSimpleConfig? _,
+            out string? badError,
+            new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+        await Assert.That(badLoaded).IsFalse();
+        await Assert.That(badError!).Contains("Failed to parse JSON");
+        await Assert.That(badError!).DoesNotContain(SettingsLimits.MaxJsonDepth.Key);
+    }
+
+    /// <summary>Non-seekable chunked stream for testing forward-only JSON stream limits.</summary>
+    private sealed class OneWayChunkStream(byte[] data, int chunkSize) : Stream
+    {
+        private int _Offset;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => _Offset;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int take = Math.Min(Math.Min(count, chunkSize), data.Length - _Offset);
+            if (take <= 0)
+            {
+                return 0;
+            }
+
+            Buffer.BlockCopy(data, _Offset, buffer, offset, take);
+            _Offset += take;
+            return take;
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     [Test]

@@ -109,7 +109,7 @@ public sealed class TextRegistry
             }
 
             _LanguageList.Add(language);
-            Volatile.Write(ref _Languages, _LanguageList.ToArray());
+            Volatile.Write(ref _Languages, Array.AsReadOnly(_LanguageList.ToArray()));
         }
     }
 

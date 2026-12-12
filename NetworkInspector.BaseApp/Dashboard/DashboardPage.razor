@@ -52,35 +52,38 @@
                 }
             </div>
         </Popover>
-        <Popover Id="dash-menu" Label="@_T.DashboardMenu">
-            @* The layout transfer: Export to file and Copy layout give the document of dashboard.export; Import from file and Paste
-               layout check it with a dry run of dashboard.import, ask with the counts, then import; Undo import shows while the
-               layout is still the one this window imported. Paste layout is the base's paste button (the clipboard is read only
-               from its click, bounded by ui.clipboardReadSize), outside the menu element, because a menu holds only menu items. *@
-            <div role="menu" aria-label="@_T.DashboardMenu" class="ni-dash-menu">
-                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-export-file" @onclick="_ExportToFileAsync">
-                    <span class="ni-context-label">@_T.ExportToFile</span>
-                </button>
-                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-copy-layout" @onclick="_CopyLayoutAsync">
-                    <span class="ni-context-label">@_T.CopyLayout</span>
-                </button>
-                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-file" @onclick="_ImportFromFileAsync">
-                    <span class="ni-context-label">@_T.ImportFromFile</span>
-                </button>
-                @if (_CanUndoImport)
-                {
-                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-undo" @onclick="_UndoImportAsync">
-                        <span class="ni-context-label">@_T.UndoImport</span>
+        @if (_LayoutPersistenceEnabled)
+        {
+            <Popover Id="dash-menu" Label="@_T.DashboardMenu">
+                @* The layout transfer: Export to file and Copy layout give the document of dashboard.export; Import from file and Paste
+                   layout check it with a dry run of dashboard.import, ask with the counts, then import; Undo import shows while the
+                   layout is still the one this window imported. Paste layout is the base's paste button (the clipboard is read only
+                   from its click, bounded by ui.clipboardReadSize), outside the menu element, because a menu holds only menu items. *@
+                <div role="menu" aria-label="@_T.DashboardMenu" class="ni-dash-menu">
+                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-export-file" @onclick="_ExportToFileAsync">
+                        <span class="ni-context-label">@_T.ExportToFile</span>
                     </button>
-                }
-                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-reset" @onclick="_ResetAsync">
-                    <span class="ni-context-label">@_T.ResetLayout</span>
-                </button>
-            </div>
-            <div class="ni-dash-menu-paste" data-test="dash-paste-layout">
-                <PasteButton Label="@_T.PasteLayout" Pasted="_PasteLayoutAsync" />
-            </div>
-        </Popover>
+                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-copy-layout" @onclick="_CopyLayoutAsync">
+                        <span class="ni-context-label">@_T.CopyLayout</span>
+                    </button>
+                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-file" @onclick="_ImportFromFileAsync">
+                        <span class="ni-context-label">@_T.ImportFromFile</span>
+                    </button>
+                    @if (_CanUndoImport)
+                    {
+                        <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-undo" @onclick="_UndoImportAsync">
+                            <span class="ni-context-label">@_T.UndoImport</span>
+                        </button>
+                    }
+                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-reset" @onclick="_ResetAsync">
+                        <span class="ni-context-label">@_T.ResetLayout</span>
+                    </button>
+                </div>
+                <div class="ni-dash-menu-paste" data-test="dash-paste-layout">
+                    <PasteButton Label="@_T.PasteLayout" Pasted="_PasteLayoutAsync" />
+                </div>
+            </Popover>
+        }
     </PageTopRow>
     @if (!_Measured)
     {

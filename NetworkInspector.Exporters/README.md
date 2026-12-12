@@ -24,7 +24,7 @@ builder pattern and one lifecycle:
   and the LIN checksum model survive read → write → read. The round-trip tests are cross-validated with an independent reference reader.
 - **Analytics-ready columnar output.** Parquet, DuckDB, and PBF Columnar share one batch model with native
   unsigned 64-bit columns and a field catalog.
-- **No stray files.** Output is opened lazily on the first item, so a filter that matches nothing writes nothing.
+- **Valid empty output.** Output is opened lazily on the first accepted item, and calling `OnFinish()` with zero items (without a fatal error or pre-open cancellation) writes a valid empty file or dataset so downstream pipelines always find a well-formed output.
 - **Errors are reported, not swallowed.** Tolerant mode (default) skips bad items and raises `ItemSkipped`;
   strict mode stops at the first one. Every exporter counts written, skipped, and failed items.
 - **Safe cleanup.** `OnFinish()` always releases every buffer and the output, even after a failing trailer, and

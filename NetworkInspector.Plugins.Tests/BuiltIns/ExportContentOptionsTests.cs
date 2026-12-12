@@ -106,7 +106,7 @@ internal sealed class ExportContentOptionsTests
         await Assert.That(packets).Contains("1 to 2147483647");
         await Assert.That(packets).Contains("default 50000");
         await Assert.That(packets).Contains("memory");
-        await Assert.That(bytes).Contains("9223372036854775807");
+        await Assert.That(bytes).Contains("1073741824");
         await Assert.That(bytes).Contains("16777216");
         await Assert.That(manager.GetI64Setting("batchPackets")).IsEqualTo(50_000L);
         await Assert.That(manager.GetI64Setting("batchBytes")).IsEqualTo(16L * 1024 * 1024);

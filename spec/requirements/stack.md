@@ -254,13 +254,15 @@
 - **REQ-STACK-LISTENER-EXPORTER** — The system shall define the single-threaded push listener, parse-demand, and exporter
     contract family (`IFrameListener`, `IPacketListener`, `IParseDemandSource`, `IExporterStatistics`,
     `IExportByteProgress`, `IErrorTolerantExporter`): frame and packet listeners returning `false` to unsubscribe with
-    idempotent `OnFinish` notifications, parse-demand sources declaring a stable demand, exporter 64-bit statistics with
-    saturating skip/error counts, monotonic in-memory `EstimatedOutputBytes` without filesystem probing, and configurable
-    exporter error tolerance per
+    idempotent `OnFinish` notifications, parse-demand sources declaring a stable demand, saturating `int` exporter
+    statistics (`WrittenCount`, `SkippedCount`, `ErrorCount`), monotonic in-memory 64-bit `EstimatedOutputBytes` without
+    filesystem probing, and configurable exporter error tolerance (`Tolerant` skips and notifies `ItemSkipped`; `Strict`
+    notifies `ItemSkipped` once for the triggering error and aborts immediately; non-fatal advisories do not abort
+    `Strict`; fatal I/O aborts in both modes) per
     [core-frames-contracts § Source, listener, and exporter contract summary](../../docs/reference/core-frames-contracts.md#source-listener-and-exporter-contract-summary).
   - **Done when:** A developer implements a packet listener returning `false` on the third packet, observes `OnFinish` called
     once (and tolerated on a second call), verifies `EstimatedOutputBytes` increases monotonically in memory, and verifies
-    `Strict` mode aborts on the first recoverable export error without emitting `ItemSkipped`.
+    `Strict` mode notifies `ItemSkipped` once for the triggering export error and aborts immediately.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`IPacketListener.cs`](../../NetworkInspector.Core/Interfaces/IPacketListener.cs) `IPacketListener`, [`IErrorTolerantExporter.cs`](../../NetworkInspector.Core/Interfaces/IErrorTolerantExporter.cs) `IErrorTolerantExporter`

@@ -90,6 +90,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// </summary>
     private readonly PooledBuffer _SubColumnScratch = new(1024);
 
+    /// <summary>Reusable list for sorting field bags in ascending field-ID order without per-block
+    /// allocations.</summary>
+    private readonly List<FieldColumnBag> _SortedFieldBags = new(64);
+
     /// <summary>Creates a new columnar block builder.</summary>
     /// <param name="maxFieldId">
     /// Exclusive upper bound of the field IDs tracked in the presence bitmap. IDs at or above it are not rejected
@@ -101,14 +105,21 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// <param name="maxBlockSize">Maximum estimated block size before flush.</param>
     /// <param name="isTimestampSorted">Whether the caller guarantees non-decreasing packet timestamps.</param>
     /// <param name="limits">Optional live exporter limits.</param>
+    /// <param name="explicitMaxPackets">Explicit packet-count override, or <see langword="null"/>.</param>
+    /// <param name="explicitMaxBytes">Explicit byte-size override, or <see langword="null"/>.</param>
     internal ColumnarBlockBuilder(
         int maxFieldId,
         ExportContent content,
         int maxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch,
         long maxBlockSize = BatchLimits.DefaultBytesPerBatch,
-        bool isTimestampSorted = false, ExporterLimits? limits = null)
+        bool isTimestampSorted = false,
+        ExporterLimits? limits = null,
+        LimitValue? explicitMaxPackets = null,
+        LimitValue? explicitMaxBytes = null)
     {
-        _Batch = new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits);
+        _Batch = new ColumnarPacketBatch(
+            content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits,
+            explicitMaxPackets, explicitMaxBytes);
         _FieldPresence = new FieldPresence(maxFieldId);
     }
 
@@ -597,13 +608,19 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// <param name="buffer">The payload the field columns are appended to.</param>
     private void _WriteFieldColumns(ref PooledBuffer buffer)
     {
-        foreach (KeyValuePair<int, FieldColumnBag> entry in _Batch.FieldBags)
+        _SortedFieldBags.Clear();
+        foreach (FieldColumnBag bag in _Batch.FieldBags.Values)
         {
-            FieldColumnBag bag = entry.Value;
-            if (bag.RowCount == 0)
+            if (bag.RowCount > 0)
             {
-                continue;
+                _SortedFieldBags.Add(bag);
             }
+        }
+
+        _SortedFieldBags.Sort(static (a, b) => a.FieldIdValue.CompareTo(b.FieldIdValue));
+
+        foreach (FieldColumnBag bag in _SortedFieldBags)
+        {
 
             // One FieldColumn sub-message per field ID, built in the column scratch (length prefix first) and copied
             // into the

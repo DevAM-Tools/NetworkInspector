@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters.Tests.Csv;
@@ -300,8 +300,8 @@ internal sealed class CsvExporterTests
         // No packets — just finish
         exporter.OnFinish();
 
-        // With no packets, Start() is never called so no header is written either
-        await Assert.That(ms.Length).IsEqualTo(0);
+        // With no packets, OnFinish creates a valid empty CSV containing the configured header row.
+        await Assert.That(Encoding.UTF8.GetString(ms.ToArray())).IsEqualTo("No.,Time,Info,Length\r\n");
     }
 
     [Test]
@@ -449,8 +449,9 @@ internal sealed class CsvExporterTests
         // No packets — just finish
         exporter.OnFinish();
 
-        // With no packets, Start() is never called so the file is not created
-        await Assert.That(File.Exists(path)).IsFalse();
+        // With no packets, OnFinish still creates a valid empty CSV file containing the header row.
+        await Assert.That(File.Exists(path)).IsTrue();
+        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("No.,Time,Info,Length\r\n");
     }
 
     [Test]

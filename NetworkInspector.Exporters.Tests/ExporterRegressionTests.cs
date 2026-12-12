@@ -11,10 +11,12 @@ internal sealed class ExporterRegressionTests
     public async Task CompactRemembersExportedBytes()
     {
         byte[] reused = [1];
-        PreviousFieldStore store = new(8);
-        _ = store.CompareAndUpdate(4, FieldValue.NewBytes(reused), default, default);
+        PreviousFieldValueStore store = new(8);
+        FieldValueData first = FieldValueData.NewBytes(reused);
+        _ = store.CompareAndUpdate(4, true, in first, null, null);
         reused[0] = 2;
-        uint flags = store.CompareAndUpdate(4, FieldValue.NewBytes(reused), default, default);
+        FieldValueData second = FieldValueData.NewBytes(reused);
+        uint flags = store.CompareAndUpdate(4, true, in second, null, null);
         await Assert.That(flags & SameFlags.FieldSameValue).IsEqualTo(0u);
     }
 

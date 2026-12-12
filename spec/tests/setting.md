@@ -33,7 +33,7 @@ Requirements: [setting](../requirements/setting.md). Reference: [settings refere
 - **Proves:** REQ-SETTING-STORAGE-NAMES
 - **Class:** happy
 - **Layer:** unit
-- **Content:** `StorageNames` keeps direct names up to 120 code units unchanged, maps longer and device names deterministically with `.name` sidecars, and detects collisions.
+- **Content:** `StorageNames` keeps direct names up to 120 code units unchanged, maps longer and device names deterministically with `.name` sidecars, detects collisions, and refuses traversal, rooted, separator, and control-character storage-name components without touching outside files.
 - **State:** active · **Status:** ✅
 
 ### TEST-SETTING-STORAGE-SURROGATE
@@ -105,7 +105,7 @@ Requirements: [setting](../requirements/setting.md). Reference: [settings refere
 - **Proves:** REQ-SETTING-LIMIT-FILE-SIZE
 - **Class:** trust-boundary
 - **Layer:** unit
-- **Content:** `BoundedReadStream` and `SettingsManager` enforce `settings.maxFileSize` at the limit, one byte above, and `off` across reported lengths and streamed bytes.
+- **Content:** `BoundedReadStream` and `SettingsManager` enforce `settings.maxFileSize` at the limit, one byte above, and `off` across reported lengths, streamed bytes, and preflight-serialized outgoing group files and ownership manifests before writing or deleting files on disk.
 - **State:** active · **Status:** ✅
 
 ### TEST-SETTING-JSONDEPTH-DEFAULT
@@ -137,7 +137,7 @@ Requirements: [setting](../requirements/setting.md). Reference: [settings refere
 - **Proves:** REQ-SETTING-LIMIT-GROUP-FILES
 - **Class:** trust-boundary
 - **Layer:** unit
-- **Content:** Loading more group files than `settings.maxGroupFiles` loads up to the limit and emits `TooManyGroupFiles` naming `settings.maxGroupFiles`.
+- **Content:** Loading more group files than `settings.maxGroupFiles` enumerates directory entries lazily stopping at `maxGroupFiles + 1` (resolving `settings.json` directly first when own limits are registered), loads up to the limit, and emits `TooManyGroupFiles` naming `settings.maxGroupFiles`.
 - **State:** active · **Status:** ✅
 
 ### TEST-SETTING-TEXTLEN-DEFAULT
@@ -353,7 +353,7 @@ Requirements: [setting](../requirements/setting.md). Reference: [settings refere
 - **Proves:** REQ-SETTING-SAVE
 - **Class:** happy
 - **Layer:** integration
-- **Content:** `SettingsManager.Save` writes only non-default values, deletes emptied owned group files, preserves foreign files, and fails closed on unread or damaged targets.
+- **Content:** `SettingsManager.Save` writes only non-default values, deletes emptied owned group files, preserves foreign files, and fails closed before mutating disk on unread, damaged, or oversized outgoing group files or ownership manifests.
 - **State:** active · **Status:** ✅
 
 ### TEST-SETTING-MERGE-KEYS
@@ -361,7 +361,7 @@ Requirements: [setting](../requirements/setting.md). Reference: [settings refere
 - **Proves:** REQ-SETTING-MERGE-SAVE
 - **Class:** happy
 - **Layer:** integration
-- **Content:** `SettingsManager.SaveChanged` merges named keys concurrently across managers without lost updates, removes defaulted keys, and fails closed on damaged files.
+- **Content:** `SettingsManager.SaveChanged` merges named keys concurrently across managers without lost updates, removes defaulted keys, and fails closed before writing on damaged files or oversized outgoing group files or ownership manifests.
 - **State:** active · **Status:** ✅
 
 ### TEST-SETTING-ORPHAN-SORTED

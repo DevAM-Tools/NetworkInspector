@@ -123,13 +123,16 @@ markers.
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Licensing/LicenseConsent.cs`](../../NetworkInspector.Licensing/LicenseConsent.cs) `ILicenseConsentStore`, `MemoryLicenseConsentStore`
 
-- **REQ-LICENSING-FILE-STORE** — The licensing library shall ship `FileLicenseConsentStore` storing one marker per
+- **REQ-LICENSING-FILE-STORE** — The licensing library shall ship `FileLicenseConsentStore` normalizing any relative root
+    folder to its full canonical path once at construction (so later working-directory changes cannot redirect marker reads
+    or writes) and storing one marker per
     accepted hash at `{root}/accepted-{hash}.txt` holding exact `sha256 {hash}\n`: refusing leaf symbolic links or
     directory junctions on both the root folder and marker path (while tolerating OS ancestor symlinks), bounding reads
     to `maxBytes + 1` bytes, writing through a flushed `accepted-{hash}.txt.<32-hex>.tmp` file and atomic replace with
     bounded transient retry on sharing violations, deleting `.tmp` on every exit path, replacing damaged regular markers
     on write, and never touching markers for other hashes or foreign files.
-  - **Done when:** Concurrent writers persist the exact 72-byte marker with zero leftover `.tmp` files, foreign files
+  - **Done when:** Concurrent writers persist the exact 72-byte marker with zero leftover `.tmp` files, a store constructed
+    from a relative root keeps reading and writing at the original resolved folder after working-directory changes, foreign files
     and older markers remain untouched, damaged regular markers are replaced cleanly, and a junctioned/symlinked root
     folder is refused on both read and write.
   - **State:** active · **Met:** ✅
@@ -139,13 +142,15 @@ markers.
 - **REQ-LICENSING-CONSENT-GATE** — The licensing library shall provide a thread-safe `LicenseConsentGate` combining a
     `LicenseInventory` (including `LicenseInventory.Empty`, which starts `Closed` until accepted) or a broken reason
     (`CreateBroken`) with an `ILicenseConsentStore`, executing all store I/O and single-shot `Opened` notifications
-    strictly outside internal locks: supporting `Closed`, `Accepted`, `AcceptedThisRunOnly`, and `Broken` states,
+    strictly outside internal locks with per-subscriber exception isolation on `Opened` (a throwing listener shall never
+    suppress later `Opened` listeners or turn a committed `TryAccept`/`Refresh` transition into a failure): supporting `Closed`, `Accepted`, `AcceptedThisRunOnly`, and `Broken` states,
     recording `InitialMarkerWarning` when startup marker reading encounters corrupt, oversized, or unreadable/refused
     storage, refusing invalid, broken, or mismatched hashes via `TryAccept`, preventing a losing concurrent write from
     setting `MarkerProblem` once `Accepted`, and promoting `Closed` or `AcceptedThisRunOnly` to `Accepted` on
     `Refresh()` or a subsequent successful `TryAccept()`. `BaseApp.Core`'s `LicenseGate` shall wrap `LicenseConsentGate`
     and publish its `FileSystemWatcher` before enabling events with idempotent `IDisposable` cleanup.
-  - **Done when:** Re-entrant store and `Opened` callbacks read `gate.State` without deadlocking, a racy losing write
+  - **Done when:** Re-entrant store and `Opened` callbacks read `gate.State` without deadlocking, a throwing `Opened`
+    listener still lets later listeners run and keeps `TryAccept`/`Refresh` succeeding, a racy losing write
     leaves `MarkerProblem` null on an `Accepted` gate, `AcceptedThisRunOnly` promotes to `Accepted` on `Refresh()`
     without firing `Opened` a second time, and `Broken` refuses every acceptance.
   - **State:** active · **Met:** ✅
@@ -212,14 +217,17 @@ markers.
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Licensing.Build/LicenseOverrides.cs`](../../NetworkInspector.Licensing.Build/LicenseOverrides.cs) `LicenseOverrides`
 
-- **REQ-LICENSING-BUILD-CONFINEMENT** — The build collector shall enforce trust-boundary confinement and 16 MiB size
-    bounds on every package and build input: rejecting rooted or escaping `PackagePath` values (`NILIC003`), confining
+- **REQ-LICENSING-BUILD-CONFINEMENT** — The build collector shall enforce trust-boundary confinement, path-collision checks,
+    and 16 MiB size
+    bounds on every package and build input: rejecting canonical path collisions among configured output files (`--out`,
+    `--notices-out`, `--package-inputs`) or between any output file and any input file (`--assets`, `--overrides`,
+    `--self-license-file`, declared asset files) before reading, writing, or deleting outputs on failure; rejecting rooted or escaping `PackagePath` values (`NILIC003`), confining
     every open package or override license file against the OS-canonicalized root directory via `ConfinedFile.IsInside`
     (accepting junctioned/symlinked package roots while refusing files escaping through `..` or junctions/symlinks with
     `NILIC002` before recording package inputs), rejecting empty or whitespace-only text files (`NILIC003`), writing
     output atomically via a temporary file, and writing `--package-inputs` only after inventory validation and size
     checks succeed (never on failure).
-  - **Done when:** A junctioned `--packages` root succeeds for confined package files, an escaping `PackagePath` or
+  - **Done when:** Colliding output/output or output/input paths fail before mutating or deleting any file, a junctioned `--packages` root succeeds for confined package files, an escaping `PackagePath` or
     escaping package junction fails closed (`NILIC003`/`NILIC002`), whitespace-only license text fails with `NILIC003`,
     and `--package-inputs` is never written when collection fails.
   - **State:** active · **Met:** ✅

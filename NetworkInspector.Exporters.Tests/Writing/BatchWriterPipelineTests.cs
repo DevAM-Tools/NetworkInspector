@@ -344,7 +344,9 @@ internal sealed class BatchWriterPipelineTests
 
     [Test]
     [Arguments(1L, true)]
-    [Arguments(long.MaxValue, true)]
+    [Arguments(ExporterLimits.MaxBatchSizeCeiling, true)]
+    [Arguments(ExporterLimits.MaxBatchSizeCeiling + 1L, false)]
+    [Arguments(long.MaxValue, false)]
     [Arguments(0L, false)]
     public async Task BytesPerBatchAcceptsTheRangeAndNamesItWhenRefused(long bytes, bool accepted)
     {
@@ -369,9 +371,123 @@ internal sealed class BatchWriterPipelineTests
         await Assert.That(bytes).IsEqualTo(16L * 1024 * 1024);
     }
 
+    [Test]
+    [Property("Card", "TEST-EXPORTERS-BATCH-PIPELINE")]
+    public async Task PipelinePreservesHasLostAcrossPartialDrainAndIsolatesDisposeFailures()
+    {
+        // 1. Synchronous vs Background parity on multi-batch write
+        List<int> syncItems = [];
+        List<int> bgItems = [];
+        using (BatchWriterPipeline<TestBatch> syncPipe = new(
+            "Test", ExportWriteMode.Synchronous, static () => new TestBatch(),
+            new CallbackWriter(b => syncItems.AddRange(b.Items))))
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                syncPipe.Current.Add(i);
+                if (syncPipe.Current.PacketCount == 2)
+                {
+                    syncPipe.Submit(i - 1);
+                }
+            }
+            syncPipe.Complete(6);
+        }
+
+        using (BatchWriterPipeline<TestBatch> bgPipe = new(
+            "Test", ExportWriteMode.Background, static () => new TestBatch(),
+            new CallbackWriter(b => bgItems.AddRange(b.Items))))
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                bgPipe.Current.Add(i);
+                if (bgPipe.Current.PacketCount == 2)
+                {
+                    bgPipe.Submit(i - 1);
+                }
+            }
+            bgPipe.Complete(6);
+        }
+
+        await Assert.That(bgItems).IsEquivalentTo(syncItems);
+
+        // 2. Partial drain of 2 queued lost batches keeps HasLost true until the second batch is drained.
+        using (BatchWriterPipeline<TestBatch> failingPipe = new(
+            "Test", ExportWriteMode.Synchronous, static () => new TestBatch(),
+            new CallbackWriter(_ => throw new IOException("disk full"))))
+        {
+            failingPipe.Current.Add(1);
+            failingPipe.Submit(0);
+            failingPipe.Current.Add(2);
+            failingPipe.Submit(1);
+
+            await Assert.That(failingPipe.HasLost).IsTrue();
+            await Assert.That(failingPipe.TryTakeLost(out LostBatch first)).IsTrue();
+            await Assert.That(first.FirstItemIndex).IsEqualTo(0);
+            await Assert.That(first.Kind).IsEqualTo(ExportErrorKind.IoError);
+            await Assert.That(failingPipe.HasLost).IsTrue();
+
+            await Assert.That(failingPipe.TryTakeLost(out LostBatch second)).IsTrue();
+            await Assert.That(second.FirstItemIndex).IsEqualTo(1);
+            await Assert.That(failingPipe.HasLost).IsFalse();
+            await Assert.That(failingPipe.TryTakeLost(out _)).IsFalse();
+        }
+
+        // 3. Dispose isolates per-batch failures so the second batch still disposes and AggregateException is thrown.
+        List<ThrowingDisposeBatch> created = [];
+        BatchWriterPipeline<ThrowingDisposeBatch> disposePipe = new(
+            "Test",
+            ExportWriteMode.Background,
+            () =>
+            {
+                ThrowingDisposeBatch b = new(throwOnDispose: created.Count == 0);
+                created.Add(b);
+                return b;
+            },
+            new CallbackGenericWriter<ThrowingDisposeBatch>(_ => { }));
+
+        disposePipe.Current.Add(1);
+        disposePipe.Submit(0);
+        disposePipe.Complete(1);
+
+        AggregateException? agg = await Assert.That(() => disposePipe.Dispose()).Throws<AggregateException>();
+        await Assert.That(agg!.InnerExceptions.Count).IsEqualTo(1);
+        await Assert.That(created.Count).IsEqualTo(2);
+        await Assert.That(created[0].DisposeCalled).IsTrue();
+        await Assert.That(created[1].DisposeCalled).IsTrue();
+    }
+
     #endregion
 
     #region Test doubles
+
+    private sealed class CallbackWriter(Action<TestBatch> onWrite) : IBatchWriter<TestBatch>
+    {
+        public void Write(TestBatch batch) => onWrite(batch);
+    }
+
+    private sealed class CallbackGenericWriter<TBatch>(Action<TBatch> onWrite) : IBatchWriter<TBatch>
+        where TBatch : class, IExportBatch
+    {
+        public void Write(TBatch batch) => onWrite(batch);
+    }
+
+    private sealed class ThrowingDisposeBatch(bool throwOnDispose) : IExportBatch
+    {
+        private readonly List<int> _Items = [];
+        public int PacketCount => _Items.Count;
+        public long EstimatedSizeBytes => _Items.Count * 8L;
+        public bool DisposeCalled { get; private set; }
+        public void Add(int value) => _Items.Add(value);
+        public void Reset() => _Items.Clear();
+        public void Dispose()
+        {
+            DisposeCalled = true;
+            if (throwOnDispose)
+            {
+                throw new InvalidOperationException("batch dispose boom");
+            }
+        }
+    }
 
     /// <summary>A batch of integers; counts its disposal so a test can see that the pipeline released it.</summary>
     private sealed class TestBatch : IExportBatch

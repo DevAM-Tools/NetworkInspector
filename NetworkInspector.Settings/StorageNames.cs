@@ -207,6 +207,17 @@ public static class StorageNames
             return true;
         }
 
+        // Security: Threat: path traversal or drive-qualified escape from a direct library caller supplying a name
+        // whose mapped prefix contains separators, colons, or control characters. Mitigation: verify the mapped
+        // component is one single portable file name before any filesystem call. Rejected: relying on profile-layer
+        // callers to validate first. Residual risk: symbolic links inside parentDirectory are governed separately.
+        if (!IsValidStorageNameComponent(storageName))
+        {
+            problem = string.Create(CultureInfo.InvariantCulture,
+                $"The mapped storage name '{SettingValidation.Quote(storageName)}' is not a valid file name.");
+            return false;
+        }
+
         // A sidecar that holds another name for the same storage name is a hash collision (FNV-1a is not collision
         // resistant,
         // see ToStorageName). Sharing the folder would mix the data of two entries, so refusing is the only safe
@@ -291,7 +302,7 @@ public static class StorageNames
         [NotNullWhen(true)] out string? name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(parentDirectory);
-        ArgumentException.ThrowIfNullOrWhiteSpace(storageName);
+        _ValidateStorageName(storageName, nameof(storageName));
         name = null;
         string path = Path.Combine(parentDirectory, storageName + NameFileExtension);
         try
@@ -344,11 +355,53 @@ public static class StorageNames
     /// sidecar is harmless).</summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar.</param>
     /// <param name="storageName">The storage name of the entry.</param>
+    /// <exception cref="ArgumentException"><paramref name="parentDirectory"/> is empty, or
+    /// <paramref name="storageName"/> is not a single file name component.</exception>
     public static void DeleteNameFile(string parentDirectory, string storageName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(parentDirectory);
-        ArgumentException.ThrowIfNullOrWhiteSpace(storageName);
+        _ValidateStorageName(storageName, nameof(storageName));
         _DeleteQuietly(Path.Combine(parentDirectory, storageName + NameFileExtension));
+    }
+
+    /// <summary>Checks whether <paramref name="storageName"/> is a single portable file name component without
+    /// separators, drive prefixes, traversal segments, or control characters.</summary>
+    /// <param name="storageName">The candidate storage name component.</param>
+    /// <returns><see langword="true"/> when <paramref name="storageName"/> can be safely joined under a parent
+    /// directory.</returns>
+    internal static bool IsValidStorageNameComponent(string storageName)
+    {
+        if (string.IsNullOrWhiteSpace(storageName)
+            || storageName is "." or ".."
+            || Path.IsPathRooted(storageName))
+        {
+            return false;
+        }
+
+        foreach (char c in storageName)
+        {
+            if (c is '/' or '\\' or ':' || char.IsControl(c))
+            {
+                return false;
+            }
+        }
+
+        return string.Equals(Path.GetFileName(storageName), storageName, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ensures <paramref name="storageName"/> is a single file name component before joining with a parent
+    /// directory.</summary>
+    /// <param name="storageName">The caller-supplied storage name.</param>
+    /// <param name="paramName">The parameter name for the thrown exception.</param>
+    /// <exception cref="ArgumentException"><paramref name="storageName"/> is empty, rooted, or contains path
+    /// separators, colons, traversal segments, or control characters.</exception>
+    private static void _ValidateStorageName(string storageName, string paramName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageName, paramName);
+        if (!IsValidStorageNameComponent(storageName))
+        {
+            throw new ArgumentException("A storage name must be one file name.", paramName);
+        }
     }
 
     #endregion

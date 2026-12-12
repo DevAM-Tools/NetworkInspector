@@ -29,7 +29,8 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
     /// <param name="minor">Minor number, not negative.</param>
     /// <param name="patch">Patch number, not negative.</param>
     /// <param name="preRelease">Dot-separated pre-release identifiers (<c>beta.1</c>), or empty for a release.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A number is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A number is negative, or the canonical text exceeds
+    /// <see cref="MaxTextLength"/> characters.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="preRelease"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="preRelease"/> is not a valid identifier list (empty
     /// identifier,
@@ -40,9 +41,25 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
         ArgumentOutOfRangeException.ThrowIfNegative(minor);
         ArgumentOutOfRangeException.ThrowIfNegative(patch);
         ArgumentNullException.ThrowIfNull(preRelease);
-        if (preRelease.Length != 0 && !_IsIdentifierList(preRelease, numericWithoutLeadingZero: true))
+        if (preRelease.Length != 0)
         {
-            throw new ArgumentException("The pre-release is not a list of dot-separated identifiers.", nameof(preRelease));
+            Span<char> core = stackalloc char[32];
+            _ = major.TryFormat(core, out int mLen, provider: CultureInfo.InvariantCulture);
+            _ = minor.TryFormat(core, out int nLen, provider: CultureInfo.InvariantCulture);
+            _ = patch.TryFormat(core, out int pLen, provider: CultureInfo.InvariantCulture);
+            int coreLength = mLen + 1 + nLen + 1 + pLen;
+            if (preRelease.Length > MaxTextLength - coreLength - 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(preRelease),
+                    preRelease.Length,
+                    Invariant($"The canonical version text must not exceed {MaxTextLength} characters."));
+            }
+
+            if (!_IsIdentifierList(preRelease, numericWithoutLeadingZero: true))
+            {
+                throw new ArgumentException("The pre-release is not a list of dot-separated identifiers.", nameof(preRelease));
+            }
         }
 
         Major = major;

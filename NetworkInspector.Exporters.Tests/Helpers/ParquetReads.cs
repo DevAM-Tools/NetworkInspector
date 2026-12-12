@@ -34,13 +34,38 @@ internal static class ParquetReads
         return [.. values];
     }
 
-    /// <summary>Reads a 32-bit integer column.</summary>
+    /// <summary>Reads a 32-bit or 64-bit integer column as <see cref="int"/> values.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>
     /// <param name="column">The column name.</param>
     /// <returns>The values in file order.</returns>
-    internal static Task<int[]> IntsAsync(byte[] file, string column) =>
-        _ColumnAsync<int>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync<int>(field, buffer, null,
-            CancellationToken.None));
+    internal static async Task<int[]> IntsAsync(byte[] file, string column)
+    {
+        using MemoryStream stream = new(file);
+        await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
+        DataField field = reader.Schema.FindDataField(column);
+        List<int> values = [];
+        for (int group = 0; group < reader.RowGroupCount; group++)
+        {
+            using ParquetRowGroupReader rowGroup = reader.OpenRowGroupReader(group);
+            if (field.ClrType == typeof(long))
+            {
+                long[] buffer = new long[rowGroup.RowCount];
+                await rowGroup.ReadAsync<long>(field, buffer, null, CancellationToken.None);
+                foreach (long value in buffer)
+                {
+                    values.Add((int)value);
+                }
+            }
+            else
+            {
+                int[] buffer = new int[rowGroup.RowCount];
+                await rowGroup.ReadAsync<int>(field, buffer, null, CancellationToken.None);
+                values.AddRange(buffer);
+            }
+        }
+
+        return [.. values];
+    }
 
     /// <summary>Reads a UINT8 column.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>

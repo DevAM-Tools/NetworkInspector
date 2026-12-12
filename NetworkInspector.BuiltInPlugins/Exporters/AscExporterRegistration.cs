@@ -37,11 +37,15 @@ internal static class AscExporterRegistration
     #region Private Helpers
 
     /// <summary>Registers the options with the range of the Core exporter builder.</summary>
-    private static void _RegisterOptions(SettingsRegistrar options) =>
+    private static void _RegisterOptions(SettingsRegistrar options)
+    {
         // The default is the minimum (6 digits), the precision CANoe writes; 9 digits keep a nanosecond round trip.
         options.RegisterI64Setting(_DecimalsOption, "Timestamp decimals", "", AscExporter.MinTimestampDecimals,
             min: AscExporter.MinTimestampDecimals, max: AscExporter.MaxTimestampDecimals,
             description: "Fraction digits of the line timestamps: 6 (microseconds, what CANoe writes) to 9 (nanoseconds).");
+        options.RegisterStringSetting(FileSourceOptions.TimeZoneOption, "Timestamp time zone", "", "UTC",
+            description: "Time zone of the written absolute header timestamps: UTC, Local, or a system time zone id.");
+    }
 
     /// <summary>Creates the Core ASC exporter.</summary>
     private static bool _TryCreate(StreamExportRequest request, [NotNullWhen(true)] out IFrameListener? listener,
@@ -49,12 +53,20 @@ internal static class AscExporterRegistration
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        listener = null;
+        ReadOnlySettingsManagerView values = request.Options;
+        if (!FileSourceOptions.TryGetTimeZone(values, out TimeZoneInfo? zone, out error))
+        {
+            return false;
+        }
+
         // The bounds of the setting equal the builder range, so the cast is safe.
-        int decimals = (int)OptionValues.GetI64(request.Options, _DecimalsOption);
+        int decimals = (int)OptionValues.GetI64(values, _DecimalsOption);
         return ExporterBuild.TryBuildOnTarget<IFrameListener>(
             () => AscExporter.CreateBuilder()
                 .ToTarget(request.Target)
                 .WithTimestampDecimals(decimals)
+                .WithTimestampTimeZone(zone)
                 .WithCancellationToken(request.CancellationToken)
                 .Build(),
             out listener, out error);

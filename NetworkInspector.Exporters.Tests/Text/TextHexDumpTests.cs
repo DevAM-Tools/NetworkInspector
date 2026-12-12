@@ -41,7 +41,8 @@ internal sealed class TextHexDumpTests
     private static string _Export(int maxTextLength, bool frameBytes, params byte[][] frames)
     {
         using MemoryStream stream = new();
-        TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(stream).WithMaxTextLength(maxTextLength)
+        TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(stream)
+            .WithMaxTextLength(maxTextLength == 0 ? LimitValue.Off : LimitValue.Of(maxTextLength))
             .WithContent(TextExporter.DefaultContent with { FrameBytes = frameBytes });
         using (TextExporter exporter = builder.Build())
         {

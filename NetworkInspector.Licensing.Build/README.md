@@ -43,8 +43,7 @@ ignored by the loader.
 
 ## What counts as shipped
 
-The collector walks direct package and project references and their dependencies breadth-first. Private runtime packages count in the project that consumes them. A package that ships no file (`runtime`, `native`, `runtimeTargets`, `resource`, or `contentFiles`, without
-`_._` placeholders), such as an analyzer or a build-only package, is not listed, but its dependencies are.
+The collector walks direct package and project references and their dependencies breadth-first. Private runtime packages count in the project that consumes them. A package that ships no file (`runtime`, `native`, `runtimeTargets`, `resource`, or `contentFiles`, excluding `_._` placeholders and design-only `contentFiles` entries with `buildAction: None` and `copyToOutput: false`), such as an analyzer or a build-only package, is not listed, but its dependencies are.
 
 ## Assets
 

@@ -962,12 +962,22 @@ public sealed class PopupService
             }
         }
 
+        string json;
+        try
+        {
+            json = JsonSerializer.Serialize(values, type.ResultShape.TypeInfo);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return new CommandError(CommandErrorCode.Failed,
+                Invariant($"The answer of popup {type.Id} cannot be written as JSON: {SafeExceptionText.Message(exception)}"));
+        }
+
         if (!_TryPop(open))
         {
             return _NotOpen(id);
         }
 
-        string json = JsonSerializer.Serialize(values, type.ResultShape.TypeInfo);
         _Complete(id, pending, new PopupAnswer(id, true, button, json), values);
 
         // The answer command runs after the popup closed, on its own loop: running it here would submit to queue app

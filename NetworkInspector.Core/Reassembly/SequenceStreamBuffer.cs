@@ -660,9 +660,10 @@ public sealed class SequenceStreamBuffer
         // Attribution first: the bytes below are about to be copied, and the entry only needs the length.
         _RecordContributor(data.Length, packetId);
 
-        // Fast path: the live tail still fits after the current prefix.
+        // Fast path: the live tail still fits after the current prefix. Compare by subtraction so a large physical
+        // offset cannot overflow liveEnd + data.Length.
         int liveEnd = _Offset + _ContiguousLength;
-        if (liveEnd + data.Length <= _Contiguous.Length)
+        if (data.Length <= _Contiguous.Length - liveEnd)
         {
             data.CopyTo(_Contiguous.AsSpan(liveEnd));
             _ContiguousLength += data.Length;

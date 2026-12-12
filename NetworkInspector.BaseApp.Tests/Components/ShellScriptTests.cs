@@ -86,6 +86,88 @@ public sealed class ShellScriptTests
         await Assert.That(js.Calls).IsEmpty();
     }
 
+    [Test]
+    public async Task ShellScriptRetriesAfterCanceledImportAndDisposesOnce()
+    {
+        RecoveringImportScript js = new();
+        await using (ShellScript script = new(js))
+        {
+            await script.SetTipNoteAsync("first-canceled");
+            await script.SetTipNoteAsync("second-works");
+            await script.FillScaleNotesAsync();
+        }
+
+        await Assert.That(js.ImportAttempts).IsEqualTo(2);
+        await Assert.That(js.Calls).IsEquivalentTo(["setTipNote second-works", "fillScaleNotes ", "dispose "],
+            CollectionOrdering.Matching);
+        await Assert.That(js.Disposals).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ClipboardWriterRetriesAfterCanceledImportAndDisposesOnce()
+    {
+        RecoveringImportScript js = new();
+        await using (ClipboardWriter writer = new(js))
+        {
+            bool first = await writer.TryWriteAsync("one", CancellationToken.None);
+            bool second = await writer.TryWriteAsync("two", CancellationToken.None);
+            bool third = await writer.TryWriteAsync("three", CancellationToken.None);
+
+            await Assert.That(first).IsFalse();
+            await Assert.That(second).IsTrue();
+            await Assert.That(third).IsTrue();
+        }
+
+        await Assert.That(js.ImportAttempts).IsEqualTo(2);
+        await Assert.That(js.Calls).IsEquivalentTo(["writeText two", "writeText three"], CollectionOrdering.Matching);
+        await Assert.That(js.Disposals).IsEqualTo(1);
+    }
+
+    /// <summary>A fake runtime whose first <c>import</c> returns a canceled task and whose later imports
+    /// succeed.</summary>
+    private sealed class RecoveringImportScript : IJSRuntime, IJSObjectReference
+    {
+        public int ImportAttempts { get; private set; }
+
+        public int Disposals { get; private set; }
+
+        public List<string> Calls { get; } = [];
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => _Answer<TValue>(identifier,
+            args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) => _Answer<TValue>(identifier, args);
+
+        public ValueTask DisposeAsync()
+        {
+            Disposals++;
+            return ValueTask.CompletedTask;
+        }
+
+        private ValueTask<TValue> _Answer<TValue>(string identifier, object?[]? args)
+        {
+            if (identifier == "import")
+            {
+                ImportAttempts++;
+                if (ImportAttempts == 1)
+                {
+                    return new ValueTask<TValue>(Task.FromCanceled<TValue>(new CancellationToken(canceled: true)));
+                }
+
+                return ValueTask.FromResult((TValue)(object)this);
+            }
+
+            Calls.Add(identifier + " " + string.Join(' ', args ?? []));
+            if (typeof(TValue) == typeof(bool))
+            {
+                return ValueTask.FromResult((TValue)(object)true);
+            }
+
+            return ValueTask.FromResult(default(TValue)!);
+        }
+    }
+
     /// <summary>A script runtime whose import answers itself as the module; it records every call as its identifier and
     /// its
     /// arguments, each after a space, and fails module calls with <see cref="JSDisconnectedException"/> when asked to

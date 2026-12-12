@@ -99,4 +99,38 @@ internal sealed class CollectOptionsTests
         await Assert.That(exit).IsEqualTo(2);
         await Assert.That(usage).StartsWith("Unknown kind '" + kind + "'");
     }
+
+    [Test, Property("Card", "TEST-LICENSING-BUILD-CONFINEMENT")]
+    public async Task CollidingOutputPathsAreRefusedAsUsageBeforeCollection()
+    {
+        DirectoryInfo folder = TestRunTemp.CreateFolder("lic-opts-");
+        try
+        {
+            string existingInput = Path.Join(folder.FullName, "self.tsv");
+            File.WriteAllText(existingInput, "original-bytes");
+
+            // Output collides with --notices-out (via relative normalization).
+            string[] outNoticesArgs = [.. _All];
+            outNoticesArgs[Array.IndexOf(outNoticesArgs, "--out") + 1] = Path.Join(folder.FullName, "sub", "..", "same.out");
+            outNoticesArgs[Array.IndexOf(outNoticesArgs, "--notices-out") + 1] = Path.Join(folder.FullName, "same.out");
+            (int outNoticesExit, string outNoticesUsage) = _Run(outNoticesArgs);
+            await Assert.That(outNoticesExit).IsEqualTo(2);
+            await Assert.That(outNoticesUsage).Contains("--notices-out");
+            await Assert.That(outNoticesUsage).Contains("--out");
+
+            // Output collides with an existing input; original input bytes must remain untouched.
+            string[] outInputArgs = [.. _All];
+            outInputArgs[Array.IndexOf(outInputArgs, "--self") + 1] = existingInput;
+            outInputArgs[Array.IndexOf(outInputArgs, "--out") + 1] = existingInput;
+            (int outInputExit, string outInputUsage) = _Run(outInputArgs);
+            await Assert.That(outInputExit).IsEqualTo(2);
+            await Assert.That(outInputUsage).Contains("--out");
+            await Assert.That(outInputUsage).Contains("--self");
+            await Assert.That(File.ReadAllText(existingInput)).IsEqualTo("original-bytes");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 }

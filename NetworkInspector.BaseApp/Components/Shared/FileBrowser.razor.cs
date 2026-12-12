@@ -771,8 +771,8 @@ public partial class FileBrowser
         StringComparison comparison = OperatingSystem.IsLinux()
             ? StringComparison.Ordinal
             : StringComparison.OrdinalIgnoreCase;
-        FileEntry? found = parentEntries.FirstOrDefault(entry => !entry.Folder
-            && string.Equals(entry.Name, fileName, comparison));
+        FileEntry? found = _FindExactFile(parentEntries, fileName);
+        bool ambiguous = false;
         if (found is null && parentFiltered > 0 && _Filter.Length > 0)
         {
             (bool allOk, List<FileEntry> allEntries, _, _) =
@@ -784,18 +784,31 @@ public partial class FileBrowser
 
             if (allOk)
             {
-                found = allEntries.FirstOrDefault(entry => !entry.Folder
-                    && string.Equals(entry.Name, fileName, comparison));
-                if (found is not null)
+                found = MatchTypedFile(allEntries, fileName, comparison, out ambiguous);
+                if (found is not null && _FindExactFile(parentEntries, found.Name) is null)
                 {
                     _Filter = string.Empty;
                     parentEntries = allEntries;
                     parentFiltered = 0;
                 }
             }
+            else
+            {
+                found = MatchTypedFile(parentEntries, fileName, comparison, out ambiguous);
+            }
+        }
+        else if (found is null)
+        {
+            found = MatchTypedFile(parentEntries, fileName, comparison, out ambiguous);
         }
 
         _Loading = false;
+        if (ambiguous)
+        {
+            _Problem = Invariant($"More than one file matches '{fileName}'; type the exact name.");
+            return;
+        }
+
         if (found is not null)
         {
             _ApplyFolder(parent, parentEntries, parentFiltered, startNote: null);
@@ -814,6 +827,45 @@ public partial class FileBrowser
         }
 
         _Problem = _T.PathMissing(path);
+    }
+
+    /// <summary>Finds an exact ordinal file match in <paramref name="entries"/>.</summary>
+    /// <param name="entries">The folder entries.</param>
+    /// <param name="fileName">The typed file name.</param>
+    /// <returns>The exact matching file, or null.</returns>
+    private static FileEntry? _FindExactFile(IReadOnlyList<FileEntry> entries, string fileName) =>
+        entries.FirstOrDefault(entry => !entry.Folder && string.Equals(entry.Name, fileName, StringComparison.Ordinal));
+
+    /// <summary>Matches a typed file name against <paramref name="entries"/>: an exact ordinal match always wins; a
+    /// case-folded match is accepted only when unambiguous.</summary>
+    /// <param name="entries">The folder entries.</param>
+    /// <param name="fileName">The typed file name.</param>
+    /// <param name="comparison">The platform fallback comparison.</param>
+    /// <param name="ambiguous"><see langword="true"/> when multiple case-folded matches exist with no exact
+    /// match.</param>
+    /// <returns>The matched file entry, or null when missing or ambiguous.</returns>
+    internal static FileEntry? MatchTypedFile(IReadOnlyList<FileEntry> entries, string fileName,
+        StringComparison comparison, out bool ambiguous)
+    {
+        FileEntry? exact = _FindExactFile(entries, fileName);
+        if (exact is not null)
+        {
+            ambiguous = false;
+            return exact;
+        }
+
+        if (comparison == StringComparison.Ordinal)
+        {
+            ambiguous = false;
+            return null;
+        }
+
+        FileEntry[] folded = [.. entries.Where(entry => !entry.Folder
+            && string.Equals(entry.Name, fileName, comparison)).Take(2)];
+        ambiguous = folded.Length > 1;
+        return folded.Length == 1
+            ? folded[0]
+            : null;
     }
 
     /// <summary>A new filter lists the folder again.</summary>

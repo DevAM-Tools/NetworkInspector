@@ -97,8 +97,9 @@ internal static class BlfObjectPayloads
         ReadOnlySpan<byte> socketCanFrame, ushort channel,
         PooledBuffer output)
     {
-        // Minimum SocketCAN: id(4) + dlc(1) + flags(1) + reserved(2) = 8 bytes
-        if (socketCanFrame.Length < 8)
+        // Minimum SocketCAN: id(4) + dlc(1) + flags(1) + reserved(2) = 8 bytes.
+        // Byte 4 is payload byte count (0..8 for classic CAN; bus DLC 9..15 belongs in len8_dlc at byte 7).
+        if (socketCanFrame.Length < 8 || socketCanFrame[4] > 8)
         {
             return false;
         }
@@ -215,6 +216,11 @@ internal static class BlfObjectPayloads
         }
 
         ushort dataLength = BinaryPrimitives.ReadUInt16LittleEndian(socketCanFrame.Slice(6));
+        if (dataLength < 1 || dataLength > 2048)
+        {
+            return false;
+        }
+
         int required = SocketCanXlHeaderSize + dataLength;
         if (socketCanFrame.Length < required)
         {
@@ -501,18 +507,17 @@ internal static class BlfObjectPayloads
 
         byte pid = dltLinFrame[5];
         byte dlc = (byte)(dltLinFrame[4] >> 4);
+        if (dlc > _MaxLinDataLength)
+        {
+            return false;
+        }
+
         byte checksum = dltLinFrame[6];
 
         // Extract 6-bit frame ID from PID (strip parity bits)
         byte id = (byte)(pid & 0x3F);
 
-        // The declared DLC is a 4-bit field (0-15), but a LIN frame carries 8 data bytes at most and a truncated
-        // capture can
-        // hold fewer bytes than it declares. The data length is the smallest of the three, and the dlc field below
-        // states
-        // that length: a DLC above 8 or above the stored data would make a reader invent bytes (zero padding) that the
-        // capture never held.
-        int dataLength = Math.Min(Math.Min((int)dlc, _MaxLinDataLength), dltLinFrame.Length - 8);
+        int dataLength = Math.Min((int)dlc, dltLinFrame.Length - 8);
 
         // BLF LIN_MESSAGE2 (Type 57) — 132 packed bytes, stored as 136 with 4-byte alignment:
         //   [0..8)     SOF timestamp (u64 LE)
@@ -558,15 +563,12 @@ internal static class BlfObjectPayloads
         // configuredNodeAddress(36) = 0
         payload[37] = id;           // id (6-bit frame id)
         payload[38] = (byte)dataLength; // dlc (at most 8, equal to the data bytes copied below)
-        // DLT byte 4 bits 1-0: 1 = classic → model 0, 2 = enhanced → model 1. A frame that does not state a model (0)
-        // is
-        // written as model 0 (classic), which is also how the LIN protocol validates such a frame. The ASC exporter
-        // writes
-        // "enhanced" for it; the two defaults are deliberately left as they are until the owner picks one.
+        // DLT byte 4 bits 1-0: 1 = classic -> model 0, 2 = enhanced -> model 1; 0 (unspecified) defaults to enhanced
+        // (model 1) for parity with ASC.
         byte checksumTypeBits = (byte)(dltLinFrame[4] & 0x03);
-        payload[39] = checksumTypeBits == 2
-            ? (byte)1
-            : (byte)0;
+        payload[39] = checksumTypeBits == 1
+            ? (byte)0
+            : (byte)1;
 
         // ── per-byte timestamps (offset 40..112) ──
         // databyteTimestamps[9] (40..112) = 0
@@ -616,7 +618,7 @@ internal static class BlfObjectPayloads
         byte dlc = (byte)((dltLinFrame[4] >> 4) & 0x0F);
         if (dlc > _MaxLinDataLength)
         {
-            dlc = (byte)_MaxLinDataLength;
+            return false;
         }
 
         payload[38] = dlc;

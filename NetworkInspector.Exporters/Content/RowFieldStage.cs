@@ -191,13 +191,25 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
 
     /// <inheritdoc/>
     public void AddValue(int fieldId, int occurrence, in FieldValueData value, LazyString customRepresentation,
-        LazyString customText) =>
+        LazyString customText)
+    {
+        if (_State != StageState.Open)
+        {
+            throw new InvalidOperationException("Fields can only be added while a packet staging is open.");
+        }
+
         _Add(fieldId, occurrence, in value, customRepresentation, customText);
+    }
 
     /// <inheritdoc/>
     public void ReplaceLastValue(int fieldId, in FieldValueData value, LazyString customRepresentation,
         LazyString customText)
     {
+        if (_State != StageState.Open)
+        {
+            throw new InvalidOperationException("Fields can only be replaced while a packet staging is open.");
+        }
+
         // The last staged entry of this field in this packet is overwritten in place (Occurrences.Last). A bytes
         // payload is
         // appended to the arena again; the old bytes stay unused until the next packet resets the arena (bounded by one
@@ -319,6 +331,11 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
             for (int i = 0; i < entries.Length; i++)
             {
                 ref Entry entry = ref entries[i];
+                if (entry.Type == FieldType.String && ExportTextReader.TryReadString(in entry.Value, out string str))
+                {
+                    entry.Value = FieldValueData.NewString(str);
+                }
+
                 entry.Representation = OptionalTextReader.ToNullableString(entry.PendingRepresentation);
                 entry.Text = OptionalTextReader.ToNullableString(entry.PendingText);
                 entry.PendingRepresentation = default;

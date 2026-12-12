@@ -219,6 +219,45 @@ internal sealed class StorageNamesTests
         await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Any()).IsFalse();
     }
 
+    [Test]
+    [Arguments("../escape")]
+    [Arguments("sub/name")]
+    [Arguments("sub\\name")]
+    [Arguments("C:name")]
+    [Arguments(".")]
+    [Arguments("..")]
+    [Arguments("bad\nname")]
+    [Property("Card", "TEST-SETTING-STORAGE-DIRECT")]
+    public async Task SidecarOperationsRefusePathComponentsBeforeIo(string invalidStorageName)
+    {
+        using SettingsTempFolder folder = new();
+
+        await Assert.That(StorageNames.IsValidStorageNameComponent(invalidStorageName)).IsFalse();
+        await Assert.That(() => StorageNames.TryReadName(folder.Path, invalidStorageName, out _))
+            .Throws<ArgumentException>();
+        await Assert.That(() => StorageNames.DeleteNameFile(folder.Path, invalidStorageName))
+            .Throws<ArgumentException>();
+    }
+
+    [Test]
+    [Arguments("../escape")]
+    [Arguments("sub/name")]
+    [Arguments("sub\\name")]
+    [Arguments("C:name")]
+    [Arguments("bad\nname")]
+    [Property("Card", "TEST-SETTING-STORAGE-DIRECT")]
+    public async Task TryWriteNameFileRefusesMappedPrefixWithPathCharactersBeforeIo(string invalidPrefix)
+    {
+        using SettingsTempFolder folder = new();
+        string longBad = invalidPrefix + new string('x', 130);
+
+        bool wrote = StorageNames.TryWriteNameFile(folder.Path, longBad, out string? problem);
+
+        await Assert.That(wrote).IsFalse();
+        await Assert.That(problem).IsNotNull();
+        await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Any()).IsFalse();
+    }
+
     #endregion
 
     #region Profile names

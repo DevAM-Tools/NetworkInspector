@@ -112,6 +112,10 @@ public sealed class CoreComposition : IAsyncDisposable
     /// <summary>The widget types and the default dashboard.</summary>
     public WidgetRegistry Widgets => _Parts.Runtime.Ui.Dashboard.Registry;
 
+    /// <summary>Whether dashboard layout persistence is enabled for this run (<see langword="false"/> when disabled on
+    /// the builder before composition).</summary>
+    public bool IsLayoutPersistenceEnabled => _Parts.Runtime.Ui.Dashboard.Registry.IsLayoutPersistenceEnabled;
+
     /// <summary>The shared dashboard layout: read it, or watch it with <see cref="UiStateStore.Watch{T}"/>. Change it
     /// only through
     /// the dashboard and widget commands (<c>dashboard.*</c>, <c>widget.*</c>), so every change has an origin and is
@@ -227,7 +231,7 @@ public sealed class CoreComposition : IAsyncDisposable
     /// guide § 11).</remarks>
     private async Task _RestoreKeptWidgetStatesAsync(CoreRuntime runtime, CancellationToken cancellationToken)
     {
-        if (!runtime.Ui.Dashboard.HasKept())
+        if (!IsLayoutPersistenceEnabled || !runtime.Ui.Dashboard.HasKept())
         {
             return;
         }
@@ -312,11 +316,12 @@ public sealed class CoreComposition : IAsyncDisposable
         // The answer loop of the popups ends (a pending answer command answers that the application shuts down).
         await _Parts.Runtime.Ui.Popups.StopAnswersAsync().ConfigureAwait(false);
 
-        // Save UI state: the timer stops and the file is written once more (a no-op outside the window modes).
+        // Save UI state: the timer stops and drains, then the file is written once more (a no-op outside the window
+        // modes).
         Shutdown.Set("saving the UI state");
         try
         {
-            _Parts.Runtime.Ui.File.Close();
+            await _Parts.Runtime.Ui.File.CloseAsync().ConfigureAwait(false);
         }
         catch (Exception exception)
         {

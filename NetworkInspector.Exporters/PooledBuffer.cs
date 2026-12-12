@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters;
@@ -121,11 +121,14 @@ internal sealed class PooledBuffer
     /// </summary>
     /// <param name="count">Number of bytes to reserve; must not be negative.</param>
     /// <returns>A writable span of exactly <paramref name="count"/> bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">The buffer would exceed <see cref="Array.MaxLength"/>
     /// bytes.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<byte> Reserve(int count)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
         // Same overflow handling as Write: a wrapped sum is rejected in _Grow instead of reaching AsSpan.
         int required = unchecked(Length + count);
         if ((uint)required > (uint)_Array.Length)

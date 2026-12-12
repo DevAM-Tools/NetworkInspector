@@ -56,6 +56,7 @@ internal static class JsonExporterRegistration
             description: "compact: deduplicated JSON array; pretty: indented JSON array; array: flat JSON array; "
                 + "lines: one standalone JSON object per line without array brackets.");
         ExportContentOptions.RegisterContent(options, JsonExporter.DefaultContent, _Members);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
         options.RegisterBoolSetting(_FlushOption, "Flush per packet", "", false,
             description: "Flush the file after every packet so that a reader can follow the export; slower.");
     }
@@ -92,6 +93,7 @@ internal static class JsonExporterRegistration
                 .WithFormat(format)
                 .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
                 .WithFlushPerPacket(flush)
+                .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
                 .WithCancellationToken(request.CancellationToken)
                 .Build(),
             out listener, out error);

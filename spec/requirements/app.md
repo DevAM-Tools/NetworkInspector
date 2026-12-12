@@ -146,10 +146,14 @@ How an application built on the base starts, where it runs, how it ends, and whe
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder.UseSettingsFolder`, [`NetworkInspector.BaseApp/Hosting/VerbRunner.cs`](../../NetworkInspector.BaseApp/Hosting/VerbRunner.cs) `VerbRunner.RunAsync`
 - **REQ-APP-UI-STATE-SAVED** — The system shall save the UI state (open page, dashboard layout, theme-independent view
-    state) at exit and restore it at start; a damaged state file shall give defaults, one Warning, and a kept copy of the
+    state) atomically and monotonically at exit and on debounced changes (serializing concurrent background timer saves and
+    draining in-flight timer saves before the final shutdown write so an older snapshot can never overwrite a newer or final
+    state) and restore it at start through a single open file handle checking actual bytes read against `ui.maxStateFileSize`
+    without TOCTOU size windows; a damaged, oversized, truncated, or growing state file shall give defaults, one Warning, and a kept copy of the
     damaged file.
-  - **Done when:** The user opens Jobs, moves a widget, restarts, and sees Jobs and the moved widget; a damaged state file
-    gives the default layout and `ui-state.json.damaged` next to it.
+  - **Done when:** The user opens Jobs, moves a widget, restarts, and sees Jobs and the moved widget; overlapping timer saves
+    and shutdown writes always leave the newest snapshot on disk; a damaged, oversized, short, or growing state file
+    gives defaults, one Warning, and `ui-state.json.damaged` next to it.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/UiStateFile.cs`](../../NetworkInspector.BaseApp.Core/Ui/UiStateFile.cs) `UiStateFile`

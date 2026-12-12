@@ -114,6 +114,65 @@ internal sealed class SettingsManagerOwnLimitsTests
         await Assert.That(manager.Limits.MaxGroupFiles).IsEqualTo(expected);
     }
 
+    [Test, Property("Card", "TEST-SETTING-GROUPFILES-DEFAULT")]
+    public async Task LoadStopsEnumeratingGroupFilesOnceMaxGroupFilesIsExceeded()
+    {
+        CountingLazySettingsStore store = new(totalGroups: 500, ownSettingsJson: """{"settings.maxGroupFiles":3}""");
+        using SettingsManager manager = new(store);
+        manager.RegisterOwnLimits();
+
+        IReadOnlyList<SettingsLoadWarning> warnings = manager.Load();
+
+        await Assert.That(warnings.Any(static w => w.Kind == SettingsLoadWarningKind.TooManyGroupFiles)).IsTrue();
+        // settings.json + 2 extra groups + 1 lookahead (plus settings.json skipped if yielded) stays bounded.
+        await Assert.That(store.EnumeratedCount).IsLessThanOrEqualTo(5);
+    }
+
+    /// <summary>Lazy counting store proving <see cref="SettingsManager.Load"/> does not materialize all names.
+    /// </summary>
+    private sealed class CountingLazySettingsStore(int totalGroups, string ownSettingsJson)
+        : ISettingsStore, IGroupFileEnumerator
+    {
+        public int EnumeratedCount { get; private set; }
+        public string? StorageLabel => "counting";
+        public string ManifestLabel => ".owned";
+        public bool IsTransactional => true;
+
+        public bool GroupFileExists(string fileName) =>
+            string.Equals(fileName, "settings.json", StringComparison.OrdinalIgnoreCase);
+
+        public IReadOnlyList<string> ListGroupFiles() =>
+            throw new InvalidOperationException("Load should use lazy enumeration when available.");
+
+        public IEnumerable<string> EnumerateGroupFiles()
+        {
+            EnumeratedCount++;
+            yield return "settings.json";
+            for (int i = 0; i < totalGroups; i++)
+            {
+                EnumeratedCount++;
+                yield return Invariant($"group{i:D4}.json");
+            }
+        }
+
+        public SettingsStoreReadResult ReadGroupFile(string fileName, long maxBytes)
+        {
+            string json = string.Equals(fileName, "settings.json", StringComparison.OrdinalIgnoreCase)
+                ? ownSettingsJson
+                : "{}";
+            return SettingsStoreReadResult.Found(Encoding.UTF8.GetBytes(json));
+        }
+
+        public SettingsStoreReadResult ReadOwnedManifest(long maxBytes) => SettingsStoreReadResult.NotFound;
+
+        public ISettingsStoreLock AcquireWriteLock(LimitValue timeout) => throw new NotSupportedException();
+
+        public ValueTask<ISettingsStoreLock> AcquireWriteLockAsync(
+            LimitValue timeout,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     #region Registration
 
     [Test]

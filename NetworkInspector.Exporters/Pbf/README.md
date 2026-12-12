@@ -147,7 +147,8 @@ static void WritePbf(IEnumerable<Packet> packets)
 | `WithFormat(format)` | `Standard` or `Columnar` | `Standard` |
 | `WithCompressed(bool)` | LZ4 block compression | `true` |
 | `WithMaxPacketsPerBlock(int)` | Flush a block after N packets (1 – `int.MaxValue`) | 50 000 |
-| `WithMaxBlockSize(long)` | Flush a block at this estimated size (1 – `long.MaxValue`) | 16 MiB |
+| `WithMaxBlockSize(long)` | Flush a block at this estimated size (`1 B` – `1 GiB`) | 16 MiB |
+| `WithLimits(ExporterLimits)` | Live limits (`export.maxBatchPackets`, `export.maxBatchSize`, `export.maxNestingDepth`) | catalog defaults |
 | `WithWriteMode(ExportWriteMode)` | `Background` writer thread or `Synchronous` writes on the caller thread | `Background` |
 | `WithTrailerIndex(bool)` | Block index in the trailer | `true` |
 | `WithContent(ExportContent)` | Shape, selected fields, and optional members (info, frame bytes (default off), additional buffers (default off), custom texts) | `DefaultContent` |
@@ -160,12 +161,11 @@ static void WritePbf(IEnumerable<Packet> packets)
 
 ### Export shapes and the file header
 
-The file header carries the format version (**1**, unchanged by the shape code and the other 0.20.0 layout changes) and the shape
-code, which a reader checks first:
+The deterministic file header writes only the format version (`1`, field 1) and the shape code (field 3); field 2 (wall-clock creation timestamp) is omitted so identical inputs produce byte-for-byte identical files:
 
 | Shape | Header shape code | Position column of a field block | Parse |
 | --- | --- | --- | --- |
-| `Hierarchy` | 0 (also: field absent, a file of 0.19.0) | node id | field tree |
+| `Hierarchy` | 0 (or field absent) | node id | field tree |
 | `SelectedFields` | 1 | occurrence number | tree-free |
 | `AllFields` | 2 | occurrence number | tree-free |
 
@@ -188,7 +188,7 @@ for every shape and give the same blocks.
 - A block that fails to write is reported one block later in background mode (at the latest by `OnFinish`) and by the
   completing call in `Synchronous` mode; its packets leave `WrittenCount` and the trailer's packet count.
 - Blocks of 64 bytes or less, and blocks that do not shrink, are stored uncompressed.
-- The field-presence bitmap covers 32 768 field ids (0 to 32 767).
+- The 4 KiB trailer field-presence bitmap tracks field ids 0 to 32 767; field ids `>= 32,768` are accepted and written normally in both `Standard` and `Columnar` layouts (omitted only from the bitmap). `FieldColumn` blocks in `Columnar` layout are written in ascending `FieldId` order.
 - In the hierarchy shape a packet without a field tree is skipped: it is counted as skipped and reported through `ItemSkipped`
   as `ExportErrorKind.SerializationError` with the message `Skip packets cannot be exported (HasFieldTree is false).`, by an
   explicit check without an exception, as in the Parquet and DuckDB exporters. In the flat shapes such a packet is written when

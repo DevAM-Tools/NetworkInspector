@@ -108,9 +108,9 @@ A channel property that exists but is unusable (out of range, wrong type) skips 
 default (`"CAN 2"`, `"Ethernet 1"`) is written as an AppText channel name.
 
 CAN FD (Type 101) and CAN XL (Type 139) objects carry channels 0–255; a frame of those types on a higher channel is
-skipped with `ExportErrorKind.MalformedData` and a message that names the limit, because writing the low byte would
-put the frame on another bus. A CAN FD frame that declares more than 64 data bytes is skipped the same way instead of
-being cut to 64 bytes.
+skipped with `ExportErrorKind.SerializationError` and a message that names the limit, because writing the low byte would
+put the frame on another bus. A CAN FD frame that declares more than 64 data bytes is skipped with
+`ExportErrorKind.MalformedData` instead of being cut to 64 bytes.
 
 ## Limits And Thread-Safety Notes
 

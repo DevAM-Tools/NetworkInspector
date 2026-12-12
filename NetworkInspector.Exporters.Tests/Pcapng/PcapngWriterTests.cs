@@ -19,34 +19,25 @@ internal sealed class PcapngWriterTests
     }
 
     [Test]
-    public async Task ConvertTimestampFinerResolutionSaturatesToUlongMax()
+    [Arguments((byte)10)]
+    [Arguments((byte)19)]
+    [Arguments((byte)28)]
+    public async Task ConvertTimestampAboveNanosecondsThrowsOutOfRange(byte resolution)
     {
-        Timestamp timestamp = new(long.MaxValue);
+        Timestamp timestamp = new(1_234_567_890L);
 
-        ulong converted = PcapngWriter.ConvertTimestamp(timestamp, 10);
-
-        await Assert.That(converted).IsEqualTo(ulong.MaxValue);
+        await Assert.That(() => PcapngWriter.ConvertTimestamp(timestamp, resolution))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
-    public async Task ConvertTimestampAtTheBuilderMaximumResolutionUsesTheTable()
+    public async Task ConvertTimestampCoarserResolutionsDivideExactly()
     {
-        Timestamp timestamp = new(1L);
+        Timestamp timestamp = new(1_234_567_890L);
 
-        ulong converted = PcapngWriter.ConvertTimestamp(timestamp, 19);
-
-        await Assert.That(converted).IsEqualTo(10_000_000_000UL);
-    }
-
-    [Test]
-    public async Task ConvertTimestampBeyondTheTableIsAnInvariantViolation()
-    {
-        Timestamp timestamp = new(1L);
-
-        // Resolution 28 would need 10^19, which the table (and the builder range 0..19) never asks for.
-        await Assert.That(() => PcapngWriter.ConvertTimestamp(timestamp, 28))
-            .Throws<System.Diagnostics.UnreachableException>();
-        await Assert.That(PcapngWriter.ConvertTimestamp(timestamp, 27)).IsEqualTo(1_000_000_000_000_000_000UL);
+        await Assert.That(PcapngWriter.ConvertTimestamp(timestamp, 6)).IsEqualTo(1_234_567UL);
+        await Assert.That(PcapngWriter.ConvertTimestamp(timestamp, 3)).IsEqualTo(1_234UL);
+        await Assert.That(PcapngWriter.ConvertTimestamp(timestamp, 0)).IsEqualTo(1UL);
     }
 
     [Test]

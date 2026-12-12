@@ -86,4 +86,49 @@ internal sealed class PluginCallsConcurrencyTests
         await Assert.That(SpinWait.SpinUntil(() => narrow.AbandonedCount("Test.Guarded") == 0 && bounded.AbandonedCount("Test.Guarded") == 0,
             TimeSpan.FromSeconds(5))).IsTrue();
     }
+
+    [Test]
+    public async Task SerializedFaultHandlerDisablesBothConcurrentlyFaultingPlugins()
+    {
+        using LoaderHarness harness = new("calls-concurrent-faults");
+        await harness.LoadAsync([], [
+            new ScriptedPlugin("Fault.A", static b => b.AddSource(ScriptedPlugin.Source("FaultKindA"))),
+            new ScriptedPlugin("Fault.B", static b => b.AddSource(ScriptedPlugin.Source("FaultKindB"))),
+        ]);
+
+        PluginCalls calls = new(_Limit(PluginLimits.AbandonedCalls, LimitValue.Of(1)), _Texts);
+        Lock faultWriter = new();
+        calls.PluginFaulted += (_, fault) =>
+        {
+            lock (faultWriter)
+            {
+                harness.Registry.Disable(fault.PluginName, fault.Reason);
+            }
+        };
+
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Task.WhenAll(
+            calls.RunTaskAsync("Fault.A", () => gate.Task, TimeSpan.FromMilliseconds(50), _Texts.CallTimeout).AsTask(),
+            calls.RunTaskAsync("Fault.B", () => gate.Task, TimeSpan.FromMilliseconds(50), _Texts.CallTimeout).AsTask());
+
+        using Barrier barrier = new(2);
+        await Task.WhenAll(
+            Task.Run(async () =>
+            {
+                barrier.SignalAndWait();
+                return await calls.RunAsync("Fault.A", static () => { }, TimeSpan.FromSeconds(1), _Texts.CallTimeout);
+            }),
+            Task.Run(async () =>
+            {
+                barrier.SignalAndWait();
+                return await calls.RunAsync("Fault.B", static () => { }, TimeSpan.FromSeconds(1), _Texts.CallTimeout);
+            }));
+
+        gate.SetResult();
+        await Assert.That(harness.Registry.TryGetSource("FaultKindA", out _, out _)).IsFalse();
+        await Assert.That(harness.Registry.TryGetSource("FaultKindB", out _, out _)).IsFalse();
+        await Assert.That(SpinWait.SpinUntil(
+            () => calls.AbandonedCount("Fault.A") == 0 && calls.AbandonedCount("Fault.B") == 0,
+            TimeSpan.FromSeconds(5))).IsTrue();
+    }
 }

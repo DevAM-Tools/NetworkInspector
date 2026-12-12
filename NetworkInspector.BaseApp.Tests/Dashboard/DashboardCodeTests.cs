@@ -251,6 +251,44 @@ public sealed class DashboardViewTests
     }
 
     [Test]
+    public async Task WidthBudgetChargesDividerOnlyWhenAdjacentDockedStoredNeighborsRenderOne()
+    {
+        // Two 16-rem (256 px at 16 px/rem) columns separated by an unknown widget need 512 px (no divider rendered),
+        // while two adjacent docked stored neighbors need 520 px (512 + 8 px divider).
+        DashboardLayout withUnknownGap = new([
+            new DashboardColumn(new WidgetId(1), "t.clock", 1, WidgetPlacement.Docked, "{}"),
+            new DashboardColumn(new WidgetId(2), "t.gone", 1, WidgetPlacement.Docked, "{}"),
+            new DashboardColumn(new WidgetId(3), "t.clock", 1, WidgetPlacement.Docked, "{}"),
+        ]);
+        DashboardViewResult gapFits = DashboardView.Compute(withUnknownGap, DashboardKit.Find, 512, 16, false,
+            null, null);
+        await Assert.That(DashboardKit.Ids(gapFits.Visible)).IsEquivalentTo(new long[] { 1, 3 });
+        await Assert.That(gapFits.Visible[0].DividerAfter).IsFalse();
+
+        DashboardLayout adjacent = new([
+            new DashboardColumn(new WidgetId(1), "t.clock", 1, WidgetPlacement.Docked, "{}"),
+            new DashboardColumn(new WidgetId(2), "t.clock", 1, WidgetPlacement.Docked, "{}"),
+        ]);
+        DashboardViewResult adjacentTight = DashboardView.Compute(adjacent, DashboardKit.Find, 519, 16, false,
+            null, null);
+        DashboardViewResult adjacentExact = DashboardView.Compute(adjacent, DashboardKit.Find, 520, 16, false,
+            null, null);
+        await Assert.That(DashboardKit.Ids(adjacentTight.Visible)).IsEquivalentTo(new long[] { 1 });
+        await Assert.That(DashboardKit.Ids(adjacentExact.Visible)).IsEquivalentTo(new long[] { 1, 2 });
+        await Assert.That(adjacentExact.Visible[0].DividerAfter).IsTrue();
+
+        // A detached neighbor needs no divider either: 512 px holds both.
+        DashboardLayout detachedNeighbor = new([
+            new DashboardColumn(new WidgetId(1), "t.clock", 1, WidgetPlacement.Docked, "{}"),
+            new DashboardColumn(new WidgetId(2), "t.clock", 1, WidgetPlacement.Detached, "{}"),
+        ]);
+        DashboardViewResult detachedFits = DashboardView.Compute(detachedNeighbor, DashboardKit.Find, 512, 16, false,
+            null, null);
+        await Assert.That(DashboardKit.Ids(detachedFits.Visible)).IsEquivalentTo(new long[] { 1, 2 });
+        await Assert.That(detachedFits.Visible[0].DividerAfter).IsFalse();
+    }
+
+    [Test]
     public async Task VisibleShareSumSumsPositiveShares()
     {
         DashboardSlot a = new(new DashboardColumn(new WidgetId(1), "t.counter", 0.3, WidgetPlacement.Docked, "{}"), 0,
@@ -596,5 +634,63 @@ public sealed class WidgetBuilderTests
 
         await Assert.That(() => builder.Widgets.DashboardPageId = "Not A Page").Throws<ArgumentException>().WithMessageContaining(
             "Not A Page");
+    }
+
+    [Test, Property("Card", "TEST-WIDGET-PERSIST-OPT")]
+    public async Task LayoutPersistenceOptOutDefaultsOnIsIdempotentAndFreezesAfterBuild()
+    {
+        string folder = TestRunTemp.CreateFolder("ni-persist-opt-").FullName;
+        try
+        {
+            // Default CoreBuilder and BaseApplicationBuilder keep layout persistence enabled.
+            CoreBuilder defaultCore = new(new CoreOptions(SampleApplication.CreateIdentity(), StartMode.NoUi,
+                Path.Combine(folder, "core-default"), null, [], null));
+            await Assert.That(defaultCore.Widgets.IsLayoutPersistenceEnabled).IsTrue();
+            CoreStartResult defaultStarted = await defaultCore.BuildAsync(CancellationToken.None);
+            await using (CoreComposition composition = defaultStarted.Composition!)
+            {
+                await Assert.That(composition.IsLayoutPersistenceEnabled).IsTrue();
+                await Assert.That(() => defaultCore.Widgets.DisableLayoutPersistence())
+                    .Throws<InvalidOperationException>();
+            }
+
+            BaseApplicationBuilder defaultWeb = BaseApplication.CreateBuilder(["--no-browser"],
+                SampleApplication.CreateIdentity());
+            await Assert.That(defaultWeb.Widgets.IsLayoutPersistenceEnabled).IsTrue();
+            _ = defaultWeb.Build();
+            await Assert.That(() => defaultWeb.Widgets.DisableLayoutPersistence())
+                .Throws<InvalidOperationException>();
+
+            // Calling DisableLayoutPersistence() once or twice before build is idempotent and reflected on composition.
+            CoreBuilder disabledCore = new(new CoreOptions(SampleApplication.CreateIdentity(), StartMode.NoUi,
+                Path.Combine(folder, "core-disabled"), null, [], null));
+            disabledCore.Widgets.DisableLayoutPersistence();
+            disabledCore.Widgets.DisableLayoutPersistence();
+            await Assert.That(disabledCore.Widgets.IsLayoutPersistenceEnabled).IsFalse();
+            CoreStartResult disabledStarted = await disabledCore.BuildAsync(CancellationToken.None);
+            await using (CoreComposition composition = disabledStarted.Composition!)
+            {
+                await Assert.That(composition.IsLayoutPersistenceEnabled).IsFalse();
+                IReadOnlyList<string> saved = CloseReport.SavedList(new(),
+                    composition.IsLayoutPersistenceEnabled);
+                await Assert.That(saved).DoesNotContain("Dashboard layout");
+                await Assert.That(() => disabledCore.Widgets.DisableLayoutPersistence())
+                    .Throws<InvalidOperationException>();
+            }
+
+            BaseApplicationBuilder disabledWeb = BaseApplication.CreateBuilder(["--no-browser"],
+                SampleApplication.CreateIdentity());
+            disabledWeb.Widgets.DisableLayoutPersistence();
+            disabledWeb.Widgets.DisableLayoutPersistence();
+            await Assert.That(disabledWeb.Widgets.IsLayoutPersistenceEnabled).IsFalse();
+            await Assert.That(disabledWeb.Core.Widgets.IsLayoutPersistenceEnabled).IsFalse();
+            _ = disabledWeb.Build();
+            await Assert.That(() => disabledWeb.Widgets.DisableLayoutPersistence())
+                .Throws<InvalidOperationException>();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

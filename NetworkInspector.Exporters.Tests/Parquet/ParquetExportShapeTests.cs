@@ -67,7 +67,7 @@ internal sealed class ParquetExportShapeTests
         return values.ToArray();
     }
 
-    /// <summary>Reads a 32-bit integer column of a Parquet file over all row groups.</summary>
+    /// <summary>Reads a 32-bit or 64-bit integer column of a Parquet file over all row groups.</summary>
     /// <param name="target">The target after the export.</param>
     /// <param name="entry">The entry name of the Parquet file.</param>
     /// <param name="column">The column name.</param>
@@ -81,9 +81,21 @@ internal sealed class ParquetExportShapeTests
         for (int i = 0; i < reader.RowGroupCount; i++)
         {
             using ParquetRowGroupReader rowGroup = reader.OpenRowGroupReader(i);
-            int[] buffer = new int[rowGroup.RowCount];
-            await rowGroup.ReadAsync<int>(field, buffer, null, CancellationToken.None);
-            values.AddRange(buffer);
+            if (field.ClrType == typeof(long))
+            {
+                long[] buffer = new long[rowGroup.RowCount];
+                await rowGroup.ReadAsync<long>(field, buffer, null, CancellationToken.None);
+                foreach (long value in buffer)
+                {
+                    values.Add((int)value);
+                }
+            }
+            else
+            {
+                int[] buffer = new int[rowGroup.RowCount];
+                await rowGroup.ReadAsync<int>(field, buffer, null, CancellationToken.None);
+                values.AddRange(buffer);
+            }
         }
 
         return values.ToArray();

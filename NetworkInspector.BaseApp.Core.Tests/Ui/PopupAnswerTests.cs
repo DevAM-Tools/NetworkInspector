@@ -109,6 +109,51 @@ public sealed class PopupAnswerTests
         await Assert.That(errors.Length).IsEqualTo(1);
         await Assert.That(errors[0].Text).IsEqualTo("The answer of popup test.refused could not run test.popup.refuse: refused on purpose");
     }
+
+    [Test, Property("Card", "TEST-POPUP-TYPED-INVALID")]
+    public async Task SerializationFailureOnAnswerKeepsPopupOpenAndAllowsCancel()
+    {
+        PopupType<NoParameters, UnwritableAnswerResult> brokenPopup = new("test.unwritable",
+            LocalText.Fixed("Unwritable"), SampleUi.Owner, ["OK"]);
+        using TempFolder folder = new();
+        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path,
+            configure: builder => _ = builder.Popups.TryAdd(brokenPopup, out _));
+        await TestComposition.AcceptAndLoadAsync(core);
+
+        long id = PopupCommandTests.IdOf(await core.Commands.Run("ui.popup.open", "{\"type\":\"test.unwritable\"}"));
+        Task<PopupAnswer> wait = core.Popups.WaitAsync(new PopupId(id), CancellationToken.None);
+
+        CommandError failed = Expect.Error(await core.Commands.Run("ui.popup.answer",
+            Invariant($"{{\"id\":{id},\"button\":\"OK\",\"values\":{{\"name\":\"ok\"}}}}")));
+        bool stillOpen = core.Popups.Stack.Value.Stack.Any(popup => popup.Id.Value == id);
+        JsonCommandAnswer cancelled = await core.Commands.Run("ui.popup.cancel", Invariant($"{{\"id\":{id}}}"));
+        PopupAnswer outcome = await wait.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(failed.Code).IsEqualTo(CommandErrorCode.Failed);
+        await Assert.That(stillOpen).IsTrue();
+        await Assert.That(cancelled.Ok).IsTrue();
+        await Assert.That(outcome.Answered).IsFalse();
+    }
+}
+
+/// <summary>A popup result that reads valid JSON but throws when serialized back to JSON.</summary>
+/// <param name="Name">The name.</param>
+public sealed record UnwritableAnswerResult(
+    [property: JsonConverter(typeof(WriteFailingConverter))] string Name);
+
+/// <summary>Converter that reads a string cleanly but throws on write.</summary>
+internal sealed class WriteFailingConverter : JsonConverter<string>
+{
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        string? value = reader.GetString();
+        return value is null
+            ? string.Empty
+            : value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+        throw new InvalidOperationException("write boom");
 }
 
 /// <summary>The fields of an option form.</summary>

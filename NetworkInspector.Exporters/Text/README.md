@@ -161,8 +161,9 @@ static void WriteText(IEnumerable<Packet> packets)
 | `ToFile` / `ToStream` / `ToStdout` / `ToTarget` | Output target (`ToTarget` takes a host `IExportTarget` and writes the one entry `Main`) | required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
 | `WithDetailLevel(level)` | Line, Summary, Standard, or Full | `Standard` |
-| `WithMaxTextLength(int)` | Truncate string and byte values (`0` = no limit) | 256 |
-| `WithContent(ExportContent)` | Shape (tree, selected fields, all fields), selected fields, the frame bytes and the additional buffers (both default off), and the custom text and representation members. `Info` has no effect: the tree shows the info as the `packet.info` field line and the flat shapes write none | `DefaultContent` (tree) |
+| `WithMaxTextLength(LimitValue)` | Truncate string and byte values (`1..16,777,216` or `LimitValue.Off`) | 256 (`export.maxTextLength`) |
+| `WithLimits(ExporterLimits)` | Live limits (`export.maxTextLength`, `export.maxNestingDepth`) | catalog defaults |
+| `WithContent(ExportContent)` | Shape (tree, selected fields, all fields), selected fields, `Info` (honored by `TextDetailLevel.Line`), the frame bytes and the additional buffers (both default off), and the custom text and representation members | `DefaultContent` (tree) |
 | `WithTargetPacketCount(int)` | Stop after N packets (`0` = no limit) | 0 |
 | `WithCancellationToken` | Cooperative cancellation | none |
 
@@ -170,7 +171,7 @@ static void WriteText(IEnumerable<Packet> packets)
 
 - Not thread-safe; call `OnPacket()` and `OnFinish()` from one thread.
 - The packet header number is the running count of written packets, not `Packet.Id`.
-- `Full` is also truncated by `WithMaxTextLength`; pass `0` for complete values. Full detail on byte-heavy
+- `Full` is also truncated by `WithMaxTextLength`; pass `LimitValue.Off` for complete values. Full detail on byte-heavy
   traffic can produce very large files.
 - A value longer than `WithMaxTextLength` is cut after that many characters (never inside a character or a surrogate
   pair) and `…` is appended; a value that fits is written without it. The `…` is not counted in the limit, and neither is the
@@ -179,8 +180,10 @@ static void WriteText(IEnumerable<Packet> packets)
 - Control characters in capture text are written escaped (`\n`, `\r`, `\t`, else `\x1b`; the C1 controls U+0080–U+009F as
   `\u009b`), and a backslash is written as `\\`, so a value never ends a line, cannot send an escape sequence to the terminal of
   `ToStdout` (U+009B is a control sequence introducer on terminals that honor C1), and a literal `\n` in a value reads differently
-  from an escaped line feed. An escape counts with its escaped width toward the maximum text length. Printable text, including
-  non-ASCII, is unchanged; Unicode bidirectional controls are written as they are. In the selected-fields line the `|` between
+  from an escaped line feed. Unicode line/paragraph separators (`U+2028`, `U+2029`) and bidirectional controls
+  (`U+061C`, `U+200E`, `U+200F`, `U+202A–U+202E`, `U+2066–U+2069`) are also escaped as `\uHHHH` to prevent terminal or
+  viewer spoofing. An escape counts with its escaped width toward the maximum text length. Printable text, including
+  non-ASCII, is unchanged. In the selected-fields line the `|` between
   occurrences and the two spaces between parts are not escaped inside values: the parts are for reading, not for parsing.
 - In `Strict` mode a packet that cannot be written counts as skipped and as an error, like in the other exporters.
 - The tree format at `Summary`, `Standard`, and `Full` skips packets parsed with `FieldTreeMode.Skip`: the packet is counted as skipped and `ItemSkipped` carries

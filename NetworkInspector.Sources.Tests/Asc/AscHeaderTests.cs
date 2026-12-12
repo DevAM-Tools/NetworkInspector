@@ -80,6 +80,30 @@ internal sealed class AscHeaderTests
         await Assert.That(header.StartUnixNanos).IsNotEqualTo(0L);
     }
 
+    [Test, Property("Card", "TEST-SOURCES-ASC-HEADER")]
+    public async Task SpaceSeparatedFractionalIsoDateUsesConfiguredTimeZoneNotHostZone()
+    {
+        TimeZoneInfo utc = TimeZoneInfo.Utc;
+        TimeZoneInfo plusThree = TimeZoneInfo.CreateCustomTimeZone(
+            "Fixed+03", TimeSpan.FromHours(3), "Fixed+03", "Fixed+03");
+
+        long utcSpace = AscDateParser.TryParseToUnixNanos("2020-03-15 12:00:00.125", utc);
+        long plusThreeSpace = AscDateParser.TryParseToUnixNanos("2020-03-15 12:00:00.125", plusThree);
+        long utcT = AscDateParser.TryParseToUnixNanos("2020-03-15T12:00:00.125", utc);
+        long plusThreeT = AscDateParser.TryParseToUnixNanos("2020-03-15T12:00:00.125", plusThree);
+
+        // 12:00 UTC+03 is 09:00 UTC — exactly 3 hours earlier than 12:00 UTC.
+        await Assert.That(utcSpace - plusThreeSpace).IsEqualTo(3L * 3600L * 1_000_000_000L);
+        await Assert.That(utcT - plusThreeT).IsEqualTo(3L * 3600L * 1_000_000_000L);
+        await Assert.That(utcSpace).IsEqualTo(utcT);
+
+        // Explicit negative offset still parses as an absolute instant regardless of configured zone.
+        long explicitUtc = AscDateParser.TryParseToUnixNanos("2020-03-15 12:00:00.125-05:00", utc);
+        long explicitPlusThree = AscDateParser.TryParseToUnixNanos("2020-03-15 12:00:00.125-05:00", plusThree);
+        await Assert.That(explicitUtc).IsEqualTo(explicitPlusThree);
+        await Assert.That(explicitUtc - utcSpace).IsEqualTo(5L * 3600L * 1_000_000_000L);
+    }
+
     // ========================================================================
     // Internal events
     // ========================================================================

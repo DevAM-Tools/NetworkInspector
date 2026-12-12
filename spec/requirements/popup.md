@@ -7,9 +7,11 @@ widget popup covers one widget. The layer order is REQ-UI-LAYERS.
 
 - **REQ-POPUP-TYPED** — The system shall let the base, the application, and plugins register popup types with typed
     parameters and a typed result, open them by command with a never-reused id, and let agents read and answer open
-    popups.
+    popups; answering a popup shall serialize its typed result before removing the popup from the open stack so a
+    serialization failure returns `Failed` while keeping the popup open and cancellable.
   - **Done when:** An agent opens the sample's popup `sample.rename` with parameter `name`, reads it in `ui.state`, and
-    answers it with `Rename`; the window shows the new name.
+    answers it with `Rename` (the window shows the new name); and when serializing an answer throws, `ui.popup.answer`
+    returns `Failed` while the popup stays open and can still be cancelled.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/Popups.cs`](../../NetworkInspector.BaseApp.Core/Ui/Popups.cs) `PopupService.TryAnswer`, [`NetworkInspector.BaseApp/Components/Popups/PopupFrame.razor.cs`](../../NetworkInspector.BaseApp/Components/Popups/PopupFrame.razor.cs) `PopupFrame`
@@ -64,9 +66,12 @@ widget popup covers one widget. The layer order is REQ-UI-LAYERS.
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/OptionForms.cs`](../../NetworkInspector.BaseApp.Core/Ui/OptionForms.cs) `OptionFormSession`, [`NetworkInspector.BaseApp/Components/Shared/OptionForm.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/OptionForm.razor.cs) `OptionForm`
 - **REQ-POPUP-FILE-BROWSER** — The system shall offer a file browser popup to open files, save a file, or choose a folder,
-    with filters, a typed path input, a start folder, multi-select within one folder, validation of the choice, and a
+    with filters, a typed path input (resolving typed file names against the folder by preferring an exact ordinal match,
+    falling back to an unambiguous case-folded match — also across entries hidden by an active filter — and refusing ambiguous
+    case variants without silently picking one), a start folder, multi-select within one folder, validation of the choice, and a
     listing bounded by a limit; when agent file access is restricted it shall honor the allowed folders.
   - **Done when:** The user opens the sample's import, navigates, filters `*.json`, types a path, and selects two files;
+    typing a file name prefers an exact ordinal match, rejects ambiguous case variants, and resolves unfiltered matches cleanly;
     a folder with more entries than the limit shows the hit sentence; a restricted agent cannot choose a folder outside
     the list.
   - **State:** active · **Met:** ✅

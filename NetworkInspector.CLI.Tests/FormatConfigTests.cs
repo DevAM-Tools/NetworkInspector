@@ -135,7 +135,7 @@ internal sealed class FormatConfigTests
         await Assert.That(weirdError?.Message).StartsWith("style: allowed: compact, pretty, array");
         await Assert.That(unknownCreated).IsFalse();
         await Assert.That(unknownError?.Message).IsEqualTo(
-            "Unknown option 'colour'; options: style, shape, fields, occurrence, info, frames, buffers, text, repr, flushPerPacket.");
+            "Unknown option 'colour'; options: style, shape, fields, occurrence, info, frames, buffers, text, repr, maxNestingDepth, flushPerPacket.");
         await Assert.That(File.Exists(path)).IsFalse();
     }
 
@@ -156,15 +156,19 @@ internal sealed class FormatConfigTests
 
         bool badCreated = bad.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out _, out PluginError? badError, CancellationToken.None);
+        bool existsAfterBad = File.Exists(path);
         bool goodCreated = good.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out IPacketListener? listener, out PluginError? goodError, CancellationToken.None);
+        bool existsBeforeFinish = File.Exists(path);
         (listener as IDisposable)?.Dispose();
 
         await Assert.That(badCreated).IsFalse();
         await Assert.That(badError?.Message).IsEqualTo("storageVersion: allowed: v1.0.0, v1.1.0, v1.2.0, v1.3.0, v1.4.0, v1.5.0");
+        await Assert.That(existsAfterBad).IsFalse();
         await Assert.That(goodCreated).IsTrue();
         await Assert.That(goodError).IsNull();
-        await Assert.That(File.Exists(path)).IsFalse();
+        await Assert.That(existsBeforeFinish).IsFalse();
+        await Assert.That(File.Exists(path)).IsTrue();
     }
 
     /// <summary>
@@ -187,15 +191,19 @@ internal sealed class FormatConfigTests
 
         bool badCreated = bad.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out _, out PluginError? badError, CancellationToken.None);
+        bool existsAfterBad = Directory.Exists(path);
         bool goodCreated = good.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out IPacketListener? listener, out PluginError? goodError, CancellationToken.None);
+        bool existsBeforeFinish = Directory.Exists(path);
         (listener as IDisposable)?.Dispose();
 
         await Assert.That(badCreated).IsFalse();
         await Assert.That(badError?.Message).IsEqualTo(message);
+        await Assert.That(existsAfterBad).IsFalse();
         await Assert.That(goodCreated).IsTrue();
         await Assert.That(goodError).IsNull();
-        await Assert.That(Directory.Exists(path)).IsFalse();
+        await Assert.That(existsBeforeFinish).IsFalse();
+        await Assert.That(Directory.Exists(path)).IsTrue();
     }
 
     #endregion

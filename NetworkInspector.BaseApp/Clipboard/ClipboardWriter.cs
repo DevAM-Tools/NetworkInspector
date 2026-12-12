@@ -28,7 +28,11 @@ internal sealed class ClipboardWriter(IJSRuntime js) : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(text);
         try
         {
-            _Import ??= js.InvokeAsync<IJSObjectReference>("import", ModuleUrl).AsTask();
+            if (_Import is null || _Import.IsCanceled || _Import.IsFaulted)
+            {
+                _Import = js.InvokeAsync<IJSObjectReference>("import", ModuleUrl).AsTask();
+            }
+
             IJSObjectReference module = await _Import.ConfigureAwait(true);
             return await module.InvokeAsync<bool>("writeText", cancellationToken, text).ConfigureAwait(true);
         }

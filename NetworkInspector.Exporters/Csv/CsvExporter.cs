@@ -214,6 +214,9 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// cache.</summary>
     private Stack? _NameStack;
 
+    /// <summary>Optional live export limits bundle resolving nesting depth.</summary>
+    private readonly ExporterLimits? _Limits;
+
     /// <summary>Field ids of the ancestors of the node being written (hierarchy shape), for the path column.</summary>
     private readonly List<int> _Ancestors = new(16);
 
@@ -233,6 +236,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <param name="columns">The packet columns, in order; never empty.</param>
     /// <param name="content">What the export writes; <see langword="null"/> writes packet rows.</param>
     /// <param name="occurrenceSeparator">UTF-8 text between the occurrences of one field in a wide-layout cell.</param>
+    /// <param name="limits">Optional live export limits bundle.</param>
     /// <param name="cancellationToken">Checked per packet; a cancelled token ends the export.</param>
     private CsvExporter(
         ExportOutput output,
@@ -246,6 +250,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         CsvColumnDefinition[] columns,
         ExportContent? content,
         byte[] occurrenceSeparator,
+        ExporterLimits? limits,
         CancellationToken cancellationToken)
     {
         _Output = output;
@@ -259,6 +264,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         _Columns = columns;
         _Content = content;
         _OccurrenceSeparator = occurrenceSeparator;
+        _Limits = limits;
         _CancellationToken = cancellationToken;
 
         // The flat shapes stage the fields of a packet while it is parsed and format the packet in OnPacket; the
@@ -384,13 +390,6 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             return false;
         }
 
-        // Lazy start: the BOM and header row are written with the first packet, so an export that receives no packet
-        // leaves the output untouched (a file output is not even created).
-        if (!_Started && !_Start())
-        {
-            return false;
-        }
-
         return _HandlePacket(packet);
     }
 
@@ -407,13 +406,32 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         // Shared finish sequence (same order as every exporter): final flush, buffer return, output disposal.
         ExporterFinish.Run(
             "CSV",
-            () => _Output?.Flush(),
+            _FinalizeFile,
             _ReportFinishError,
             new ExporterReleaseStep("buffer return", _Buffer.Return),
             new ExporterReleaseStep("cell buffer return", _Cell.Return),
             new ExporterReleaseStep("row stage disposal", _DisposeStage),
             new ExporterReleaseStep("scratch return", _ReturnScratch),
             new ExporterReleaseStep("output disposal", _DisposeOutput));
+    }
+
+    /// <summary>
+    /// Ensures an empty export still creates a valid CSV file with the configured BOM and header row, then flushes.
+    /// Skipped after a fatal error or pre-open cancellation.
+    /// </summary>
+    private void _FinalizeFile()
+    {
+        if (_Output is null)
+        {
+            return;
+        }
+
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested)
+        {
+            _Start();
+        }
+
+        _Output.Flush();
     }
 
     /// <summary>Returns the pooled chunks of the row stage (a no-op for packet rows and the hierarchy shape).</summary>
@@ -455,7 +473,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = _InputIndex,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -488,6 +506,11 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             if (_WriteHeader)
             {
                 _WriteHeaderRow();
+            }
+
+            if (!_WriteBom && !_WriteHeader)
+            {
+                _Output!.Write(ReadOnlySpan<byte>.Empty);
             }
 
             _Started = true;
@@ -632,10 +655,20 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         // packet of
         // another stack would be written with the wrong fields and no error. It is refused as a fatal StackMismatch
         // (the same rule
-        // as PBF, DuckDB, and Parquet); the rows of the earlier packets are still finished by OnFinish.
+        // as PBF, DuckDB, and Parquet) before lazily opening the output; earlier rows are still finished by OnFinish.
         if (_Content?.Fields is not null && !ReferenceEquals(packet.Stack, _Content.Fields.Stack))
         {
             _ReportStackMismatch();
+            return false;
+        }
+
+        if (_Content?.Shape == ExportShape.Hierarchy && !packet.HasFieldTree)
+        {
+            return _Skip(ExportErrorKind.SerializationError, "Skip packets cannot be exported (HasFieldTree is false).");
+        }
+
+        if (!_Started && !_Start())
+        {
             return false;
         }
 
@@ -645,6 +678,8 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             // exception from
             // a field formatter) leaves nothing of this packet in the output.
             _Buffer.Reset();
+            int truncatedSubtrees = 0;
+            int maxDepth = int.MaxValue;
             switch (_Content?.Shape)
             {
                 case null:
@@ -655,16 +690,11 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
                     _Buffer.Write(_NewLine);
                     break;
                 case ExportShape.Hierarchy:
-                    // Own pre-order walk: the tree carries the parent links this layout writes. A tree-less packet
-                    // cannot be walked: it is
-                    // refused without an exception, with the same kind and message as every other exporter with a
-                    // hierarchy shape.
-                    if (!packet.HasFieldTree)
-                    {
-                        return _Skip(ExportErrorKind.SerializationError, "Skip packets cannot be exported (HasFieldTree is false).");
-                    }
-
-                    _WriteHierarchyRows(packet);
+                    // Own pre-order walk: the tree carries the parent links this layout writes.
+                    LimitValue effectiveDepth = ExporterLimits.Resolve(
+                        null, _Limits?.Depth, ExporterLimits.NestingDepth);
+                    maxDepth = effectiveDepth.IsOff ? int.MaxValue : (int)effectiveDepth.Value;
+                    truncatedSubtrees = _WriteHierarchyRows(packet, maxDepth);
                     break;
                 default:
                     // Flat shapes: commit what the observer staged for this packet, or walk the tree when the packet
@@ -696,6 +726,19 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
                     }
 
                     break;
+            }
+
+            if (truncatedSubtrees > 0)
+            {
+                string truncationMessage = ExporterLimits.NestingDepth.HitMessage(
+                    Invariant($"{truncatedSubtrees} field subtree(s) exceeded the maximum nesting depth ") +
+                    Invariant($"in packet {_InputIndex}"),
+                    LimitValue.Of(maxDepth),
+                    "Change the maxNestingDepth export setting.");
+                if (!_ReportTruncation(truncationMessage))
+                {
+                    return false;
+                }
             }
 
             _Output!.Write(_Buffer
@@ -738,8 +781,8 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     }
 
     /// <summary>
-    /// Counts one skipped packet and decides how the export goes on: Strict stops (without an event), Tolerant raises
-    /// <see cref="ItemSkipped"/> and continues. The item counts as skipped in both modes, like in the other exporters.
+    /// Counts one skipped packet, notifies <see cref="ItemSkipped"/>, and decides how the export goes on: Strict
+    /// latches the fatal error and stops after notifying once for the triggering error; Tolerant continues.
     /// </summary>
     /// <param name="kind">The error kind.</param>
     /// <param name="message">The reason.</param>
@@ -757,13 +800,36 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             SkippedCount++;
         }
 
+        _OnError(index, kind, message);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _HasError = true;
             return false;
         }
 
-        _OnError(index, kind, message);
+        return true;
+    }
+
+    /// <summary>
+    /// Reports a nesting-depth truncation: in tolerant mode the truncated packet is still written so
+    /// <see cref="ErrorCount"/> increments and <see cref="ItemSkipped"/> is raised without incrementing
+    /// <see cref="SkippedCount"/>; in strict mode the packet is dropped and the export stops.
+    /// </summary>
+    /// <param name="message">The limit-hit message.</param>
+    /// <returns><see langword="true"/> in tolerant mode; <see langword="false"/> in strict mode.</returns>
+    private bool _ReportTruncation(string message)
+    {
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            return _Skip(ExportErrorKind.MalformedData, message);
+        }
+
+        if (ErrorCount < int.MaxValue)
+        {
+            ErrorCount++;
+        }
+
+        _OnError(_InputIndex, ExportErrorKind.MalformedData, message);
         return true;
     }
 
@@ -1070,11 +1136,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             .Fields; // Invariant: the wide layout has SelectedFields content, which has fields.
         for (int f = 0; f < fields.Count; f++)
         {
-            // The stage keeps the entries in arrival order; the entries of one field are found by field id (a selection
-            // has a few
-            // fields and a packet a few entries for them, so a scan per cell is cheaper than an index structure) and
-            // are already
-            // in occurrence order.
+            // The stage indexes each field's entries as a singly linked chain (FirstIndex/Next) in occurrence order.
             int fieldId = fields[f].Id.Value;
             _Buffer.WriteByte(_Delimiter);
             _WriteJoinedCell(fieldId, CellPart.Value, _NeutralizeFormulas && fields[f].FieldType == FieldType.String);
@@ -1333,22 +1395,24 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     }
 
     /// <summary>
-    /// Hierarchy rows: pre-order walk of the tree (materialize: true, so lazy groups are included), node ids numbered
-    /// from 0 per
-    /// packet exactly like the columnar topology (a parent's id is smaller than its children's), parent −1 for
-    /// top-level nodes,
-    /// and the path written from the stack of ancestor field ids (no string per row). Containers get a row with an
-    /// empty value
-    /// cell, so the tree is complete.
+    /// Hierarchy rows: pre-order walk of the tree (materialize: true, so lazy groups are included), bounded by
+    /// <paramref name="maxDepth"/>, node ids numbered from 0 per packet exactly like the columnar topology (a parent's
+    /// id is smaller than its children's), parent −1 for top-level nodes, and the path written from the stack of
+    /// ancestor field ids (no string per row). Containers get a row with an empty value cell, so the tree is complete.
     /// </summary>
     /// <param name="packet">A packet with a field tree.</param>
-    private void _WriteHierarchyRows(Packet packet)
+    /// <param name="maxDepth">
+    /// Maximum 1-based inclusive nesting depth allowed by <see cref="ExporterLimits.NestingDepth"/>.
+    /// </param>
+    /// <returns>Number of subtrees omitted because they exceeded <paramref name="maxDepth"/>.</returns>
+    private int _WriteHierarchyRows(Packet packet, int maxDepth)
     {
         _Ancestors.Clear();
         int nodeCounter = 0;
+        int truncated = 0;
         _ParentNodes.Clear();
         FieldTreeCursor tree = new(packet.RootField());
-        while (tree.MoveNext())
+        while (tree.MoveNext(maxDepth))
         {
             if (tree.Leaving)
             {
@@ -1362,7 +1426,13 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             _ParentNodes.Add(nodeCounter);
             _WriteHierarchyNode(packet, tree.Node, parent, ref nodeCounter);
             _Ancestors.Add(tree.Node.FieldId.Value);
+            if (tree.Depth == maxDepth && tree.Node.HasChildren(materialize: true))
+            {
+                truncated++;
+            }
         }
+
+        return truncated;
     }
 
     private readonly List<int> _ParentNodes = [];
@@ -1911,6 +1981,9 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// <summary>Text between the occurrences of one field in a wide-layout cell.</summary>
         private string _OccurrenceSeparator = "|";
 
+        /// <summary>Optional live export limits bundle.</summary>
+        private ExporterLimits? _Limits;
+
         /// <summary>Sets the output to a file path. The file is created lazily on the first write.</summary>
         /// <param name="path">Absolute or relative path of the output file.</param>
         /// <returns>This builder.</returns>
@@ -2117,6 +2190,17 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             return this;
         }
 
+        /// <summary>Binds live export limits (nesting depth) resolved per packet for hierarchy layouts.</summary>
+        /// <param name="limits">The live limits bundle.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
+
         /// <summary>Adds a built-in packet column.</summary>
         /// <param name="kind">
         /// A defined <see cref="CsvColumnKind"/>. <see cref="CsvColumnKind.FrameBytes"/> and
@@ -2214,8 +2298,8 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
 
             return new CsvExporter(
                 _Output, _UiName, _Description, _WriteBom, _Delimiter, _WriteHeader, _NeutralizeFormulas,
-                _TargetPacketCount, columns, _Content, Encoding.UTF8.GetBytes(_OccurrenceSeparator),
-                    _CancellationToken);
+                _TargetPacketCount, columns, _Content, Encoding.UTF8.GetBytes(_OccurrenceSeparator), _Limits,
+                _CancellationToken);
         }
 
         /// <summary>Finds the first frame-bytes or buffers column that was configured, so the refusal in

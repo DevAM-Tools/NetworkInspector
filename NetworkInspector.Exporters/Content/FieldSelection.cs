@@ -115,7 +115,11 @@ public sealed class FieldSelection
                 : stack.GetFieldId(name);
             if (resolved is not { } id)
             {
-                error = new FieldSelectionError(FieldSelectionErrorCode.UnknownField, name, Invariant($"Unknown field '{name}'."));
+                string safeName = ExportErrorText.SanitizeQuote(name);
+                error = new FieldSelectionError(
+                    FieldSelectionErrorCode.UnknownField,
+                    safeName,
+                    Invariant($"Unknown field '{safeName}'."));
                 return false;
             }
 
@@ -123,17 +127,22 @@ public sealed class FieldSelection
             FieldInfo info = stack.GetField(id)!; // Invariant: GetFieldId returned an id of this stack.
             if (info.FieldType == FieldType.None)
             {
+                string safeName = ExportErrorText.SanitizeQuote(name);
                 error = new FieldSelectionError(
                     FieldSelectionErrorCode.NoValue,
-                    name,
-                    Invariant($"Field '{name}' is a container without a value; select one of its value fields."));
+                    safeName,
+                    Invariant($"Field '{safeName}' is a container without a value; select one of its value fields."));
                 return false;
             }
 
             // Duplicates: linear scan over the already accepted ids (selections are small; no set allocation).
             if (Array.IndexOf(ids, id, 0, i) >= 0)
             {
-                error = new FieldSelectionError(FieldSelectionErrorCode.Duplicate, name, Invariant($"Field '{name}' is selected twice."));
+                string safeName = ExportErrorText.SanitizeQuote(name);
+                error = new FieldSelectionError(
+                    FieldSelectionErrorCode.Duplicate,
+                    safeName,
+                    Invariant($"Field '{safeName}' is selected twice."));
                 return false;
             }
 

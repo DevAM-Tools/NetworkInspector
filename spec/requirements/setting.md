@@ -50,9 +50,13 @@ Exact grammars, types, warning kinds, and file formats: [settings reference](../
     the [storage name mapping](../../docs/reference/settings.md#storage-name-mapping) — keeping direct names up to 120 code
     units (except device names), mapping longer or device names to `<prefix>~<16-hex-fnv1a>` without splitting UTF-16
     surrogate pairs at the 100-code-unit prefix boundary, storing full names in atomic `.name` sidecars with collision refusal,
+    validating every storage-name component passed to sidecar read, write, or delete helpers as a single plain filename
+    segment (refusing empty names, `.`, `..`, path separators, drive/root prefixes, and control characters so sidecar I/O can
+    never escape the parent folder),
     and refusing empty names or names above 256 code units.
   - **Done when:** Direct names stay unmapped, long and device names round-trip via `.name` sidecars, a supplementary-plane
-    character at index 99 is never split, oversized or tampered sidecars are rejected, and collisions are refused.
+    character at index 99 is never split, oversized or tampered sidecars are rejected, traversal/separator storage names are
+    refused without touching outside files, and collisions are refused.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Settings/StorageNames.cs`](../../NetworkInspector.Settings/StorageNames.cs) `StorageNames`
@@ -123,8 +127,10 @@ Exact grammars, types, warning kinds, and file formats: [settings reference](../
 
 - **REQ-SETTING-LIMIT-FILE-SIZE** — The system shall enforce `settings.maxFileSize` (bytes, default `64 MiB`, range `1 KiB` –
     `1 TiB` or `off`) on settings files, manifests, referenced configuration files, and configuration streams, checking both
-    reported length and actual bytes read and reporting the limit hit sentence.
-  - **Done when:** Files or streams exceeding the configured size limit are skipped or refused with the hit sentence naming
+    reported length and actual bytes read on input as well as newly serialized outgoing group files and ownership manifests
+    before writing or deleting files on disk, and reporting the limit hit sentence.
+  - **Done when:** Files or streams exceeding the configured size limit are skipped or refused on read, outgoing group files
+    and ownership manifests exceeding the limit fail closed before touching disk with the hit sentence naming
     `settings.maxFileSize`, while values at the limit or with `off` succeed.
   - **State:** active · **Met:** ✅
   - **Proof:** test
@@ -149,9 +155,12 @@ Exact grammars, types, warning kinds, and file formats: [settings reference](../
   - **Built in:** [`NetworkInspector.Settings/SettingsLimits.cs`](../../NetworkInspector.Settings/SettingsLimits.cs) `SettingsLimits.FolderLockTimeout`, [`NetworkInspector.Settings/SettingsManager.cs`](../../NetworkInspector.Settings/SettingsManager.cs) `SettingsManager`
 
 - **REQ-SETTING-LIMIT-GROUP-FILES** — The system shall enforce `settings.maxGroupFiles` (count, default `1,024`, range `1` –
-    `1,000,000` or `off`) during folder loads, emitting `TooManyGroupFiles` naming `settings.maxGroupFiles` while keeping
+    `1,000,000` or `off`) during folder loads by enumerating directory entries lazily without buffering an unbounded listing
+    before enforcing the cap (resolving `settings.json` directly first when own limits are registered), emitting
+    `TooManyGroupFiles` naming `settings.maxGroupFiles` while keeping
     already loaded groups.
-  - **Done when:** Loading more group files than `settings.maxGroupFiles` loads up to the cap and emits one `TooManyGroupFiles`
+  - **Done when:** Loading more group files than `settings.maxGroupFiles` stops enumerating lazily at `maxGroupFiles + 1`
+    (resolving `settings.json` first when own limits are registered), loads up to the cap, and emits one `TooManyGroupFiles`
     warning naming `settings.maxGroupFiles`.
   - **State:** active · **Met:** ✅
   - **Proof:** test
@@ -395,20 +404,24 @@ Exact grammars, types, warning kinds, and file formats: [settings reference](../
   - **Built in:** [`NetworkInspector.Settings/SettingsManager.cs`](../../NetworkInspector.Settings/SettingsManager.cs) `SettingsManager.Load`
 
 - **REQ-SETTING-SAVE** — The system shall save sparse state under the cross-process folder lock within
-    `settings.folderLockTimeout`, preflight-checking target and stale files before writing, writing atomically via
+    `settings.folderLockTimeout`, preflight-checking target and stale files as well as outgoing serialized group files and
+    updated ownership manifests against `settings.maxFileSize` before writing or deleting, writing atomically via
     `<target>.<32-lower-hex>.tmp`, deleting only manifest-owned stale group files, cleaning leftover temp files, and preserving
     foreign files.
   - **Done when:** Sparse saves omit defaults, delete emptied owned files, preserve foreign `.json`/`.tmp` files, clean
-    leftovers, and fail closed when a target file is damaged or was skipped by an incomplete load.
+    leftovers, and fail closed without touching disk when a target file is damaged, was skipped by an incomplete load, or
+    when an outgoing group file or manifest exceeds `settings.maxFileSize`.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Settings/SettingsManager.cs`](../../NetworkInspector.Settings/SettingsManager.cs) `SettingsManager.Save`
 
 - **REQ-SETTING-MERGE-SAVE** — The system shall merge named settings and orphans into storage under the folder lock
     (synchronously or asynchronously with cancellation), avoiding disk writes when removing unstored defaults, preserving
-    concurrently written sibling keys, deleting emptied group files, and failing closed on corrupt targets.
+    concurrently written sibling keys, deleting emptied group files, and failing closed on corrupt targets or when an outgoing
+    serialized group file or updated ownership manifest exceeds `settings.maxFileSize`.
   - **Done when:** Two managers merge distinct keys in one group without lost updates, defaulted keys remove empty files,
-    corrupt files fail closed, and cancellation aborts cleanly before writing.
+    corrupt targets and oversized outgoing group files or manifests fail closed before writing, and cancellation aborts
+    cleanly before writing.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Settings/SettingsManager.Merge.cs`](../../NetworkInspector.Settings/SettingsManager.Merge.cs) `SettingsManager.SaveChanged`, `SettingsManager.SaveChangedAsync`

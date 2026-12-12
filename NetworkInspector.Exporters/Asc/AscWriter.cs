@@ -46,11 +46,20 @@ internal sealed class AscWriter
     /// <summary>Anchor timestamp for computing relative offsets (nanoseconds since Unix epoch).</summary>
     private readonly long _AnchorNs;
 
+    /// <summary>Time zone used to format the ASC header date lines (default UTC).</summary>
+    private readonly TimeZoneInfo _TimestampTimeZone;
+
     /// <summary>Fraction digits of the line timestamps (6 to 9).</summary>
     private readonly int _TimestampDecimals;
 
     /// <summary>Target stream. Owned by the caller; not disposed here.</summary>
     private readonly Stream _Stream;
+
+    /// <summary>Latched when <see cref="_FlushOutputBuffer"/> fails so subsequent writes fail immediately.</summary>
+    private bool _FlushFailed;
+
+    /// <summary>Floored millisecond anchor timestamp in nanoseconds since Unix epoch.</summary>
+    internal long AnchorNanos => _AnchorNs;
 
     /// <summary>
     /// Per-line build buffer. Content is appended into <see cref="_OutputBuffer"/> and reset
@@ -100,12 +109,18 @@ internal sealed class AscWriter
     /// </param>
     /// <param name="flushPerFrame">When <see langword="true"/>, flushes the header and every line immediately to
     /// <paramref name="stream"/>.</param>
+    /// <param name="timestampTimeZone">Zone for formatting the ASC header date lines; null means UTC.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timestampDecimals"/> is outside 6..9.</exception>
     /// <remarks>
     /// <paramref name="stream"/> is not null-checked: this type is internal and its only caller passes a non-null
     /// stream.
     /// </remarks>
-    internal AscWriter(Stream stream, long anchorNs, int timestampDecimals = 6, bool flushPerFrame = false)
+    internal AscWriter(
+        Stream stream,
+        long anchorNs,
+        int timestampDecimals = 6,
+        bool flushPerFrame = false,
+        TimeZoneInfo? timestampTimeZone = null)
     {
         // 6..9 digits: microseconds (CANoe's own resolution) up to nanoseconds (the frame timestamp resolution).
         // More digits would only append zeros and the lookup table in _AppendTimestamp stops at 10^9.
@@ -113,6 +128,7 @@ internal sealed class AscWriter
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timestampDecimals, 9);
         _Stream = stream;
         _FlushPerFrame = flushPerFrame;
+        _TimestampTimeZone = timestampTimeZone ?? TimeZoneInfo.Utc;
 
         // A negative anchor would make the epoch-based header date and the relative-time subtraction meaningless;
         // clamping keeps the "anchor >= 0" invariant that _AppendTimestamp relies on to rule out overflow.
@@ -208,6 +224,21 @@ internal sealed class AscWriter
             }
         }
 
+        _LineBuffer.Write(_CrLf);
+        _FlushLine();
+    }
+
+    /// <summary>
+    /// Writes a CAN error frame line (<c>{ts} {ch} ErrorFrame</c>).
+    /// </summary>
+    /// <param name="timestampNs">Frame timestamp in nanoseconds since Unix epoch.</param>
+    /// <param name="channel">CAN channel number (decimal).</param>
+    internal void WriteCanErrorFrame(long timestampNs, int channel)
+    {
+        _AppendTimestamp(timestampNs);
+        _LineBuffer.WriteByte((byte)' ');
+        _AppendDecimalInt(channel);
+        _LineBuffer.Write(" ErrorFrame"u8);
         _LineBuffer.Write(_CrLf);
         _FlushLine();
     }
@@ -558,7 +589,8 @@ internal sealed class AscWriter
         // non-negative nanosecond value divided by
         // 10^6 stays far inside the DateTimeOffset range, so FromUnixTimeMilliseconds cannot throw.
         DateTimeOffset dto = DateTimeOffset.FromUnixTimeMilliseconds(anchorNs / 1_000_000);
-        string dateStr = _FormatAscDate(dto);
+        DateTimeOffset zoned = TimeZoneInfo.ConvertTime(dto, _TimestampTimeZone);
+        string dateStr = _FormatAscDate(zoned);
         byte[] dateBytes = Encoding.ASCII.GetBytes(dateStr);
 
         // Each header line goes through the normal line path (_FlushLine) so the byte accounting and batching are
@@ -749,6 +781,12 @@ internal sealed class AscWriter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _FlushLine()
     {
+        if (_FlushFailed)
+        {
+            _LineBuffer.Reset();
+            throw new IOException("ASC output stream failed on an earlier flush.");
+        }
+
         try
         {
             // Make room first so appending the line never triggers a pool re-rent and copy of the whole output buffer.
@@ -781,6 +819,12 @@ internal sealed class AscWriter
     /// <summary>Writes accumulated output bytes to the stream and resets the output buffer.</summary>
     private void _FlushOutputBuffer()
     {
+        if (_FlushFailed)
+        {
+            _OutputBuffer.Reset();
+            throw new IOException("ASC output stream failed on an earlier flush.");
+        }
+
         if (_OutputBuffer.Length == 0)
         {
             return;
@@ -792,12 +836,15 @@ internal sealed class AscWriter
             _Stream.Write(written);
             _BytesWritten += written.Length;
         }
+        catch
+        {
+            _FlushFailed = true;
+            throw;
+        }
         finally
         {
             // Reset even when the write throws: a stream that failed mid-write cannot be resumed, and keeping the bytes
-            // would
-            // make the next flush write them again after an unknown prefix. The exception still propagates to the
-            // caller.
+            // would make the next flush write them again after an unknown prefix.
             _OutputBuffer.Reset();
         }
     }

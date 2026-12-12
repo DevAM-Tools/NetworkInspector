@@ -37,9 +37,12 @@ internal sealed class ParquetExporterFlushFailureTests
         for (int index = 0; index < reader.RowGroupCount; index++)
         {
             using ParquetRowGroupReader rowGroup = reader.OpenRowGroupReader(index);
-            int[] buffer = new int[rowGroup.RowCount];
-            await rowGroup.ReadAsync<int>(packetIdField, buffer, null, CancellationToken.None);
-            ids.AddRange(buffer);
+            long[] buffer = new long[rowGroup.RowCount];
+            await rowGroup.ReadAsync<long>(packetIdField, buffer, null, CancellationToken.None);
+            foreach (long value in buffer)
+            {
+                ids.Add((int)value);
+            }
         }
 
         return ids.ToArray();

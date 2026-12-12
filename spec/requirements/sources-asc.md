@@ -19,12 +19,15 @@ framing (covered by `NetworkInspector.Protocols`), or live bus capture.
     running clock in `relative` mode only), comments (`;`, `//`), and `Begin Triggerblock [date]` (ending the header,
     or ending implicitly on the first line starting with `'0'..'9'` or `'-'`), decode English and German Vector date
     formats (`Die/Mit/Don/Fre/Sam/Son`, `Mär/Mrz/Mai/Okt/Dez` in both UTF-8 and Latin-1, 12h AM/PM, 24h, ISO, dotted
-    German, and slash numeric formats) in UTC or the caller-supplied `TimeZoneInfo` (honoring explicit ISO offsets over
+    German, and slash numeric formats) in UTC or the caller-supplied `TimeZoneInfo` (honoring explicit ISO timezone offsets —
+    `Z`/`z` or `±HH:MM` strictly after the time-of-day `:` separator, never misclassifying `YYYY-MM-DD` date hyphens as an
+    offset so offset-less ISO dates with or without fractional seconds always apply `TimeZoneInfo` — over
     `TimeZoneInfo` without leaking `TimeZoneInfo.Local`, and defaulting headerless captures to `StartUnixNanos = 0`,
     `Base = 16`, `Timestamps = Absolute`), and report header-only EOF (`FrameReadErrorKind.MalformedHeader`,
     incrementing `ErrorCount` without `SkippedFrameCount`).
   - **Done when:** Parsing ASC files starting with UTF-8 BOM, tab-delimited `base dec\ttimestamps relative`, UTF-8 and
-    Latin-1 German `"Mär"`/`"Mrz"` dates, US 12h AM/PM dates, explicit-offset ISO dates (independent of host local
+    Latin-1 German `"Mär"`/`"Mrz"` dates, US 12h AM/PM dates, offset-less ISO dates with fractional seconds (applying the
+    caller's `TimeZoneInfo`) and explicit-offset ISO dates (independent of host local
     timezone), `previous log file:` seeds, and a header-only file yields exact `StartUnixNanos`, numeric base,
     timestamp mode, and header-only diagnostic.
   - **State:** active · **Met:** ✅

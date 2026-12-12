@@ -339,8 +339,8 @@ internal sealed class DuckDbExportShapeTests
         await Assert.That(DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{_FieldId("udp.dstport")}"))).IsEqualTo(2L);
     }
 
-    /// <summary>Fields staged for a packet that was never offered are discarded by <c>OnFinish</c>, and no database
-    /// file is created.</summary>
+    /// <summary>Fields staged for a packet that was never offered are discarded by <c>OnFinish</c>, and the empty
+    /// database contains zero packet rows.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task AStagingOpenAtTheEndOfTheExportIsDiscardedByOnFinish()
@@ -358,8 +358,11 @@ internal sealed class DuckDbExportShapeTests
             await Assert.That(exporter.PacketCount).IsEqualTo(0);
         }
 
-        // No packet ever reached the exporter, so no database was created.
-        await Assert.That(File.Exists(path)).IsFalse();
+        // Empty export writes a valid empty database with zero packets and no staged field rows.
+        await Assert.That(File.Exists(path)).IsTrue();
+        using DuckDBConnection connection = new(Invariant($"Data Source={path}"));
+        connection.Open();
+        await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(0L);
     }
 
     /// <summary>

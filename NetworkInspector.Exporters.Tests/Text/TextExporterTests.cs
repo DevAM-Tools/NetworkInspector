@@ -329,7 +329,7 @@ internal sealed class TextExporterTests
         using TextExporter exporter = TextExporter.CreateBuilder()
             .ToStream(ms)
             .WithDetailLevel(TextDetailLevel.Standard)
-            .WithMaxTextLength(0)
+            .WithMaxTextLength(LimitValue.Off)
             .Build();
 
         bool accepted = exporter.OnPacket(packet);
@@ -496,7 +496,7 @@ internal sealed class TextExporterTests
         await Assert.That(goesOn).IsFalse();
         await Assert.That(exporter.HasErrors).IsTrue();
         await Assert.That(exporter.SkippedCount).IsEqualTo(1);
-        await Assert.That(raised).IsEqualTo(0);
+        await Assert.That(raised).IsEqualTo(1);
     }
 
     /// <summary>Proves that a text that fails while it is formatted is reported as a serialization error and leaves no
@@ -518,7 +518,8 @@ internal sealed class TextExporterTests
         await Assert.That(errors.Count).IsEqualTo(1);
         await Assert.That(errors[0].Kind).IsEqualTo(ExportErrorKind.SerializationError);
         await Assert.That(exporter.PacketCount).IsEqualTo(0);
-        await Assert.That(stream.Length).IsEqualTo(0); // the failed packet wrote nothing, not even its header
+        // The failed packet wrote nothing (no partial header); OnFinish emits only the empty-export newline.
+        await Assert.That(Encoding.UTF8.GetString(stream.ToArray())).IsEqualTo("\n");
     }
 
     #endregion
@@ -559,10 +560,10 @@ internal sealed class TextExporterTests
     {
         TextExporter.Builder builder = TextExporter.CreateBuilder();
 
-        await Assert.That(() => builder.WithMaxTextLength(-1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => builder.WithMaxTextLength(LimitValue.Of(0))).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>Proves that the builder accepts a text limit of 0, which means unlimited.</summary>
+    /// <summary>Proves that the builder accepts <see cref="LimitValue.Off"/>, which means unlimited.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task BuilderWithMaxTextLengthZeroAccepted()
@@ -570,8 +571,7 @@ internal sealed class TextExporterTests
         using MemoryStream ms = new();
         TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(ms);
 
-        // Zero means "unlimited" — must not throw
-        builder.WithMaxTextLength(0);
+        builder.WithMaxTextLength(LimitValue.Off);
 
         await Assert.That(() => builder.Build().Dispose()).ThrowsNothing();
     }
@@ -584,7 +584,7 @@ internal sealed class TextExporterTests
         using MemoryStream ms = new();
         TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(ms);
 
-        builder.WithMaxTextLength(512);
+        builder.WithMaxTextLength(LimitValue.Of(512));
 
         await Assert.That(() => builder.Build().Dispose()).ThrowsNothing();
     }

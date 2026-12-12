@@ -190,7 +190,7 @@ internal sealed class BlfWriterThreadTests
 
         await Assert.That(() => BlfExporter.CreateBuilder().WithMaxContainerSize(bytes))
             .Throws<ArgumentOutOfRangeException>()
-            .WithMessageContaining("between 65536 and 67108864 bytes");
+            .WithMessageContaining("export.blfMaxContainerSize");
     }
 
     [Test]

@@ -107,22 +107,79 @@ internal sealed class FileExportTargetTests
     }
 
     [Test]
-    public async Task AFailedOpenIsNotRetriedEvenWhenTheFolderAppearsLater()
+    public async Task AFailedOpenCanBeRetriedOnceTheFolderAppears()
     {
-        using TestDir dir = new("file_target_no_retry");
+        using TestDir dir = new("file_target_retry");
         string folder = Path.Combine(dir.DirectoryPath, "later");
         string path = Path.Combine(folder, "out.bin");
         FileExportTarget target = new(path);
-        bool first = target.TryOpenWrite(ExportEntryName.Main, out _, out _);
+        bool first = target.TryOpenWrite(ExportEntryName.Main, out _, out string firstFailure);
         Directory.CreateDirectory(folder);
 
         bool second = target.TryOpenWrite(ExportEntryName.Main, out Stream? stream, out string failure);
+        stream?.Dispose();
 
         await Assert.That(first).IsFalse();
-        await Assert.That(second).IsFalse();
-        await Assert.That(stream).IsNull();
-        await Assert.That(failure).Contains("already opened");
-        await Assert.That(File.Exists(path)).IsFalse();
+        await Assert.That(firstFailure.Length).IsGreaterThan(0);
+        await Assert.That(second).IsTrue();
+        await Assert.That(failure).IsEqualTo(string.Empty);
+        await Assert.That(File.Exists(path)).IsTrue();
+    }
+
+    [Test]
+    [Property("Card", "TEST-EXPORTERS-TARGETS")]
+    public async Task TargetsHonorForwardOnlyStreamsFullPathPinningRetryFlushPerItemAndSymlinkRejection()
+    {
+        // 1. ExportOutput explicit FlushPerItem flag (no concrete-type sniffing)
+        using MemoryStream ms = new();
+        using ExportOutput defaultStream = ExportOutput.FromStream(ms);
+        using ExportOutput flushStream = ExportOutput.FromStream(ms, flushPerItem: true);
+        using ExportOutput stdoutOutput = ExportOutput.Stdout();
+        await Assert.That(defaultStream.FlushPerItem).IsFalse();
+        await Assert.That(flushStream.FlushPerItem).IsTrue();
+        await Assert.That(stdoutOutput.FlushPerItem).IsTrue();
+
+        // 2. FullPath pinning across working directory changes + clean retry after failure
+        using TestDir dir = new("targets_contract");
+        string sub = Path.Combine(dir.DirectoryPath, "sub");
+        string filePath = Path.Combine(sub, "out.bin");
+        FileExportTarget fileTarget = new(filePath);
+        await Assert.That(fileTarget.FullPath).IsEqualTo(Path.GetFullPath(filePath));
+        await Assert.That(fileTarget.TryOpenWrite(ExportEntryName.Main, out _, out _)).IsFalse();
+        Directory.CreateDirectory(sub);
+        await Assert.That(fileTarget.TryOpenWrite(ExportEntryName.Main, out Stream? okStream, out _)).IsTrue();
+        okStream!.Dispose();
+
+        // 3. DirectoryExportTarget rejects path traversal & Main entry while succeeding in OS temp directories
+        DirectoryExportTarget dirTarget = new(dir.DirectoryPath);
+        await Assert.That(dirTarget.TryOpenWrite(ExportEntryName.Main, out _, out _)).IsFalse();
+        await Assert.That(ExportEntryName.TryCreate("../escape.parquet", out _, out _)).IsFalse();
+        await Assert.That(ExportEntryName.TryCreate("/rooted.parquet", out _, out _)).IsFalse();
+
+        // 4. Symbolic link rejection when the OS allows creating symlinks (without rejecting OS temp ancestors)
+        string realFile = dir.FilePath("real.bin");
+        await File.WriteAllBytesAsync(realFile, [1, 2, 3]);
+        string linkFile = dir.FilePath("link.bin");
+        bool createdLink = false;
+        try
+        {
+            File.CreateSymbolicLink(linkFile, realFile);
+            createdLink = true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            // Non-elevated Windows environments without Developer Mode may disallow symlink creation.
+        }
+
+        if (createdLink)
+        {
+            FileExportTarget symlinkTarget = new(linkFile);
+            bool openedLink = symlinkTarget.TryOpenWrite(
+                ExportEntryName.Main, out Stream? linkedStream, out string linkError);
+            linkedStream?.Dispose();
+            await Assert.That(openedLink).IsFalse();
+            await Assert.That(linkError).Contains("Linked");
+        }
     }
 
     [Test]

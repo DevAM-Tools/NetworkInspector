@@ -232,8 +232,12 @@ internal static class BaseCommandSet
     /// <param name="services">What the handlers read.</param>
     /// <param name="plugins">Whether plugins are enabled; when <see langword="false"/>, <c>plugins.list</c> is not
     /// registered.</param>
+    /// <param name="layoutPersistence">Whether dashboard layout persistence is enabled; when <see langword="false"/>,
+    /// <c>dashboard.reset</c>, <c>dashboard.restoreKept</c>, <c>dashboard.export</c>, <c>dashboard.import</c>, and
+    /// <c>dashboard.importUndo</c> are not registered.</param>
     /// <exception cref="ArgumentException">An application command took a base command's name.</exception>
-    internal static void RegisterCore(CommandRegistry registry, BaseServices services, bool plugins = true)
+    internal static void RegisterCore(CommandRegistry registry, BaseServices services, bool plugins = true,
+        bool layoutPersistence = true)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(services);
@@ -320,11 +324,15 @@ internal static class BaseCommandSet
         registry.Add(DashboardCommands.Resize, dashboard.ResizeAsync, Owner);
         registry.Add(DashboardCommands.Detach, dashboard.DetachAsync, Owner);
         registry.Add(DashboardCommands.Return, dashboard.ReturnAsync, Owner);
-        registry.Add(DashboardCommands.Reset, dashboard.ResetAsync, Owner);
-        registry.Add(DashboardCommands.RestoreKept, dashboard.RestoreKeptAsync, Owner);
-        registry.Add(DashboardCommands.Export, dashboard.ExportAsync, Owner);
-        registry.Add(DashboardCommands.Import, dashboard.ImportAsync, Owner);
-        registry.Add(DashboardCommands.ImportUndo, dashboard.ImportUndoAsync, Owner);
+        if (layoutPersistence)
+        {
+            registry.Add(DashboardCommands.Reset, dashboard.ResetAsync, Owner);
+            registry.Add(DashboardCommands.RestoreKept, dashboard.RestoreKeptAsync, Owner);
+            registry.Add(DashboardCommands.Export, dashboard.ExportAsync, Owner);
+            registry.Add(DashboardCommands.Import, dashboard.ImportAsync, Owner);
+            registry.Add(DashboardCommands.ImportUndo, dashboard.ImportUndoAsync, Owner);
+        }
+
         registry.Add(WidgetCommands.Create, dashboard.CreateAsync, Owner);
         registry.Add(WidgetCommands.SetState, dashboard.SetStateAsync, Owner);
         registry.Add(WidgetCommands.SetColor, dashboard.SetColorAsync, Owner);

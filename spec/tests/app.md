@@ -188,7 +188,7 @@ Cards that prove how an application on the base starts, runs, ends, and keeps it
 - **Proves:** REQ-APP-UI-STATE-SAVED
 - **Class:** happy
 - **Layer:** UI
-- **Content:** The user opens Jobs, moves the counter widget to the second column, and the sample is stopped and started again; Jobs is open and the widget is in the second column. With `ui-state.json` replaced by `{"pages":` the next start shows the default layout, one Warning about the damaged state, and `ui-state.json.damaged` next to it with the damaged bytes. Catches lost UI state or a start that fails on a damaged file.
+- **Content:** The user opens Jobs, moves the counter widget to the second column, and the sample is stopped and started again; Jobs is open and the widget is in the second column. Overlapping background timer saves and final shutdown writes are serialized and drained so an older timer snapshot can never overwrite a newer or final shutdown state. With `ui-state.json` replaced by `{"pages":` the next start shows the default layout, one Warning about the damaged state, and `ui-state.json.damaged` next to it with the damaged bytes. Catches lost UI state, stale timer saves clobbering shutdown state, or a start that fails on a damaged file.
 - **Out:** hostile content (TEST-APP-UI-STATE-HOSTILE); size bound (TEST-APP-LIMIT-STATE-FILE)
 - **State:** active · **Status:** ✅
 
@@ -205,7 +205,7 @@ Cards that prove how an application on the base starts, runs, ends, and keeps it
 - **Proves:** REQ-APP-UI-STATE-SAVED
 - **Class:** boundary
 - **Layer:** unit
-- **Content:** With `ui.stateFileSize` at 64 KiB, a valid state file of exactly 65,536 bytes is restored, and one of 65,537 bytes gives the default state, a kept `ui-state.json.damaged` copy, and one Warning whose sentence names `ui.stateFileSize` and 64 KiB, without reading the file whole. With the limit `off`, a valid 5 MiB state file is restored. Catches an oversized state file loaded into memory or an off-by-one at the limit.
+- **Content:** With `ui.stateFileSize` at 64 KiB, a valid state file of exactly 65,536 bytes is restored, and one of 65,537 bytes (as well as short, growing, or unreadable streams read through a single open handle) gives the default state, a kept `ui-state.json.damaged` copy, and one Warning whose sentence names `ui.stateFileSize` and 64 KiB (or the read failure), without reading the file whole or leaving a TOCTOU size window. With the limit `off`, a valid 5 MiB state file is restored. Catches an oversized state file loaded into memory, TOCTOU size-check drift, or an off-by-one at the limit.
 - **State:** active · **Status:** ✅
 
 ### TEST-APP-RECONNECT

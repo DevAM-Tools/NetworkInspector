@@ -38,6 +38,68 @@ public sealed class DashboardRulesTests
     /// <summary>A state the JSON options cannot write.</summary>
     /// <param name="Handle">A pointer.</param>
     public sealed record UnwritableState(IntPtr Handle);
+
+    [Test]
+    public async Task InvalidDefaultLayoutsAreRefusedBeforeTouchingDisk()
+    {
+        DashboardColumn valid = new(new WidgetId(1), "sample.counter", 1.0, WidgetPlacement.Docked, "{\"value\":0}");
+        DashboardLayout[] invalid =
+        [
+            new(null!),
+            new([null!]),
+            new([valid, valid]),
+            new([valid with { Widget = new WidgetId(0) }]),
+            new([valid with { Placement = WidgetPlacement.Detached }]),
+            new([valid with { WidthShare = double.NaN }]),
+            new([valid with { WidthShare = 0 }]),
+            new([valid with { Color = 99 }]),
+            new([valid with { StateJson = null! }]),
+            new([valid with { StateJson = "not-json" }]),
+            new([.. Enumerable.Range(1, 65).Select(id => valid with { Widget = new WidgetId(id) })]),
+        ];
+
+        using TempFolder root = new();
+        for (int index = 0; index < invalid.Length; index++)
+        {
+            string settingsDir = root.Combine(Invariant($"invalid-{index}"));
+            CoreBuilder builder = new(new CoreOptions(TestComposition.Identity, StartMode.NoUi, settingsDir, null, [],
+                null));
+            new SampleUi().Declare(builder);
+            builder.Widgets.DefaultLayout = invalid[index];
+
+            CoreStartResult result = await builder.BuildAsync(CancellationToken.None);
+
+            await Assert.That(result.Composition).IsNull();
+            await Assert.That(result.ExitCode).IsEqualTo(1);
+            await Assert.That(result.Problem).IsNotNull();
+            await Assert.That(Directory.Exists(settingsDir)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task DefaultLayoutSnapshotIsImmutableAndFrozenWhileTryAddRemainsOpen()
+    {
+        using TempFolder folder = new();
+        DashboardColumn[] callerArray =
+        [
+            new(new WidgetId(1), "sample.counter", 1.0, WidgetPlacement.Docked, "{\"value\":5}"),
+        ];
+        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.NoUi,
+            configure: builder => builder.Widgets.DefaultLayout = new DashboardLayout(callerArray));
+
+        // Mutating the caller's original array must not change the composed default snapshot.
+        callerArray[0] = new DashboardColumn(new WidgetId(99), "sample.clock", 2.0, WidgetPlacement.Docked,
+            "{\"zone\":\"UTC\"}");
+        await Assert.That(core.Widgets.DefaultLayout.Columns.Single().Widget.Value).IsEqualTo(1);
+        await Assert.That(core.Widgets.DefaultLayout.Columns.Single().TypeId).IsEqualTo("sample.counter");
+
+        // Layout configuration is frozen after build, while late plugin widget types can still register.
+        _ = Assert.Throws<InvalidOperationException>(() => core.Widgets.DefaultLayout = new DashboardLayout([]));
+        _ = Assert.Throws<InvalidOperationException>(() => core.Widgets.DisableLayoutPersistence());
+        bool addedLate = core.Widgets.TryAdd(new WidgetType<CounterWidgetState>("late.plugin", LocalText.Fixed("Late"),
+            10, new(), "Plugin"), out _);
+        await Assert.That(addedLate).IsTrue();
+    }
 }
 
 /// <summary>The widget commands: the count limit and ids that are never reused.</summary>
@@ -91,6 +153,52 @@ public sealed class WidgetCommandTests
         }
 
         await Assert.That(Expect.Error(await CreateCounter(unset)).Code).IsEqualTo(CommandErrorCode.LimitExceeded);
+    }
+
+    [Test, Property("Card", "TEST-WIDGET-LIMIT-COUNT")]
+    public async Task WidgetIdExhaustionRefusesSingleAndBatchAtomically()
+    {
+        using TempFolder folder = new();
+        string maxIdState = Invariant($$$"""
+            {"formatVersion":1,"page":{"id":"welcome","parameters":null},"dashboard":[
+            {"widget":{{{long.MaxValue}}},"type":"sample.counter","share":1.0,"placement":"docked","state":{"value":1}}],"parts":{}}
+            """);
+        string maxDir = folder.Combine("max");
+        _ = Directory.CreateDirectory(maxDir);
+        SampleUi.WriteState(maxDir, maxIdState);
+        await using (CoreComposition atMax = await new SampleUi().OpenAsync(maxDir, StartMode.Web))
+        {
+            CommandError refused = Expect.Error(await CreateCounter(atMax));
+            await Assert.That(refused.Code).IsEqualTo(CommandErrorCode.InvalidState);
+            await Assert.That(atMax.Dashboard.Value.Columns.Count).IsEqualTo(1);
+        }
+
+        string nearDir = folder.Combine("near");
+        _ = Directory.CreateDirectory(nearDir);
+        string nearMaxState = Invariant($$$"""
+            {"formatVersion":1,"page":{"id":"welcome","parameters":null},"dashboard":[
+            {"widget":{{{long.MaxValue - 1}}},"type":"sample.counter","share":1.0,"placement":"docked","state":{"value":1}}],"parts":{}}
+            """);
+        SampleUi.WriteState(nearDir, nearMaxState);
+        await using CoreComposition nearMax = await new SampleUi().OpenAsync(nearDir, StartMode.Web);
+
+        // Two-widget import needs 2 IDs when only 1 remains: refused atomically without consuming the last ID.
+        string twoWidgetDoc = Invariant($$$"""
+            {"format":"base-app.layout","formatVersion":1,
+            "application":{"name":"{{{nearMax.Identity.Name}}}","version":"1.0.0"},
+            "widgets":[
+            {"type":"sample.counter","plugin":null,"share":1.0,"stateVersion":1,"state":{"value":1}},
+            {"type":"sample.counter","plugin":null,"share":1.0,"stateVersion":1,"state":{"value":2}}]}
+            """);
+        string importParams = JsonSerializer.Serialize(new { text = twoWidgetDoc });
+        CommandError batchRefused = Expect.Error(await nearMax.Commands.Run("dashboard.import", importParams,
+            CommandOrigin.Ui));
+        await Assert.That(batchRefused.Code).IsEqualTo(CommandErrorCode.InvalidState);
+        await Assert.That(nearMax.Dashboard.Value.Columns.Single().Widget.Value).IsEqualTo(long.MaxValue - 1);
+
+        // One-ID creation still succeeds with long.MaxValue, and the next creation is refused.
+        await Assert.That(IdOf(await CreateCounter(nearMax))).IsEqualTo(long.MaxValue);
+        await Assert.That(Expect.Error(await CreateCounter(nearMax)).Code).IsEqualTo(CommandErrorCode.InvalidState);
     }
 }
 
@@ -324,5 +432,84 @@ public sealed class DashboardCommandTests
         await Assert.That(File.Exists(file)).IsFalse();
         time.Advance(TimeSpan.FromMilliseconds(1));
         await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    public async Task ResetEnforcesLiveWidgetLimitAtAboveAndOffForPreviewAndExecution()
+    {
+        DashboardLayout threeDefaults = new([
+            new DashboardColumn(new WidgetId(1), "sample.counter", 1.0, WidgetPlacement.Docked, "{\"value\":1}"),
+            new DashboardColumn(new WidgetId(2), "sample.counter", 1.0, WidgetPlacement.Docked, "{\"value\":2}"),
+            new DashboardColumn(new WidgetId(3), "sample.counter", 1.0, WidgetPlacement.Docked, "{\"value\":3}"),
+        ]);
+
+        using TempFolder folder = new();
+
+        // Limit 2 < 3 default widgets: both dryRun and real reset refuse with LimitExceeded, preserving state & nextId.
+        await using (CoreComposition limited = await new SampleUi().BuildAsync(folder.Combine("above"), StartMode.Web,
+            overrides: [new RunOverride(BaseAppLimits.UiWidgets.Key, "2")],
+            configure: builder => builder.Widgets.DefaultLayout = threeDefaults))
+        {
+            await TestComposition.AcceptAndLoadAsync(limited);
+            await Assert.That((await limited.Commands.Run("widget.close", "{\"widget\":2}", CommandOrigin.Ui)).Ok).IsTrue();
+            await Assert.That((await limited.Commands.Run("widget.close", "{\"widget\":3}", CommandOrigin.Ui)).Ok).IsTrue();
+            long[] beforeIds = _Order(limited);
+            long beforeVersion = limited.Dashboard.Version;
+
+            CommandError dryRefused = Expect.Error(await limited.Commands.Run("dashboard.reset", "{}",
+                CommandOrigin.Mcp, new CommandCallOptions(DryRun: true)));
+            CommandError runRefused = Expect.Error(await limited.Commands.Run("dashboard.reset", "{}",
+                CommandOrigin.Ui));
+
+            await Assert.That(dryRefused.Code).IsEqualTo(CommandErrorCode.LimitExceeded);
+            await Assert.That(dryRefused.Message).Contains(BaseAppLimits.UiWidgets.Key);
+            await Assert.That(runRefused.Code).IsEqualTo(CommandErrorCode.LimitExceeded);
+            await Assert.That(_Order(limited)).IsEquivalentTo(beforeIds, CollectionOrdering.Matching);
+            await Assert.That(limited.Dashboard.Version).IsEqualTo(beforeVersion);
+            await Assert.That(WidgetCommandTests.IdOf(await WidgetCommandTests.CreateCounter(limited))).IsEqualTo(4);
+        }
+
+        // Limit 3 == 3 default widgets (at) and off: both preview and execution succeed.
+        foreach (string limitValue in new[] { "3", "off" })
+        {
+            await using CoreComposition allowed = await new SampleUi().BuildAsync(folder.Combine("ok-" + limitValue),
+                StartMode.Web, overrides: [new RunOverride(BaseAppLimits.UiWidgets.Key, limitValue)],
+                configure: builder => builder.Widgets.DefaultLayout = threeDefaults);
+            await TestComposition.AcceptAndLoadAsync(allowed);
+            await Assert.That((await allowed.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp,
+                new CommandCallOptions(DryRun: true))).Ok).IsTrue();
+            await Assert.That((await allowed.Commands.Run("dashboard.reset", "{}", CommandOrigin.Ui)).Ok).IsTrue();
+            await Assert.That(allowed.Dashboard.Value.Columns.Count).IsEqualTo(3);
+        }
+    }
+
+    [Test, Property("Card", "TEST-WIDGET-ARRANGE")]
+    public async Task ResizeKeepsLargeFiniteSharesFiniteAndRefusesUnrepresentableSplits()
+    {
+        using TempFolder folder = new();
+        double huge = double.MaxValue;
+        DashboardLayout hugePair = new([
+            new DashboardColumn(new WidgetId(1), "sample.counter", huge, WidgetPlacement.Docked, "{\"value\":0}"),
+            new DashboardColumn(new WidgetId(2), "sample.counter", huge, WidgetPlacement.Docked, "{\"value\":0}"),
+        ]);
+        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.Web,
+            configure: builder => builder.Widgets.DefaultLayout = hugePair);
+        await TestComposition.AcceptAndLoadAsync(core);
+
+        // 50/50 split of two double.MaxValue shares stays finite and serializes cleanly.
+        await Assert.That((await core.Commands.Run("dashboard.resize",
+            "{\"left\":1,\"right\":2,\"leftShare\":0.5}")).Ok).IsTrue();
+        IReadOnlyList<DashboardColumn> resized = core.Dashboard.Value.Columns;
+        await Assert.That(double.IsFinite(resized[0].WidthShare) && resized[0].WidthShare > 0).IsTrue();
+        await Assert.That(double.IsFinite(resized[1].WidthShare) && resized[1].WidthShare > 0).IsTrue();
+        core.Parts.Runtime.Ui.File.SaveNow();
+        await Assert.That(File.Exists(folder.Combine("ui-state.json"))).IsTrue();
+
+        // 75/25 split overflows leftWidth to +Infinity: refused without mutating state.
+        long versionBefore = core.Dashboard.Version;
+        CommandError overflow = Expect.Error(await core.Commands.Run("dashboard.resize",
+            "{\"left\":1,\"right\":2,\"leftShare\":0.75}"));
+        await Assert.That(overflow.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
+        await Assert.That(core.Dashboard.Version).IsEqualTo(versionBefore);
     }
 }

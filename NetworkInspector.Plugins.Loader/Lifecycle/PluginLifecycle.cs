@@ -165,7 +165,7 @@ public static class PluginLifecycle
                 running.Add((record, record.Instance));
                 if (_TryContext(contextFor, record) is PluginContext context)
                 {
-                    context.SignalStopping();
+                    _ = context.SignalStoppingAsync();
                 }
             }
         }
@@ -220,6 +220,7 @@ public static class PluginLifecycle
         // looked at
         // once (see _Abandon).
         Task pluginTask = Task.Run(() => instance.StartAsync(context, timeout.Token).AsTask(), CancellationToken.None);
+        Task? cancelTask = null;
         try
         {
             if (await PluginCalls.WaitWithinAsync(pluginTask, startTimeout, cancellationToken).ConfigureAwait(false))
@@ -230,11 +231,9 @@ public static class PluginLifecycle
             // The wait timed out, and the timeout is known from the wait itself and not from the exception type: a
             // plugin may throw
             // a TimeoutException of its own, which is a failure of the plugin (the catch below) and not a timeout.
-            // Cancel the
-            // token so that cooperative plugins can give up; callbacks they registered on it run inside Cancel and are
-            // contained there.
+            // Cancel asynchronously so a slow plugin cancellation callback cannot stall the supervisor past the limit.
             _Abandon(pluginTask, "StartAsync", context);
-            _Cancel(timeout, context);
+            cancelTask = _CancelAsync(timeout, context);
             return (texts.StartTimeout(name, startTimeout), null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -253,7 +252,7 @@ public static class PluginLifecycle
         }
         finally
         {
-            _DisposeWhenDone(pluginTask, timeout);
+            _DisposeWhenDone(pluginTask, cancelTask, timeout);
         }
     }
 
@@ -278,6 +277,7 @@ public static class PluginLifecycle
         // must not
         // block the shutdown.
         Task pluginTask = Task.Run(() => instance.StopAsync(timeout.Token).AsTask(), CancellationToken.None);
+        Task? cancelTask = null;
         try
         {
             if (!await PluginCalls.WaitWithinAsync(pluginTask, stopTimeout, CancellationToken.None).ConfigureAwait(
@@ -287,7 +287,7 @@ public static class PluginLifecycle
                 // throws
                 // itself is a failure of the plugin (the catch below).
                 _Abandon(pluginTask, "StopAsync", context);
-                _Cancel(timeout, context);
+                cancelTask = _CancelAsync(timeout, context);
                 _TryLog(context, texts.StopTimeout(name, stopTimeout), null);
             }
         }
@@ -298,7 +298,7 @@ public static class PluginLifecycle
         }
         finally
         {
-            _DisposeWhenDone(pluginTask, timeout);
+            _DisposeWhenDone(pluginTask, cancelTask, timeout);
         }
     }
 
@@ -335,42 +335,50 @@ public static class PluginLifecycle
     }
 
     /// <summary>
-    /// Cancels the token handed to a plugin. Callbacks that the plugin registered run inside Cancel and a throwing one
-    /// surfaces
-    /// as an AggregateException; it becomes log entries of that plugin and never an exception of the lifecycle.
+    /// Initiates asynchronous cancellation on the token handed to a plugin so slow callbacks never stall the
+    /// supervisor past the timeout. Callback exceptions are observed and logged once per failure.
     /// </summary>
     /// <param name="source">The source that backs the plugin's token.</param>
     /// <param name="context">The context for the log entries; <see langword="null"/> when none could be found.</param>
-    private static void _Cancel(CancellationTokenSource source, IPluginContext? context)
+    /// <returns>The cancellation notification task whose completion gates disposal of <paramref name="source"/>.
+    /// </returns>
+    private static Task _CancelAsync(CancellationTokenSource source, IPluginContext? context)
     {
-        try
-        {
-            source.Cancel();
-        }
-        catch (AggregateException ex)
-        {
-            // Cancel runs every callback and then reports the failures together; one entry per failure keeps them
-            // readable.
-            foreach (Exception inner in ex.InnerExceptions)
+        Task notification = source.CancelAsync();
+        Task observed = notification.ContinueWith(
+            task =>
             {
-                _TryLog(context, "A cancellation callback failed: " + PluginFailures.Describe(inner), inner);
-            }
-        }
+                AggregateException? aggregate = task.Exception;
+                if (aggregate is null)
+                {
+                    return;
+                }
+
+                foreach (Exception inner in aggregate.Flatten().InnerExceptions)
+                {
+                    _TryLog(context, "A cancellation callback failed: " + PluginFailures.Describe(inner), inner);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return observed;
     }
 
-    /// <summary>Disposes the token source of one plugin call when the plugin's task ends, whatever its
-    /// outcome.</summary>
+    /// <summary>Disposes the token source of one plugin call once both the plugin's task and any asynchronous
+    /// cancellation notification task have ended.</summary>
     /// <param name="pluginTask">The task of the plugin call.</param>
+    /// <param name="cancelTask">Optional cancellation notification task initiated on timeout.</param>
     /// <param name="source">The source that backs the plugin's token.</param>
-    /// <remarks>An abandoned call keeps running and may still register on its token; a source disposed earlier would
-    /// make that
-    /// registration throw inside plugin code. Called after the lifecycle's own cancel, so the two never overlap. A call
-    /// that
-    /// ended in time disposes its source at once (a continuation of a completed task runs synchronously).</remarks>
-    private static void _DisposeWhenDone(Task pluginTask, CancellationTokenSource source) =>
-        _ = pluginTask.ContinueWith(static (_, state) => ((CancellationTokenSource)state!).Dispose(),
+    private static void _DisposeWhenDone(Task pluginTask, Task? cancelTask, CancellationTokenSource source)
+    {
+        Task done = cancelTask is null
+            ? pluginTask
+            : Task.WhenAll(pluginTask, cancelTask);
+        _ = done.ContinueWith(static (_, state) => ((CancellationTokenSource)state!).Dispose(),
             // Non-null: the source is passed.
             source, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
 
     /// <summary>The context of a record, or <see langword="null"/> when the application cannot give one; the caller
     /// then goes on without it.</summary>

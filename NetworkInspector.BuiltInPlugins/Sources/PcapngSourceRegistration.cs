@@ -70,15 +70,26 @@ internal static class PcapngSourceRegistration
             return false;
         }
 
-        PcapngSourceOptions options = new()
-        {
-            UiName = FileSourceOptions.GetUiName(values),
-            LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
-            ScanMode = FileSourceOptions.GetScanMode(values),
-            ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
-            PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
-            FrameSlabSize = slab,
-        };
+        bool hasExplicitPreload =
+            values.GetSetting(FileSourceOptions.PreloadBudgetOption) is { HasExplicitValue: true };
+        PcapngSourceOptions options = hasExplicitPreload
+            ? new()
+            {
+                UiName = FileSourceOptions.GetUiName(values),
+                LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
+                ScanMode = FileSourceOptions.GetScanMode(values),
+                ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
+                PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
+                FrameSlabSize = slab,
+            }
+            : new()
+            {
+                UiName = FileSourceOptions.GetUiName(values),
+                LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
+                ScanMode = FileSourceOptions.GetScanMode(values),
+                ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
+                FrameSlabSize = slab,
+            };
 
         // The Core source itself is the result; there is no wrapper type.
         return FileSourceOptions.TryOpen(() => PcapngSource.Open(path, options), path, kindName, out source, out error);

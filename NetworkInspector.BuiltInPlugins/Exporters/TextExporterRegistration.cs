@@ -52,17 +52,16 @@ internal static class TextExporterRegistration
     private static void _RegisterOptions(SettingsRegistrar options)
     {
         ExportContentOptions.RegisterContent(options, TextExporter.DefaultContent, _Members);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
+        options.RegisterLimitOption(ExporterLimits.MaxTextLength);
         options.RegisterEnumSetting(_LevelOption, "Detail level", "", 1,
             EnumSettingMetadata.FromPairs([("summary", 0), ("standard", 1), ("full", 2), ("line", 3)]),
             description: "summary: protocol containers only; standard: all fields except raw bytes; full: all fields including raw bytes; "
                 + "line: one summary line per packet without a field tree.");
-        // Limit: characters per string or byte value, 0 to int.MaxValue (the builder takes an int). Threat: with 0
-        // (unlimited) one
-        // very large value is formatted completely and the exporter's scratch buffer grows to its size. Secure by
-        // default:
-        // 256 truncates; unlimited is opt-in and only advisable for trusted input.
-        options.RegisterI64Setting(_TruncateOption, "Value length limit", "", 256, min: 0, max: int.MaxValue,
-            description: "Maximum characters of a string or byte value; 0 writes values in full.");
+        // Limit: characters per string or byte value, 0 (off) or 1..16 777 216. Secure by default: 256 truncates.
+        options.RegisterI64Setting(_TruncateOption, "Value length limit", "", ExporterLimits.MaxTextLength.Default,
+            min: 0, max: ExporterLimits.MaxTextLength.Maximum,
+            description: "Maximum characters of a string or byte value (1 to 16777216, default 256); 0 disables truncation.");
     }
 
     /// <summary>Creates the Core text exporter.</summary>
@@ -93,13 +92,28 @@ internal static class TextExporterRegistration
         }
 
         return ExporterBuild.TryBuildOnTarget<IPacketListener>(
-            () => TextExporter.CreateBuilder()
-                .ToTarget(request.Target)
-                .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
-                .WithDetailLevel(level)
-                .WithMaxTextLength(truncate)
-                .WithCancellationToken(request.CancellationToken)
-                .Build(),
+            () =>
+            {
+                bool hasExplicitTruncate = values.GetSetting(_TruncateOption) is { HasExplicitValue: true };
+                ExporterLimits limits = new(
+                    depth: values.GetLiveLimit(ExporterLimits.NestingDepth.LocalName),
+                    textLength: hasExplicitTruncate
+                        ? null
+                        : values.GetLiveLimit(ExporterLimits.MaxTextLength.LocalName));
+                TextExporter.Builder builder = TextExporter.CreateBuilder()
+                    .ToTarget(request.Target)
+                    .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
+                    .WithDetailLevel(level)
+                    .WithLimits(limits)
+                    .WithCancellationToken(request.CancellationToken);
+
+                if (hasExplicitTruncate)
+                {
+                    builder.WithMaxTextLength(truncate == 0 ? LimitValue.Off : LimitValue.Of(truncate));
+                }
+
+                return builder.Build();
+            },
             out listener, out error);
     }
 

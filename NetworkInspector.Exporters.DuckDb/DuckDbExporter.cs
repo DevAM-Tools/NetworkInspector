@@ -10,8 +10,7 @@ namespace NetworkInspector.Exporters.DuckDb;
 /// <para>
 /// Shares the <see cref="ColumnarPacketBatch"/> accumulator with the PBF columnar format and the
 /// Parquet exporter, so <see cref="ExportContent"/> is configured identically across all
-/// three columnar formats. <c>packet_id</c> columns use Core <see cref="PacketId"/> width
-/// (<see cref="int"/> / DuckDB <c>INTEGER</c>).
+/// three columnar formats. <c>packet_id</c> columns use 64-bit DuckDB <c>BIGINT</c>.
 /// </para>
 /// <para>
 /// <b>Export shapes:</b> <see cref="Builder.WithContent"/> chooses the shape. <see cref="ExportShape.Hierarchy"/> (the
@@ -41,8 +40,9 @@ namespace NetworkInspector.Exporters.DuckDb;
 /// <see cref="OnFinish"/> are silently ignored.
 /// </para>
 /// <para>
-/// <b>Empty export:</b> If no packets are ever added, no database file is created — matching the
-/// lazy-initialisation behaviour of the other exporters (see <c>EXPORTER_GUIDE.md</c> §7.2/§7.5).
+/// <b>Empty export:</b> Calling <see cref="OnFinish"/> with zero packets (and no fatal error or pre-open cancellation)
+/// creates and checkpoints a valid database containing all base tables, <c>export_info</c>, seeded selected-field
+/// tables/catalog, and 0 rows in <c>packets</c>.
 /// </para>
 /// <para>
 /// <b>Memory model:</b> packets are accumulated column-wise in a <see cref="ColumnarPacketBatch"/> and handed to the
@@ -166,8 +166,10 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
     /// <param name="storageVersionSetting">The <c>storage_compatibility_version</c> text; validated by the
     /// builder.</param>
     /// <param name="writeMode">Whether full batches are written on a writer thread or inline.</param>
-    /// <param name="cancellationToken">Cooperative cancellation.</param>
     /// <param name="limits">Optional live limits.</param>
+    /// <param name="explicitMaxPackets">Explicit packet-count override, or <see langword="null"/>.</param>
+    /// <param name="explicitMaxBytes">Explicit byte-size override, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cooperative cancellation.</param>
     private DuckDbExporter(
         string filePath,
         string uiName,
@@ -182,6 +184,8 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         string storageVersionSetting,
         ExportWriteMode writeMode,
         ExporterLimits? limits,
+        LimitValue? explicitMaxPackets,
+        LimitValue? explicitMaxBytes,
         CancellationToken cancellationToken)
     {
         _MemoryLimitBytes = memoryLimitBytes;
@@ -198,7 +202,9 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         _Pipeline = new BatchWriterPipeline<ColumnarPacketBatch>(
             "DuckDB",
             writeMode,
-            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits),
+            () => new ColumnarPacketBatch(
+                content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits,
+                explicitMaxPackets, explicitMaxBytes),
             this);
 
         // The observer stages the first packet before the first OnPacket, so for the flat shapes the first batch is
@@ -399,19 +405,15 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
             return;
         }
 
-        if (!_Core.Started)
+        if (!_Core.Started && (_Core.HasError || _Core.IsCancelled))
         {
-            // No packets were ever added — leave no database file on disk (§7.5). The pipeline holds nothing yet
-            // (batches and
-            // thread are created lazily), disposing it only marks it completed.
             _Pipeline.Dispose();
             return;
         }
 
         // Shared finish sequence: final flush and commit, then the pipeline (thread, batches) and the writer are
-        // released even
-        // when a step fails. The pipeline goes first: the writer must not be disposed while the writer thread may still
-        // use it.
+        // released even when a step fails. The pipeline goes first: the writer must not be disposed while the writer
+        // thread may still use it.
         ExporterFinish.Run(
             "DuckDB",
             _FinalizeDatabase,
@@ -420,16 +422,35 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
             new ExporterReleaseStep("writer disposal", _DisposeWriter));
     }
 
+    /// <summary>Opens the bulk writer for an empty 0-packet export.</summary>
+    private void _StartEmpty()
+    {
+        _Core.MarkStarted();
+        IReadOnlyList<ProtocolCatalogEntry> protocols = _Content.Fields?.Stack is Stack stack
+            ? ProtocolCatalogEntry.FromStack(stack)
+            : [];
+        _Writer = new DuckDbBulkWriter(
+            _FilePath,
+            _Content,
+            protocols,
+            _MemoryLimitBytes,
+            _Threads,
+            _StorageVersionSetting);
+    }
+
     /// <summary>
     /// Writes the last batch, waits until every batch is written, accounts the batches that failed, and completes the
-    /// writer
-    /// (catalog rows, commit, then the explicit checkpoint).
+    /// writer (catalog rows, commit, then the explicit checkpoint).
     /// </summary>
     private void _FinalizeDatabase()
     {
+        if (!_Core.Started)
+        {
+            _StartEmpty();
+        }
+
         // The last batch may fail on its own; the batches committed before it still need their catalog and the
-        // checkpoint, so
-        // a failed batch is reported and accounted like a mid-export one and Complete runs regardless.
+        // checkpoint, so a failed batch is reported and accounted like a mid-export one and Complete runs regardless.
         if (!_Pipeline.IsCompleted)
         {
             // Fields staged for a packet that was never committed (the filter rejected it) must not reach the last
@@ -444,8 +465,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         }
 
         // Lost batches first, so the catalog and the counters describe what is really in the database; then the
-        // catalog,
-        // commit and checkpoint, which run even when the last batch failed.
+        // catalog, commit and checkpoint, which run even when the last batch failed.
         _Core.DrainLostBatches(reportAlways: true);
         if (_Writer is { } writer && (!writer.IsReplacing || (!_Core.HasError && !_Core.IsCancelled)))
         {
@@ -490,6 +510,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         /// <summary>Cooperative cancellation; <see cref="CancellationToken.None"/> by default.</summary>
         private CancellationToken _CancellationToken;
 
+        /// <summary>Live exporter limits bound via <see cref="WithLimits"/>.</summary>
         private ExporterLimits? _Limits;
 
         /// <summary>Binds live settings to the batch flush and applicable nesting checks.</summary>
@@ -510,8 +531,14 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         /// <summary>Packets per batch before a flush; validated by <see cref="BatchLimits"/>.</summary>
         private int _MaxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch;
 
+        /// <summary>Explicit packet-count override when <see cref="WithMaxPacketsPerBlock"/> was called.</summary>
+        private LimitValue? _ExplicitMaxPackets;
+
         /// <summary>Estimated bytes per batch before a flush; validated by <see cref="BatchLimits"/>.</summary>
         private long _MaxBlockSize = BatchLimits.DefaultBytesPerBatch;
+
+        /// <summary>Explicit byte-size override when <see cref="WithMaxBlockSize"/> was called.</summary>
+        private LimitValue? _ExplicitMaxBytes;
 
         /// <summary>Whether full batches are written on a writer thread (default) or inside the completing
         /// call.</summary>
@@ -652,6 +679,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         public Builder WithMaxPacketsPerBlock(int count)
         {
             _MaxPacketsPerBlock = BatchLimits.ValidatePacketsPerBatch(count, nameof(count));
+            _ExplicitMaxPackets = LimitValue.Of(_MaxPacketsPerBlock);
             return this;
         }
 
@@ -659,13 +687,17 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         /// Sets the maximum estimated batch size (bytes) before an automatic flush. The size is the batch's in-memory
         /// estimate, so the real peak memory can be higher.
         /// </summary>
-        /// <param name="bytes">Estimated bytes per flush; 1 to <see cref="long.MaxValue"/>.</param>
+        /// <param name="bytes">
+        /// Estimated bytes per flush; 1 to <see cref="ExporterLimits.MaxBatchSizeCeiling"/>.
+        /// </param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1 (the message names the
-        /// range).</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="bytes"/> is outside the allowed range.
+        /// </exception>
         public Builder WithMaxBlockSize(long bytes)
         {
             _MaxBlockSize = BatchLimits.ValidateBytesPerBatch(bytes, nameof(bytes));
+            _ExplicitMaxBytes = LimitValue.Of(_MaxBlockSize);
             return this;
         }
 
@@ -798,6 +830,8 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
                 _StorageVersionSetting,
                 _WriteMode,
                 _Limits,
+                _ExplicitMaxPackets,
+                _ExplicitMaxBytes,
                 _CancellationToken);
         }
     }

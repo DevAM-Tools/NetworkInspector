@@ -17,7 +17,7 @@ reader can open. It is a frame exporter (`IFrameListener`): no protocol parsing 
   are written back. The section header falls back to the source file's `capture.*` values.
 - **Any link type.** DLT values are passed through, also values outside the `LinkType` enum.
 - **Multi-interface output.** One IDB is created on demand for each `(registry, FrameInterfaceId, LinkType)` pair.
-- **Nanosecond timestamps by default**, configurable from 10⁰ to 10⁻¹⁹ seconds; resolutions finer than 10⁻¹⁰ saturate for current dates (the 64-bit tick count overflows).
+- **Nanosecond timestamps by default**, configurable from 10⁰ to 10⁻⁹ seconds (`0..=9`), keeping 64-bit timestamps overflow-free across the full `Timestamp` range.
 
 ## Quick Start
 
@@ -51,15 +51,17 @@ static void WritePcapng(IEnumerable<Frame> frames)
 | --- | --- | --- |
 | `ToFile` / `ToStream` / `ToStdout` / `ToTarget` | Output target (`ToTarget` takes a host `IExportTarget` and writes the one entry `Main`) | required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
-| `WithSnapLength(uint)` | Truncate stored bytes per frame (1 to `int.MaxValue`) | 262 144 |
-| `WithTimestampResolution(byte)` | Power-of-ten exponent 0..19 | 9 (ns) |
+| `WithSnapLength(LimitValue)` / `(uint)` | Truncate stored bytes per frame (`1 B` – `2,147,483,612 B`, or `LimitValue.Off` for IDB `snaplen = 0`) | 128 MiB (`export.pcapngSnapLength`) |
+| `WithLimits(ExporterLimits)` | Live limit overrides (`export.pcapngSnapLength`) | catalog defaults |
+| `WithTimestampResolution(byte)` | Power-of-ten exponent `0..=9` | 9 (ns) |
 | `WithHardware` / `WithOs` | SHB `shb_hardware` / `shb_os` | source file |
 | `WithApplication` / `WithComment` | SHB `shb_userappl` / comment | source file |
 | `WithTargetFrameCount(int)` | Stop after N frames (`0` = no limit) | 0 |
 | `WithCancellationToken` | Cooperative cancellation | none |
 
-`WithTimestampResolution` rejects bit 7 (binary resolution) and values above 19. The four SHB setters throw
-`ArgumentException` for a text above 65 535 UTF-8 bytes (the 16-bit option length of the format).
+`WithTimestampResolution` rejects bit 7 (binary resolution) and values above 9. The four SHB setters throw
+`ArgumentException` for a text above 65 535 UTF-8 bytes (the 16-bit option length of the format). Oversized inherited
+`capture.*` SHB properties are omitted with one advisory `ItemSkipped` event instead of failing export start.
 
 ## Format Notes
 

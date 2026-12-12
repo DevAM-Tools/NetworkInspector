@@ -107,8 +107,10 @@ internal sealed class LicenseConsentTests
         bool readStateInsideEvent = false;
         gate.Opened += (_, _) =>
         {
-            // Calling gate.State inside Opened would deadlock if the gate held its lock across event dispatch.
-            readStateInsideEvent = gate.State == LicenseConsentState.Accepted;
+            // Probe gate.State from a second thread: System.Threading.Lock is re-entrant on the owning thread,
+            // so only a distinct thread proves the lock is not held during Opened dispatch.
+            readStateInsideEvent = _TryReadStateFromOtherThread(gate, out LicenseConsentState state)
+                && state == LicenseConsentState.Accepted;
         };
 
         bool ok = gate.TryAccept(gate.Hash!, out _, out _);
@@ -116,6 +118,77 @@ internal sealed class LicenseConsentTests
         await Assert.That(ok).IsTrue();
         await Assert.That(store.CheckedStateInsideWrite).IsTrue();
         await Assert.That(readStateInsideEvent).IsTrue();
+    }
+
+    [Test]
+    public async Task RefreshOpenedNotificationRunsOutsideInternalLocks()
+    {
+        MemoryLicenseConsentStore store = new();
+        LicenseConsentGate gate = new(_SampleInventory(), store);
+        string hash = gate.Hash!;
+        bool readStateOnOtherThread = false;
+        gate.Opened += (_, _) =>
+        {
+            readStateOnOtherThread = _TryReadStateFromOtherThread(gate, out LicenseConsentState state)
+                && state == LicenseConsentState.Accepted;
+        };
+
+        _ = store.TryWriteMarker(hash, LicenseConsentGate.FormatMarkerContent(hash), out _);
+        bool refreshed = gate.Refresh();
+
+        await Assert.That(refreshed).IsTrue();
+        await Assert.That(readStateOnOtherThread).IsTrue();
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-CONSENT-GATE")]
+    public async Task ThrowingOpenedObserverDoesNotSkipLaterObserversOrAbortAcceptOrRefresh()
+    {
+        MemoryLicenseConsentStore acceptStore = new();
+        LicenseConsentGate acceptGate = new(_SampleInventory(), acceptStore);
+        int secondAcceptCalls = 0;
+        acceptGate.Opened += (_, _) => throw new InvalidOperationException("first observer boom");
+        acceptGate.Opened += (_, _) => secondAcceptCalls++;
+
+        bool accepted = acceptGate.TryAccept(acceptGate.Hash!, out LicenseConsentOutcome? outcome, out _);
+        bool acceptedAgain = acceptGate.TryAccept(acceptGate.Hash!, out LicenseConsentOutcome? repeatOutcome, out _);
+
+        await Assert.That(accepted).IsTrue();
+        await Assert.That(outcome!.State).IsEqualTo(LicenseConsentState.Accepted);
+        await Assert.That(outcome.OpenedNow).IsTrue();
+        await Assert.That(acceptedAgain).IsTrue();
+        await Assert.That(repeatOutcome!.OpenedNow).IsFalse();
+        await Assert.That(secondAcceptCalls).IsEqualTo(1);
+
+        MemoryLicenseConsentStore refreshStore = new();
+        LicenseConsentGate refreshGate = new(_SampleInventory(), refreshStore);
+        int secondRefreshCalls = 0;
+        refreshGate.Opened += (_, _) => throw new InvalidOperationException("refresh observer boom");
+        refreshGate.Opened += (_, _) => secondRefreshCalls++;
+        _ = refreshStore.TryWriteMarker(
+            refreshGate.Hash!,
+            LicenseConsentGate.FormatMarkerContent(refreshGate.Hash!),
+            out _);
+
+        bool refreshed = refreshGate.Refresh();
+
+        await Assert.That(refreshed).IsTrue();
+        await Assert.That(refreshGate.State).IsEqualTo(LicenseConsentState.Accepted);
+        await Assert.That(secondRefreshCalls).IsEqualTo(1);
+    }
+
+    [Test, Property("Card", "TEST-LICENSING-FILE-STORE")]
+    public async Task RelativeConsentRootIsNormalizedAtConstruction()
+    {
+        string relative = Path.Combine("consent-rel-check", "nested");
+        string expectedRoot = Path.GetFullPath(relative);
+        string hash = LicenseHash.Compute(_SampleInventory().Entries);
+
+        FileLicenseConsentStore store = new(relative);
+
+        await Assert.That(Path.IsPathFullyQualified(store.RootFolder)).IsTrue();
+        await Assert.That(store.RootFolder).IsEqualTo(expectedRoot);
+        await Assert.That(Path.IsPathFullyQualified(store.MarkerPath(hash))).IsTrue();
+        await Assert.That(store.MarkerPath(hash)).StartsWith(expectedRoot);
     }
 
     [Test, Property("Card", "TEST-LICENSING-CONSENT-GATE")]
@@ -291,12 +364,33 @@ internal sealed class LicenseConsentTests
         {
             if (Gate is not null)
             {
-                _ = Gate.State;
-                CheckedStateInsideWrite = true;
+                // Probe from a second thread so holding a re-entrant Lock during store I/O would time out.
+                CheckedStateInsideWrite = _TryReadStateFromOtherThread(Gate, out LicenseConsentState state)
+                    && state == LicenseConsentState.Closed;
             }
 
             return _Inner.TryWriteMarker(hash, content, out problem);
         }
+    }
+
+    /// <summary>Reads <see cref="LicenseConsentGate.State"/> on a dedicated worker thread with a bounded wait so
+    /// re-entrant locks held on the calling thread are caught.</summary>
+    private static bool _TryReadStateFromOtherThread(LicenseConsentGate gate, out LicenseConsentState state)
+    {
+        LicenseConsentState captured = default;
+        using ManualResetEventSlim done = new(false);
+        Thread worker = new(() =>
+        {
+            captured = gate.State;
+            done.Set();
+        })
+        {
+            IsBackground = true,
+        };
+        worker.Start();
+        bool completed = done.Wait(TimeSpan.FromSeconds(2));
+        state = captured;
+        return completed;
     }
 
     /// <summary>Store whose first concurrent write succeeds while the second fails after the first finishes, testing

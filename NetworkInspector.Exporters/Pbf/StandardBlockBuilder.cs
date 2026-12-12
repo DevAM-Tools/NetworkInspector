@@ -139,7 +139,17 @@ internal sealed class StandardBlockBuilder
     /// <summary>Flush threshold by serialized block size in bytes; see <see cref="_MaxPacketsPerBlock"/>.</summary>
     private readonly long _MaxBlockSize;
 
+    /// <summary>Optional live export limits bundle.</summary>
     private readonly ExporterLimits? _Limits;
+
+    /// <summary>Explicit packet-count override from the builder, or <see langword="null"/>.</summary>
+    private readonly LimitValue? _ExplicitMaxPackets;
+
+    /// <summary>Explicit byte-size override from the builder, or <see langword="null"/>.</summary>
+    private readonly LimitValue? _ExplicitMaxBytes;
+
+    /// <summary>Wire block byte ceiling enforced when both batch limits are <see cref="LimitValue.Off"/>.</summary>
+    private const int _WireBlockCeiling = 1_073_741_824;
 
     /// <summary>
     /// Number of field subtrees dropped in this block because the protocol tree
@@ -197,13 +207,18 @@ internal sealed class StandardBlockBuilder
     /// <param name="maxPacketsPerBlock">Maximum packets before a flush is triggered.</param>
     /// <param name="maxBlockSize">Maximum serialized block size in bytes before flush.</param>
     /// <param name="limits">Optional live exporter limits.</param>
+    /// <param name="explicitMaxPackets">Explicit packet-count override, or <see langword="null"/>.</param>
+    /// <param name="explicitMaxBytes">Explicit byte-size override, or <see langword="null"/>.</param>
     /// <remarks>Arguments are not validated: the constructor is internal and <see cref="PbfExporter"/> validates its
     /// options.</remarks>
     internal StandardBlockBuilder(
         int maxFieldId,
         ExportContent content,
         int maxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch,
-        long maxBlockSize = BatchLimits.DefaultBytesPerBatch, ExporterLimits? limits = null)
+        long maxBlockSize = BatchLimits.DefaultBytesPerBatch,
+        ExporterLimits? limits = null,
+        LimitValue? explicitMaxPackets = null,
+        LimitValue? explicitMaxBytes = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         _MaxFieldId = maxFieldId;
@@ -217,12 +232,13 @@ internal sealed class StandardBlockBuilder
         _MaxPacketsPerBlock = maxPacketsPerBlock;
         _MaxBlockSize = maxBlockSize;
         _Limits = limits;
+        _ExplicitMaxPackets = explicitMaxPackets;
+        _ExplicitMaxBytes = explicitMaxBytes;
 
-        // Pre-allocate per-depth scratch buffers. Depth 0 = packet, 1 = top-level
-        // field, 2.._MaxNestingDepth-1 = nested children. Each buffer starts small
-        // and grows on demand; after warm-up they reach steady state.
-        _Scratch = new PooledBuffer[_MaxNestingDepth];
-        for (int i = 0; i < _MaxNestingDepth; i++)
+        // Pre-allocate per-depth scratch buffers. Depth 0 = packet, 1.._MaxNestingDepth = field levels. Each buffer
+        // starts small and grows on demand; after warm-up they reach steady state.
+        _Scratch = new PooledBuffer[_MaxNestingDepth + 1];
+        for (int i = 0; i < _Scratch.Length; i++)
         {
             _Scratch[i] = new PooledBuffer(256);
         }
@@ -401,10 +417,18 @@ internal sealed class StandardBlockBuilder
         _MaxTimestamp = newMaxTimestamp;
         _PacketCount++;
 
-        // Check if block should be flushed. The size check uses the serialized (uncompressed) byte count, which is
-        // exact and O(1); compression happens later and only shrinks the stored block.
-        return _PacketCount >= (_Limits?.Packets?.Ceiling ?? _MaxPacketsPerBlock)
-            || _Buffer.Length >= (_Limits?.Bytes?.Ceiling ?? _MaxBlockSize);
+        // Resolve effective flush bounds (explicit > live > configured/default) honoring LimitValue.Off.
+        LimitValue effectivePackets = _ExplicitMaxPackets
+            ?? _Limits?.Packets?.Value
+            ?? LimitValue.Of(_MaxPacketsPerBlock);
+        LimitValue effectiveBytes = _ExplicitMaxBytes
+            ?? _Limits?.Bytes?.Value
+            ?? LimitValue.Of(_MaxBlockSize);
+
+        bool packetsReached = !effectivePackets.IsOff && _PacketCount >= effectivePackets.Value;
+        bool bytesReached = !effectiveBytes.IsOff && _Buffer.Length >= effectiveBytes.Value;
+        bool wireCeilingReached = _Buffer.Length >= _WireBlockCeiling;
+        return packetsReached || bytesReached || wireCeilingReached;
     }
 
     #endregion
@@ -420,13 +444,7 @@ internal sealed class StandardBlockBuilder
     /// <returns>The serialized block, ready to be compressed and framed by the exporter.</returns>
     internal ReadOnlySpan<byte> Build()
     {
-        // The header goes in front of the already serialized packets. Because the header contains the final packet
-        // count and min/max values it can only be produced now, and protobuf needs the payload length before the
-        // payload, so header + packets are first assembled contiguously in the payload scratch buffer and then
-        // wrapped in the envelope. This costs two full copies of the block (packets -> payload -> envelope); the
-        // alternative of writing the header first would need the final values at the start of the block.
-        // The scratch buffers at depth 0 and 1 are free to use here: no packet is being serialized during Build.
-        // Build block header into _Scratch[0] (always small — 5 varint fields ≤ 60 bytes)
+        // Build block header into _Scratch[0] (always small — 5 varint fields <= 60 bytes).
         ref PooledBuffer headerScratch = ref _Scratch[0];
         headerScratch.Reset();
         ProtobufEncoder.WriteVarintField(ref headerScratch, PbfFieldNumbers.BlockPacketCount, (ulong)_PacketCount);
@@ -435,18 +453,16 @@ internal sealed class StandardBlockBuilder
         ProtobufEncoder.WriteSint64(ref headerScratch, PbfFieldNumbers.BlockMinTimestamp, _MinTimestamp);
         ProtobufEncoder.WriteSint64(ref headerScratch, PbfFieldNumbers.BlockMaxTimestamp, _MaxTimestamp);
 
-        // Combine header + packet data into _Scratch[1] (payload)
-        ref PooledBuffer payloadScratch = ref _Scratch[1];
-        payloadScratch.Reset();
-        payloadScratch.Write(headerScratch.WrittenSpan);
-        payloadScratch.Write(_Buffer.WrittenSpan);
-
-        // Build envelope into _EnvelopeBuffer (block type + length-delimited payload)
+        // Single-copy envelope assembly: write block type, payload tag + exact total length, header, and accumulated
+        // packets directly into _EnvelopeBuffer without an intermediate full-block copy.
+        int payloadLength = checked(headerScratch.Length + _Buffer.Length);
         _EnvelopeBuffer.Reset();
-        ProtobufEncoder.WriteVarintField(ref _EnvelopeBuffer, PbfFieldNumbers.BlockType, PbfFieldNumbers
-            .BlockTypeStandard);
-        ProtobufEncoder.WriteLengthDelimited(ref _EnvelopeBuffer, PbfFieldNumbers.BlockPayload, payloadScratch
-            .WrittenSpan);
+        ProtobufEncoder.WriteVarintField(
+            ref _EnvelopeBuffer, PbfFieldNumbers.BlockType, PbfFieldNumbers.BlockTypeStandard);
+        ProtobufEncoder.WriteTag(ref _EnvelopeBuffer, PbfFieldNumbers.BlockPayload, 2);
+        ProtobufEncoder.WriteVarint(ref _EnvelopeBuffer, (ulong)payloadLength);
+        _EnvelopeBuffer.Write(headerScratch.WrittenSpan);
+        _EnvelopeBuffer.Write(_Buffer.WrittenSpan);
 
         return _EnvelopeBuffer.WrittenSpan;
     }
@@ -511,12 +527,11 @@ internal sealed class StandardBlockBuilder
         ref PooledBuffer buffer = ref _Scratch[0];
         _WritePacketHeader(ref buffer, packet);
 
-        // Fields (depth 1 for top-level fields, deeper for children). Each top-level field is encoded into
-        // _Scratch[1] and then copied into the packet buffer as a length-delimited message.
-        // materialize: true — PBF export must include lazy protocol trees.
-        int maximum = (int)Math.Min(int.MaxValue, _Limits?.Depth?.Ceiling ?? _MaxNestingDepth);
+        // Fields (depth 1 for top-level fields, deeper for children); 1-based inclusive export.maxNestingDepth.
+        LimitValue effectiveDepth = ExporterLimits.Resolve(null, _Limits?.Depth, ExporterLimits.NestingDepth);
+        int maximum = effectiveDepth.IsOff ? int.MaxValue : (int)effectiveDepth.Value;
         FieldTreeCursor tree = new(packet.RootField());
-        while (tree.MoveNext(maximum - 1))
+        while (tree.MoveNext(maximum))
         {
             int depth = tree.Depth;
             if (!tree.Leaving)
@@ -524,14 +539,14 @@ internal sealed class StandardBlockBuilder
                 if (depth >= _Scratch.Length)
                 {
                     int old = _Scratch.Length;
-                    Array.Resize(ref _Scratch, checked(old * 2));
+                    Array.Resize(ref _Scratch, checked(Math.Max(old * 2, depth + 1)));
                     for (int i = old; i < _Scratch.Length; i++)
                     {
                         _Scratch[i] = new PooledBuffer(256);
                     }
                 }
                 _SerializeField(tree.Node, depth);
-                if (depth + 1 == maximum && tree.Node.HasChildren(materialize: true))
+                if (depth == maximum && tree.Node.HasChildren(materialize: true))
                 {
                     _TruncatedFieldCount++;
                     TruncatedAtDepth = maximum;
@@ -695,19 +710,18 @@ internal sealed class StandardBlockBuilder
         buffer.Reset();
         int fieldIdValue = entry.FieldId;
 
-        // Same trust-boundary guard as the tree path: an id beyond the bitmaps could not be recorded in the presence
-        // state.
-        if ((uint)fieldIdValue >= (uint)_MaxFieldId)
-        {
-            throw new ArgumentOutOfRangeException(nameof(entry),
-                Invariant($"Field ID {fieldIdValue} is outside the PBF field ID range [0, {_MaxFieldId})."));
-        }
+        // Field IDs >= _MaxFieldId are written normally (FieldPresence.Mark treats them as always-new and omits them
+        // from the 4 KiB bitmap, matching Columnar); negative IDs are rejected as a protocol bug.
+        ArgumentOutOfRangeException.ThrowIfNegative(fieldIdValue);
 
         ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.FieldFieldId, (ulong)fieldIdValue);
         if (_FieldPresence.Mark(fieldIdValue))
         {
             // Journal the mark so _Append can undo it if this packet fails before its bytes reach the block.
-            _PresenceJournal.Add(fieldIdValue);
+            if (fieldIdValue < _MaxFieldId)
+            {
+                _PresenceJournal.Add(fieldIdValue);
+            }
 
             FieldInfo? info = stack.GetField(new FieldId(fieldIdValue));
             if (info is not null)
@@ -780,29 +794,22 @@ internal sealed class StandardBlockBuilder
 
         int fieldIdValue = field.FieldId.Value;
 
-        // Guard against field IDs outside the configured range (trust boundary: IDs come from protocol
-        // registrations and are bounded by the bitmap sizes of the file format). An ID >= _MaxFieldId could neither
-        // be recorded in the block's presence bitmap: its name/type would be repeated in every occurrence and it
-        // would be missing from the trailer's field bitmap.
-        // Failing loudly was chosen over degrading silently; the exception propagates out of AddPacket, where the
-        // exporter's error-tolerance mechanism skips the whole packet (not only this field).
-        if ((uint)fieldIdValue >= (uint)_MaxFieldId)
-        {
-            throw new ArgumentOutOfRangeException(nameof(field),
-                Invariant($"Field ID {fieldIdValue} is outside the PBF field ID range [0, {_MaxFieldId})."));
-        }
+        // Field IDs >= _MaxFieldId are written normally (FieldPresence.Mark treats them as always-new and omits them
+        // from the 4 KiB bitmap, matching Columnar); negative IDs are rejected as a protocol bug.
+        ArgumentOutOfRangeException.ThrowIfNegative(fieldIdValue);
 
         // Field ID — always present
         ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.FieldFieldId, (ulong)fieldIdValue);
 
-        // Field info dedup: only emit name/ui_name/type on first occurrence in this block. Names are long strings
-        // repeated for every field of every packet, so writing them once per block keeps the block compact and
-        // self-describing; readers rebuild the field table per block (Reset clears the presence state).
+        // Field info dedup: only emit name/ui_name/type on first occurrence in this block for bitmap-tracked IDs.
         bool isFirstOccurrence = _FieldPresence.Mark(fieldIdValue);
         if (isFirstOccurrence)
         {
             // Journal the mark so AddPacket can undo it if this packet fails before its bytes reach the block.
-            _PresenceJournal.Add(fieldIdValue);
+            if (fieldIdValue < _MaxFieldId)
+            {
+                _PresenceJournal.Add(fieldIdValue);
+            }
 
             FieldInfo? info = field.FieldInfo;
             if (info is not null)

@@ -107,7 +107,8 @@ internal sealed class BaseLoggerProvider(TimeProvider time, SecretRedactor redac
                 text = Invariant($"{text} ({exception.GetType().Name}: {exception.Message})");
             }
 
-            file.Write(provider._Time.GetUtcNow(), _LevelText(logLevel), category, provider._Redactor.Redact(text));
+            file.Write(provider._Time.GetUtcNow(), _LevelText(logLevel),
+                provider._Redactor.Redact(category), provider._Redactor.Redact(text));
         }
     }
 }

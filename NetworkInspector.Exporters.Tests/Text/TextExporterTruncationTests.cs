@@ -55,7 +55,7 @@ internal sealed class TextExporterTruncationTests
         using MemoryStream stream = new();
         using (TextExporter exporter = TextExporter.CreateBuilder()
             .ToStream(stream)
-            .WithMaxTextLength(maxTextLength)
+            .WithMaxTextLength(maxTextLength == 0 ? LimitValue.Off : LimitValue.Of(maxTextLength))
             .WithDetailLevel(level)
             .Build())
         {
@@ -400,7 +400,8 @@ internal sealed class TextExporterTruncationTests
         long total = long.MaxValue;
         for (int round = 0; round < 5 && total >= 50_000; round++)
         {
-            using TextExporter exporter = TextExporter.CreateBuilder().ToStream(Stream.Null).WithMaxTextLength(0)
+            using TextExporter exporter = TextExporter.CreateBuilder().ToStream(Stream.Null)
+                .WithMaxTextLength(LimitValue.Off)
                 .Build();
 
             long roundTotal = 0;

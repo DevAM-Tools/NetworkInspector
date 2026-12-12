@@ -129,6 +129,8 @@ public sealed class AccessTokenTests
         using StringWriter output = new();
         AccessToken token = _Token(TextWriter.Synchronized(output), new());
         token.SwitchOn();
+        int malformedReads = 0;
+        int validReads = 0;
         using CancellationTokenSource stop = new();
         Task[] readers = [.. Enumerable.Range(0, 4).Select(worker => Task.Run(() =>
         {
@@ -136,6 +138,15 @@ public sealed class AccessTokenTests
             {
                 if (token.TryRead(out string? live))
                 {
+                    if (!_IsValidBase64UrlToken(live))
+                    {
+                        _ = Interlocked.Increment(ref malformedReads);
+                    }
+                    else
+                    {
+                        _ = Interlocked.Increment(ref validReads);
+                    }
+
                     _ = token.Matches(live);
                 }
             }
@@ -153,8 +164,32 @@ public sealed class AccessTokenTests
         await Task.WhenAll(readers);
 
         _ = token.TryRead(out string? final);
+        await Assert.That(malformedReads).IsEqualTo(0);
+        await Assert.That(validReads).IsGreaterThan(0);
         await Assert.That(_Lines(output)[^1]).EndsWith(": " + final);
         await Assert.That(token.Matches(final)).IsTrue();
+    }
+
+    /// <summary>Whether <paramref name="value"/> is a complete 43-character base64url token with no zeroed
+    /// bytes.</summary>
+    /// <param name="value">The token text.</param>
+    /// <returns><see langword="true"/> when well formed.</returns>
+    private static bool _IsValidBase64UrlToken(string value)
+    {
+        if (value.Length != AccessToken.Length)
+        {
+            return false;
+        }
+
+        foreach (char c in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     [Test]

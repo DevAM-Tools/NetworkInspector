@@ -92,9 +92,7 @@ internal static class AscDateParser
 
         // Fallback 1: check explicit ISO/RFC offset strings via DateTimeOffset (never leaking host local timezone),
         // then fall back to zone-less civil parsing with invariant culture.
-        if ((dateString.Contains('Z', StringComparison.OrdinalIgnoreCase)
-                || dateString.Contains('+', StringComparison.Ordinal)
-                || _HasTrailingOffsetSign(dateString))
+        if (_HasExplicitOffset(dateString)
             && DateTimeOffset.TryParse(
                 dateString,
                 CultureInfo.InvariantCulture,
@@ -192,17 +190,22 @@ internal static class AscDateParser
         return string.Join(' ', parts);
     }
 
-    private static bool _HasTrailingOffsetSign(string text)
+    /// <summary>Returns whether <paramref name="text"/> ends with a Zulu indicator or carries a signed time-zone
+    /// offset after the clock portion (never mistaking calendar date hyphens for an offset).</summary>
+    private static bool _HasExplicitOffset(string text)
     {
-        int tIdx = text.IndexOf('T', StringComparison.OrdinalIgnoreCase);
-        int colonIdx = text.LastIndexOf(':');
-        if (colonIdx <= 0)
+        if (text.EndsWith('Z') || text.EndsWith('z'))
+        {
+            return true;
+        }
+
+        int clockStart = text.IndexOf(':');
+        if (clockStart < 0)
         {
             return false;
         }
 
-        int searchFrom = tIdx >= 0 ? tIdx + 1 : 0;
-        int dashIdx = text.LastIndexOf('-');
-        return dashIdx > searchFrom && dashIdx < colonIdx;
+        int sign = text.LastIndexOfAny(['+', '-']);
+        return sign > clockStart;
     }
 }

@@ -117,6 +117,78 @@ internal sealed class StackBuilderTests
     }
 
     [Test]
+    public async Task RegisterProtocolReadsUiNameAndDescriptionOnceAndPublishesValidatedText()
+    {
+        using SettingsManager settingsManager = new();
+        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
+        MutatingMetadataProtocol proto = new();
+
+        ProtocolId id = builder.RegisterProtocol(proto);
+        ProtocolInfo? info = builder.GetProtocol(id);
+
+        await Assert.That(proto.UiNameReads).IsEqualTo(1);
+        await Assert.That(proto.DescriptionReads).IsEqualTo(1);
+        await Assert.That(info!.UiName).IsEqualTo("Valid UI Name");
+        await Assert.That(info.Description).IsEqualTo("Valid description");
+    }
+
+    [Test]
+    public async Task RegisterFieldRejectsUndefinedFieldTypeAtomically()
+    {
+        using SettingsManager settingsManager = new();
+        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
+        ProtocolId protoId = builder.RegisterProtocol(new StubProtocol("proto", "Proto"));
+        int fieldsBefore = builder.FieldCount;
+        int groupsBefore = builder.IndexGroupCount;
+
+        await Assert.That(() => builder.RegisterField(protoId, "proto.bad1", "Bad 1", (FieldType)255))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => builder.RegisterField(
+            protoId, "proto.bad2", "Bad 2", (FieldType)255, "desc"))
+            .Throws<ArgumentOutOfRangeException>();
+
+        await Assert.That(builder.FieldCount).IsEqualTo(fieldsBefore);
+        await Assert.That(builder.IndexGroupCount).IsEqualTo(groupsBefore);
+        await Assert.That(builder.GetFieldId("proto.bad1")).IsNull();
+
+        // Retry with a valid field type succeeds on the same name.
+        FieldId validId = builder.RegisterField(protoId, "proto.bad1", "Good", FieldType.U64);
+        await Assert.That(validId.IsValid).IsTrue();
+    }
+
+    /// <summary>Protocol whose metadata getters change on a second read, proving single-read validation.</summary>
+    private sealed class MutatingMetadataProtocol : IProtocol
+    {
+        public int UiNameReads { get; private set; }
+        public int DescriptionReads { get; private set; }
+        public string Name => "mutating";
+
+        public string UiName
+        {
+            get
+            {
+                return ++UiNameReads == 1
+                    ? "Valid UI Name"
+                    : string.Empty;
+            }
+        }
+
+        public string? Description
+        {
+            get
+            {
+                return ++DescriptionReads == 1
+                    ? "Valid description"
+                    : "\u0007invalid";
+            }
+        }
+
+        public void Register(IStackBuilder builder) => _ = Name;
+
+        public ParseResult Parse(in MutField parent, ReadOnlyMemory<byte> data, in ParseContext context) => 0;
+    }
+
+    [Test]
     public async Task Builder_RegisterField_LookupByName()
     {
         using SettingsManager settingsManager = new();

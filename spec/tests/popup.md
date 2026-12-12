@@ -25,9 +25,9 @@ browser, and agent file access.
 - **Content:** The core composition of the sample has `sample.rename` registered and runs commands with origin agent. It
     runs `ui.popup.open` with type `sample.missing`, then with `sample.rename` and parameters `{"nam":"Alpha"}`, then
     `ui.popup.answer` for an id that was already answered and for an open popup with button `Delete`, which it does not
-    offer. The answers are `NotFound` naming `sample.missing`, `InvalidParameters` naming `nam`, `NotFound` naming the
-    id, and `InvalidParameters` naming `button`, and the popup stack is unchanged after each. Catches untyped parameters
-    that reach the popup view and answers to popups that no longer exist.
+    offer, and answers a popup whose typed result throws during serialization. The answers are `NotFound` naming `sample.missing`, `InvalidParameters` naming `nam`, `NotFound` naming the
+    id, `InvalidParameters` naming `button`, and `Failed` on serialization error while the popup stays open and cancellable, and the popup stack is unchanged after each. Catches untyped parameters
+    that reach the popup view, answers to popups that no longer exist, and serialization failures stranding a popped dialog.
 - **State:** active · **Status:** ✅
 
 ### TEST-POPUP-STACK
@@ -181,10 +181,12 @@ browser, and agent file access.
 - **Content:** A temporary folder holds `a.json`, `b.json`, `c.txt`, and a subfolder `sub` with `d.json`. The user opens the
     sample's import, enters `sub` and returns, sets the filter `*.json`, types the path of `sub/d.json` and then of a
     missing `x.json`, and Ctrl-selects `a.json` and `b.json` and presses Open; then an agent with read folders set to
-    the temporary folder answers the import's browser with a folder outside it. The filter hides `c.txt`, the typed path
+    the temporary folder answers the import's browser with a folder outside it. Typed file matching also prefers an exact
+    ordinal match, falls back to an unambiguous case-folded match (including entries hidden by an active filter), and refuses
+    ambiguous case variants without picking one silently. The filter hides `c.txt`, the typed path
     selects `d.json`, the missing path shows a problem sentence and disables Open, the sample reports two imported files,
-    and the agent's answer is refused with `NotAllowed`. Catches navigation that loses the start folder, a filter that
-    is ignored, and an unchecked choice.
+    and the agent's answer is refused with `NotAllowed`. Catches navigation that loses the start folder, a filter that is
+    ignored, silent ambiguous case selection, and an unchecked choice.
 - **Out:** a folder above the listing limit (TEST-POPUP-LIMIT-FILES); traversal and symbolic links
     (TEST-POPUP-FILE-BROWSER-RESTRICT).
 - **State:** active · **Status:** ✅

@@ -195,12 +195,20 @@ internal sealed class DashboardState
             return null;
         }
 
-        // The pair keeps its total share; the left part is LeftShare of it.
-        double sum = leftColumn.WidthShare + rightColumn.WidthShare;
-        double leftWidth = leftShare * sum;
+        // The pair keeps its total share; split each share before summing so large finite shares do not overflow.
+        double rightShare = 1.0 - leftShare;
+        double leftWidth = (leftColumn.WidthShare * leftShare) + (rightColumn.WidthShare * leftShare);
+        double rightWidth = (leftColumn.WidthShare * rightShare) + (rightColumn.WidthShare * rightShare);
+        if (!double.IsFinite(leftWidth) || leftWidth <= 0 || !double.IsFinite(rightWidth) || rightWidth <= 0)
+        {
+            error = new CommandError(CommandErrorCode.InvalidParameters,
+                "The resulting width shares cannot be represented as finite positive numbers.", "leftShare");
+            return null;
+        }
+
         List<DashboardColumn> columns = [.. current.Columns];
         columns[leftIndex] = leftColumn with { WidthShare = leftWidth };
-        columns[rightIndex] = rightColumn with { WidthShare = sum - leftWidth };
+        columns[rightIndex] = rightColumn with { WidthShare = rightWidth };
         return _Answer(new DashboardLayout(columns), dryRun);
     }
 
@@ -233,21 +241,28 @@ internal sealed class DashboardState
 
     /// <summary>Returns to the default dashboard with new ids.</summary>
     /// <param name="dryRun">Answer without a change.</param>
-    /// <returns>The layout afterwards.</returns>
-    internal DashboardLayout Reset(bool dryRun)
+    /// <param name="error">The refusal when the default layout exceeds <c>ui.widgets</c> or no widget ids
+    /// remain.</param>
+    /// <returns>The layout afterwards, or null on a refusal.</returns>
+    internal DashboardLayout? Reset(bool dryRun, out CommandError? error)
     {
         IReadOnlyList<DashboardColumn> defaults = Registry.DefaultLayout.Columns;
-        List<DashboardColumn> columns = new(defaults.Count);
-        long next = Interlocked.Read(ref _LastWidgetId);
-        foreach (DashboardColumn column in defaults)
+        if (defaults.Count > _Limit.Ceiling)
         {
-            next++;
-            columns.Add(column with { Widget = new WidgetId(next) });
+            error = new CommandError(CommandErrorCode.LimitExceeded,
+                BaseAppLimits.HitMessage(_Limit, Invariant($"The layout holds {defaults.Count} widgets")));
+            return null;
         }
 
-        if (!dryRun)
+        if (!_TryReserveWidgetIds(defaults.Count, dryRun, out long firstId, out error))
         {
-            Interlocked.Exchange(ref _LastWidgetId, next);
+            return null;
+        }
+
+        List<DashboardColumn> columns = new(defaults.Count);
+        for (int index = 0; index < defaults.Count; index++)
+        {
+            columns.Add(defaults[index] with { Widget = new WidgetId(firstId + index) });
         }
 
         return _Answer(new DashboardLayout(columns), dryRun);
@@ -290,7 +305,12 @@ internal sealed class DashboardState
             return false;
         }
 
-        widget = new WidgetId(Interlocked.Increment(ref _LastWidgetId));
+        if (!_TryReserveWidgetIds(1, dryRun: false, out long id, out error))
+        {
+            return false;
+        }
+
+        widget = new WidgetId(id);
         List<DashboardColumn> columns = [.. current.Columns];
         columns.Insert(Math.Min(position ?? count, count), new DashboardColumn(widget, type.Id, DefaultShare,
             WidgetPlacement.Docked, state));
@@ -480,6 +500,51 @@ internal sealed class DashboardState
         return true;
     }
 
+    /// <summary>Reserves <paramref name="count"/> contiguous positive widget ids without wrapping past
+    /// <see cref="long.MaxValue"/>; a dry run or refusal leaves the counter unchanged.</summary>
+    /// <param name="count">How many ids are needed.</param>
+    /// <param name="dryRun">Check capacity without advancing the counter.</param>
+    /// <param name="firstId">The first reserved id (0 when <paramref name="count"/> is 0 or refused).</param>
+    /// <param name="error"><c>InvalidState</c> when fewer than <paramref name="count"/> ids remain.</param>
+    /// <returns><see langword="true"/> when capacity exists (and was reserved unless <paramref name="dryRun"/>
+    /// ).</returns>
+    private bool _TryReserveWidgetIds(int count, bool dryRun, out long firstId,
+        [NotNullWhen(false)] out CommandError? error)
+    {
+        if (count == 0)
+        {
+            firstId = 0;
+            error = null;
+            return true;
+        }
+
+        while (true)
+        {
+            long previous = Interlocked.Read(ref _LastWidgetId);
+            if (previous > long.MaxValue - count)
+            {
+                firstId = 0;
+                error = new CommandError(CommandErrorCode.InvalidState, "No widget IDs remain for this operation.");
+                return false;
+            }
+
+            if (dryRun)
+            {
+                firstId = previous + 1;
+                error = null;
+                return true;
+            }
+
+            long next = previous + count;
+            if (Interlocked.CompareExchange(ref _LastWidgetId, next, previous) == previous)
+            {
+                firstId = previous + 1;
+                error = null;
+                return true;
+            }
+        }
+    }
+
     /// <summary>Publishes a layout unless it is a dry run.</summary>
     /// <param name="layout">The layout.</param>
     /// <param name="dryRun">Answer without a change.</param>
@@ -539,16 +604,28 @@ internal sealed class DashboardState
             applied = plan with { Goes = current.Columns.Count };
             if (dryRun)
             {
+                if (!_TryReserveWidgetIds(incoming.Count, dryRun: true, out _, out error))
+                {
+                    replaced = [];
+                    return false;
+                }
+
                 replaced = [];
                 error = null;
                 return true;
             }
 
+            if (!_TryReserveWidgetIds(incoming.Count, dryRun: false, out long firstId, out error))
+            {
+                replaced = [];
+                return false;
+            }
+
             // Invariant: ids are never reused; every imported column takes the next id, whatever the document held.
             List<DashboardColumn> columns = new(incoming.Count);
-            foreach (DashboardColumn column in incoming)
+            for (int index = 0; index < incoming.Count; index++)
             {
-                columns.Add(column with { Widget = new WidgetId(Interlocked.Increment(ref _LastWidgetId)) });
+                columns.Add(incoming[index] with { Widget = new WidgetId(firstId + index) });
             }
 
             if (_Store.TryReplace(Part, current, new DashboardLayout(columns)))

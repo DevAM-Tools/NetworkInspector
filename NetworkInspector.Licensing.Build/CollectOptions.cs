@@ -69,6 +69,11 @@ internal sealed record CollectOptions(string AssetsFile, string TargetFramework,
             problem = string.Concat("Unknown kind '", values["--kind"], "'; use Application, Plugin, or Component.");
         }
 
+        if (problem is null)
+        {
+            problem = _CheckPathCollisions(values);
+        }
+
         if (problem is not null)
         {
             usage = string.Concat(problem, Environment.NewLine, _Usage);
@@ -147,6 +152,97 @@ internal sealed record CollectOptions(string AssetsFile, string TargetFramework,
         }
 
         return null;
+    }
+
+    /// <summary>Verifies that no output path collides with an input file or with another output path.</summary>
+    /// <param name="values">The parsed option values.</param>
+    /// <returns>The collision or invalid-path problem, or <see langword="null"/> when distinct.</returns>
+    private static string? _CheckPathCollisions(Dictionary<string, string> values)
+    {
+        StringComparer comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        Dictionary<string, string> seen = new(comparer);
+
+        foreach (string inputOption in new[] { "--assets", "--self", "--projects", "--assets-list", "--overrides" })
+        {
+            if (!values.TryGetValue(inputOption, out string? raw))
+            {
+                continue;
+            }
+
+            if (!_TryCanonicalPath(raw, out string canonical, out string? error))
+            {
+                return string.Concat("The option ", inputOption, " has an invalid path: ", error);
+            }
+
+            // Read-only inputs may legitimately alias each other; keep the first name for conflict diagnostics.
+            seen.TryAdd(canonical, inputOption);
+        }
+
+        foreach (string outputOption in new[] { "--out", "--notices-out", "--package-inputs" })
+        {
+            if (!values.TryGetValue(outputOption, out string? raw))
+            {
+                continue;
+            }
+
+            if (!_TryCanonicalPath(raw, out string canonical, out string? error))
+            {
+                return string.Concat("The option ", outputOption, " has an invalid path: ", error);
+            }
+
+            if (seen.TryGetValue(canonical, out string? existing))
+            {
+                return string.Concat(outputOption, " collides with ", existing, ".");
+            }
+
+            seen.Add(canonical, outputOption);
+        }
+
+        return null;
+    }
+
+    /// <summary>Normalizes a path and resolves an existing leaf symbolic link so aliased files are detected.</summary>
+    /// <param name="raw">The raw option path.</param>
+    /// <param name="canonical">The normalized full path when valid.</param>
+    /// <param name="error">Reason when invalid.</param>
+    /// <returns><see langword="true"/> when <paramref name="raw"/> is a valid path.</returns>
+    private static bool _TryCanonicalPath(string raw, out string canonical, [NotNullWhen(false)] out string? error)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            canonical = string.Empty;
+            error = "path is empty.";
+            return false;
+        }
+
+        try
+        {
+            string full = Path.GetFullPath(raw);
+            if (File.Exists(full))
+            {
+                FileSystemInfo? target = File.ResolveLinkTarget(full, returnFinalTarget: true);
+                if (target is not null)
+                {
+                    full = Path.GetFullPath(target.FullName);
+                }
+            }
+
+            canonical = full;
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException
+            or NotSupportedException
+            or PathTooLongException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            canonical = string.Empty;
+            error = ex.Message;
+            return false;
+        }
     }
 
     /// <summary>The kind of the self entry (ordinal).</summary>

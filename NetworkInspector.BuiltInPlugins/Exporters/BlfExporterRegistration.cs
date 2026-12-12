@@ -46,6 +46,7 @@ internal static class BlfExporterRegistration
             EnumSettingMetadata.FromPairs([("none", 0), ("fast", 1), ("default", 2), ("best", 3)]),
             description: "Compression of the log containers: none, fast, default (zlib level 6), or best (level 9).");
         ExportContentOptions.RegisterWriteMode(options);
+        options.RegisterLimitOption(ExporterLimits.BlfMaxContainerSize);
         // Limit: container size 65 536 to 67 108 864 bytes, default 10 485 760 (10 MiB). Threat: memory exhaustion — a
         // container is
         // held uncompressed until it is compressed, twice with the writer thread, and a compressed-output buffer of the
@@ -92,14 +93,28 @@ internal static class BlfExporterRegistration
         // The expected item count is progress information; it is never passed as a target count, so the exporter
         // cannot stop early on its own.
         return ExporterBuild.TryBuildOnTarget<IFrameListener>(
-            () => BlfExporter.CreateBuilder()
-                .ToTarget(request.Target)
-                .WithCompressionLevel(level)
-                .WithWriteMode(ExportContentOptions.ReadWriteMode(values))
-                .WithMaxContainerSize(OptionValues.GetI64(values, _ContainerSizeOption))
-                .WithTimestampTimeZone(zone)
-                .WithCancellationToken(request.CancellationToken)
-                .Build(),
+            () =>
+            {
+                bool hasExplicitContainerSize = values.GetSetting(_ContainerSizeOption) is { HasExplicitValue: true };
+                ExporterLimits limits = new(
+                    blfContainerSize: hasExplicitContainerSize
+                        ? null
+                        : values.GetLiveLimit(ExporterLimits.BlfMaxContainerSize.LocalName));
+                BlfExporter.Builder builder = BlfExporter.CreateBuilder()
+                    .ToTarget(request.Target)
+                    .WithCompressionLevel(level)
+                    .WithWriteMode(ExportContentOptions.ReadWriteMode(values))
+                    .WithLimits(limits)
+                    .WithTimestampTimeZone(zone)
+                    .WithCancellationToken(request.CancellationToken);
+
+                if (hasExplicitContainerSize)
+                {
+                    builder.WithMaxContainerSize(OptionValues.GetI64(values, _ContainerSizeOption));
+                }
+
+                return builder.Build();
+            },
             out listener, out error);
     }
 

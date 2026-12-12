@@ -194,7 +194,7 @@ internal sealed class BuiltInExporterTests
 
         string text = _WritePackets(folder, "Text", "default.txt", (stack, frames, packets));
         using (TextExporter direct = TextExporter.CreateBuilder().ToFile(folder.FilePath("direct.txt"))
-            .WithDetailLevel(TextDetailLevel.Standard).WithMaxTextLength(256).Build())
+            .WithDetailLevel(TextDetailLevel.Standard).WithMaxTextLength(LimitValue.Of(256)).Build())
         {
             _Write(direct, packets);
         }

@@ -81,9 +81,10 @@ public sealed class PluginCalls
     /// <summary>
     /// Raised once per plugin, when a call arrives while the plugin's abandoned calls are at the limit (the plugin has
     /// hung
-    /// more calls than it may). Raised on the thread of that call; the handler must not throw (an exception reaches the
-    /// caller of the refused call) and must not block. The usual handler marks the plugin failed and disables its
-    /// contributions.
+    /// more calls than it may). Raised on the initiating caller's thread and may run concurrently for different
+    /// plugins, so handlers writing to single-writer state (such as a registry) must serialize their updates; the
+    /// handler must not throw (an exception reaches the caller of the refused call) and must not block. The usual
+    /// handler marks the plugin failed and disables its contributions.
     /// </summary>
     public event EventHandler<PluginFaultedEventArgs>? PluginFaulted;
 

@@ -51,8 +51,13 @@ internal static class PrettyWriter
     /// written.</param>
     /// <param name="includeBuffers">
     /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted
-    /// for a packet
-    /// without additional buffers.
+    /// for a packet without additional buffers.
+    /// </param>
+    /// <param name="maxDepth">
+    /// Maximum 1-based inclusive nesting depth allowed by <see cref="ExporterLimits.NestingDepth"/>.
+    /// </param>
+    /// <param name="truncatedSubtrees">
+    /// Receives the number of field subtrees omitted due to <paramref name="maxDepth"/>.
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// The packet is a skip packet without a field tree, or a buffer inside its buffer count is missing (a broken
@@ -65,8 +70,11 @@ internal static class PrettyWriter
         bool includeCustomText,
         bool includeCustomRepresentation,
         bool includeFrameBytes,
-        bool includeBuffers)
+        bool includeBuffers,
+        int maxDepth,
+        out int truncatedSubtrees)
     {
+        truncatedSubtrees = 0;
         // Skip packets carry no field tree; callers must filter them out, so reaching here is a caller bug.
         if (!packet.HasFieldTree)
         {
@@ -157,7 +165,7 @@ internal static class PrettyWriter
             buffer.Write("\"fields\": [\n"u8);
 
             FieldTreeCursor tree = new(root);
-            while (tree.MoveNext())
+            while (tree.MoveNext(maxDepth))
             {
                 int depth = 1 + 2 * tree.Depth;
                 if (tree.Leaving)
@@ -178,7 +186,13 @@ internal static class PrettyWriter
                 {
                     buffer.Write(",\n"u8);
                 }
-                _WriteFieldPretty(tree.Node, ref buffer, depth, includeCustomText, includeCustomRepresentation);
+
+                bool canDescend = tree.Depth < maxDepth;
+                if (_WriteFieldPretty(
+                    tree.Node, ref buffer, depth, includeCustomText, includeCustomRepresentation, canDescend))
+                {
+                    truncatedSubtrees++;
+                }
             }
             buffer.Write(_Nl);
             _WriteIndent(ref buffer, 2);
@@ -203,8 +217,13 @@ internal static class PrettyWriter
     /// text).</param>
     /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the
     /// value has one).</param>
-    private static void _WriteFieldPretty(
-        Field field, ref PooledBuffer buffer, int depth, bool includeCustomText, bool includeCustomRepresentation)
+    /// <param name="canDescend">Whether children of this node fit within the nesting-depth ceiling.</param>
+    /// <returns>
+    /// <see langword="true"/> when this node had children that were omitted due to the depth ceiling.
+    /// </returns>
+    private static bool _WriteFieldPretty(
+        Field field, ref PooledBuffer buffer, int depth, bool includeCustomText, bool includeCustomRepresentation,
+        bool canDescend)
     {
         _WriteIndent(ref buffer, depth);
         buffer.Write("{\n"u8);
@@ -270,15 +289,21 @@ internal static class PrettyWriter
             }
         }
 
-        // "children": [...] — materialize: true so nested lazy fields are exported.
+        // "children": [...] — materialize: true so nested lazy fields are exported within the depth ceiling.
         if (field.HasChildren(materialize: true))
         {
-            buffer.Write(",\n"u8);
-            _WriteIndent(ref buffer, depth + 1);
-            buffer.Write("\"children\": [\n"u8);
+            if (canDescend)
+            {
+                buffer.Write(",\n"u8);
+                _WriteIndent(ref buffer, depth + 1);
+                buffer.Write("\"children\": [\n"u8);
+                return false;
+            }
 
+            return true;
         }
 
+        return false;
     }
 
     #endregion

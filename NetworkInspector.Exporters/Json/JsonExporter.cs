@@ -126,6 +126,9 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// </summary>
     private bool _ClosingBracketWritten;
 
+    /// <summary>Optional live export limits bundle resolving nesting depth.</summary>
+    private readonly ExporterLimits? _Limits;
+
     /// <summary>Creates a new exporter (use <see cref="CreateBuilder"/> for construction).</summary>
     /// <param name="output">The output target; the exporter owns it from now on.</param>
     /// <param name="uiName">The display name.</param>
@@ -134,6 +137,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <param name="flushPerPacket">Whether to flush the stream after every packet.</param>
     /// <param name="targetPacketCount">Maximum number of packets to write; 0 means unlimited.</param>
     /// <param name="content">What the export contains; already validated by the builder.</param>
+    /// <param name="limits">Optional live export limits bundle.</param>
     /// <param name="cancellationToken">Token that stops the export cooperatively.</param>
     private JsonExporter(
         ExportOutput output,
@@ -143,6 +147,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         bool flushPerPacket,
         int targetPacketCount,
         ExportContent content,
+        ExporterLimits? limits,
         CancellationToken cancellationToken)
     {
         _Output = output;
@@ -152,6 +157,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         _FlushPerPacket = flushPerPacket;
         _TargetPacketCount = targetPacketCount;
         _Content = content;
+        _Limits = limits;
         _CancellationToken = cancellationToken;
 
         // The flat shapes stage the fields of a packet while it is parsed and write the packet in OnPacket; the
@@ -170,7 +176,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         // are handled by the growth/overflow paths.
         if (format == JsonExportFormat.Compact)
         {
-            _State = new JsonExporterState(PreviousFieldStore.DenseThreshold);
+            _State = new JsonExporterState(PreviousFieldValueStore.DenseThreshold);
         }
 
         // The flat shapes write the full name of every field, so only the compact field tree depends on one stack's
@@ -341,7 +347,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <inheritdoc/>
     public void OnFinish()
     {
-        if (_Finished && _ClosingBracketWritten)
+        if (_Finished)
         {
             return;
         }
@@ -371,16 +377,16 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// </summary>
     private void _FinalizeFile()
     {
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested && _Output is not null)
+        {
+            _Start();
+        }
+
         if (_Format == JsonExportFormat.Lines)
         {
             _ClosingBracketWritten = true;
             _FlushStream();
             return;
-        }
-
-        if (!_Started && _Output is not null)
-        {
-            _Start();
         }
 
         if (!_ClosingBracketWritten && _Output?.TryGetExistingStream() is not null)
@@ -420,7 +426,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = _InputIndex,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -443,12 +449,6 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         if (_HasError || _Finished)
-        {
-            return false;
-        }
-
-        // Lazy initialization: open output and write opening bracket on first packet
-        if (!_Started && !_Start())
         {
             return false;
         }
@@ -543,9 +543,18 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         // A serialization failure can discard the buffer before any packet bytes reach the target.
+        int truncatedSubtrees = 0;
+        int maxDepth = int.MaxValue;
         try
         {
-            _SerializePacket(packet);
+            if (_Stage is null)
+            {
+                LimitValue effectiveDepth = ExporterLimits.Resolve(
+                    null, _Limits?.Depth, ExporterLimits.NestingDepth);
+                maxDepth = effectiveDepth.IsOff ? int.MaxValue : (int)effectiveDepth.Value;
+            }
+
+            truncatedSubtrees = _SerializePacket(packet, maxDepth);
             if (_Format == JsonExportFormat.Lines)
             {
                 _Buffer.WriteByte((byte)'\n');
@@ -568,6 +577,28 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                 Kind = kind,
                 Message = Invariant($"Packet {packet.Id.Value} could not be serialized: {ex.Message}"),
             });
+        }
+
+        if (truncatedSubtrees > 0)
+        {
+            string truncationMessage = ExporterLimits.NestingDepth.HitMessage(
+                Invariant($"{truncatedSubtrees} field subtree(s) exceeded the maximum nesting depth ") +
+                Invariant($"in packet {_InputIndex}"),
+                LimitValue.Of(maxDepth),
+                "Change the maxNestingDepth export setting.");
+            if (!_ReportTruncation(truncationMessage))
+            {
+                _State?.Reset();
+                return false;
+            }
+        }
+
+        // Lazy initialization after all per-packet validation and serialization succeeded so packet-0 StackMismatch
+        // or strict serialization errors never create a partial or empty file.
+        if (!_Started && !_Start())
+        {
+            _State?.Reset();
+            return false;
         }
 
         bool written = false;
@@ -624,6 +655,35 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
+    /// Reports a nesting-depth truncation: in tolerant mode the truncated packet is still written so
+    /// <see cref="ErrorCount"/> increments and <see cref="ItemSkipped"/> is raised without incrementing
+    /// <see cref="SkippedCount"/>; in strict mode the packet is dropped and the export stops.
+    /// </summary>
+    /// <param name="message">The limit-hit message.</param>
+    /// <returns><see langword="true"/> in tolerant mode; <see langword="false"/> in strict mode.</returns>
+    private bool _ReportTruncation(string message)
+    {
+        ExportErrorEventArgs error = new()
+        {
+            ItemIndex = _InputIndex,
+            Kind = ExportErrorKind.MalformedData,
+            Message = message,
+        };
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            return _HandleSkip(error);
+        }
+
+        if (ErrorCount < int.MaxValue)
+        {
+            ErrorCount++;
+        }
+
+        ItemSkipped?.Invoke(this, error);
+        return true;
+    }
+
+    /// <summary>
     /// Makes the staged fields of <paramref name="packet"/> available in <see cref="_Stage"/>: either the observer
     /// staged them
     /// during the parse of this packet (commit), or the packet has a field tree and is walked now. The same feed
@@ -667,14 +727,13 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             ErrorCount++;
         }
 
+        ItemSkipped?.Invoke(this, error);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _HasError = true;
             return false;
         }
 
-        // Tolerant mode: fire event and continue
-        ItemSkipped?.Invoke(this, error);
         return true;
     }
 
@@ -684,9 +743,11 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <summary>Serializes one packet into <see cref="_Buffer"/> in the configured format.</summary>
     /// <param name="packet">The packet to serialize; a field tree packet unless a flat shape staged its fields.</param>
+    /// <param name="maxDepth">Maximum 1-based inclusive nesting depth for hierarchy formats.</param>
+    /// <returns>Number of subtrees omitted because they exceeded <paramref name="maxDepth"/>.</returns>
     /// <exception cref="InvalidOperationException">The format is not one of the defined values (a broken
     /// invariant).</exception>
-    private void _SerializePacket(Packet packet)
+    private int _SerializePacket(Packet packet, int maxDepth)
     {
         if (_Stage is not null)
         {
@@ -701,9 +762,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                 FlatWriter.WriteAll(packet, _Stage, _Content, indent, ref _Buffer);
             }
 
-            return;
+            return 0;
         }
 
+        int truncatedSubtrees = 0;
         switch (_Format)
         {
             case JsonExportFormat.Compact:
@@ -715,7 +777,9 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                     _Content.CustomText,
                     _Content.CustomRepresentation,
                     _Content.FrameBytes,
-                    _Content.Buffers);
+                    _Content.Buffers,
+                    maxDepth,
+                    out truncatedSubtrees);
                 break;
             case JsonExportFormat.Pretty:
                 PrettyWriter.WritePacket(
@@ -725,7 +789,9 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                     _Content.CustomText,
                     _Content.CustomRepresentation,
                     _Content.FrameBytes,
-                    _Content.Buffers);
+                    _Content.Buffers,
+                    maxDepth,
+                    out truncatedSubtrees);
                 break;
             case JsonExportFormat.Array or JsonExportFormat.Lines:
                 ArrayWriter.WritePacket(
@@ -735,7 +801,9 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                     _Content.CustomText,
                     _Content.CustomRepresentation,
                     _Content.FrameBytes,
-                    _Content.Buffers);
+                    _Content.Buffers,
+                    maxDepth,
+                    out truncatedSubtrees);
                 break;
             default:
                 // The builder rejects undefined values, so this is a bug (a cast enum that bypassed it). Writing
@@ -744,6 +812,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                 _ThrowUndefinedFormat(_Format);
                 break;
         }
+
+        return truncatedSubtrees;
     }
 
     /// <summary>
@@ -824,6 +894,9 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         /// <summary>What the export contains.</summary>
         private ExportContent _Content = DefaultContent;
+
+        /// <summary>Optional live export limits bundle.</summary>
+        private ExporterLimits? _Limits;
 
         /// <summary>Sets the output to a file path with a 4 MiB buffer. The file is created lazily on the first
         /// write.</summary>
@@ -988,6 +1061,17 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             return this;
         }
 
+        /// <summary>Binds live export limits (nesting depth) resolved per packet for hierarchy formats.</summary>
+        /// <param name="limits">The live limits bundle.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
+
         /// <summary>Builds the exporter. Throws if no output target was configured.</summary>
         /// <returns>A new exporter that owns the configured output.</returns>
         /// <exception cref="InvalidOperationException">No output target was configured.</exception>
@@ -1006,6 +1090,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                 _FlushPerPacket,
                 _TargetPacketCount,
                 _Content,
+                _Limits,
                 _CancellationToken);
         }
     }

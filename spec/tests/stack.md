@@ -281,7 +281,7 @@ Test content proving [stack](../requirements/stack.md). All cards are Contained 
 - **Proves:** REQ-STACK-LISTENER-EXPORTER
 - **Class:** happy
 - **Layer:** unit
-- **Content:** Exercises `IFrameListener`/`IPacketListener` unsubscribing on `false` with idempotent `OnFinish`, `IParseDemandSource`, and `IErrorTolerantExporter`/`IExportByteProgress` tolerant vs strict error handling and monotonic in-memory byte progress. Catches non-idempotent finish, skip notifications firing in strict mode, or non-monotonic byte progress.
+- **Content:** Exercises `IFrameListener`/`IPacketListener` unsubscribing on `false` with idempotent `OnFinish`, `IParseDemandSource`, and `IErrorTolerantExporter`/`IExportByteProgress` tolerant vs strict error handling (`Strict` notifies `ItemSkipped` once for the triggering error and aborts immediately) and monotonic in-memory byte progress. Catches non-idempotent finish, silent strict failures, or non-monotonic byte progress.
 - **State:** active · **Status:** ✅
 
 ### TEST-STACK-AGENT-CALLS

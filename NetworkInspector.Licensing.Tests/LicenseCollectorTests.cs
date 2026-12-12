@@ -85,6 +85,29 @@ internal sealed class LicenseCollectorTests
     }
 
     [Test]
+    public async Task DesignOnlyContentFilesAreExcludedWhileCopiedContentAndTransitiveRuntimeShip()
+    {
+        using CollectorWorld world = new();
+        world
+            .Package("DesignOnly", "1.0.0", _Mit(), dependencies: ["ShippedChild"], files: [],
+                contentFiles: [("contentFiles/any/any/readme.md", "None", false)])
+            .Package("CopiedContent", "1.0.0", _Mit(), files: [],
+                contentFiles: [("contentFiles/any/any/data.json", "None", true)])
+            .Package("ShippedChild", "1.0.0", _Mit())
+            .Direct("DesignOnly")
+            .Direct("CopiedContent");
+
+        CollectorRun run = world.Run(LicenseEntryKind.Component);
+
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(_Names(run)).IsEquivalentTo([
+            "Component Example.App",
+            "Component CopiedContent",
+            "Component ShippedChild",
+        ]);
+    }
+
+    [Test]
     public async Task ASharedProjectAndItsClosureAreLeftOut()
     {
         using CollectorWorld world = new();

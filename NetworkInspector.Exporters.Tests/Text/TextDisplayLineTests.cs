@@ -31,7 +31,7 @@ internal sealed class TextDisplayLineTests
     {
         using MemoryStream stream = new();
         TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(level)
-            .WithMaxTextLength(maxTextLength);
+            .WithMaxTextLength(maxTextLength == 0 ? LimitValue.Off : LimitValue.Of(maxTextLength));
         if (content is not null)
         {
             builder = builder.WithContent(content);

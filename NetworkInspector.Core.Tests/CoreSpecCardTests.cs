@@ -803,18 +803,40 @@ internal sealed class CoreSpecCardTests
     [Property("Card", "TEST-STACK-LISTENER-EXPORTER")]
     public async Task StackListenerAndExporterContracts_SupportUnsubscribeAndTolerance()
     {
-        TestListener listener = new();
-        bool keep1 = listener.OnPacket(null!);
-        bool keep2 = listener.OnPacket(null!);
-        bool keep3 = listener.OnPacket(null!);
-        listener.OnFinish();
-        listener.OnFinish();
+        // Tolerant listener unsubscribes on return false, supports idempotent OnFinish, and reports monotonic bytes.
+        TestListener tolerant = new() { ErrorTolerance = ErrorToleranceMode.Tolerant };
+        List<ExportErrorEventArgs> tolerantErrors = [];
+        tolerant.ItemSkipped += (_, e) => tolerantErrors.Add(e);
+
+        bool keep1 = tolerant.OnPacket(null!); // triggers recoverable skip in Tolerant -> continues
+        bool keep2 = tolerant.OnPacket(null!); // written
+        bool keep3 = tolerant.OnPacket(null!); // target reached -> unsubscribes
+        tolerant.OnFinish();
+        tolerant.OnFinish();
 
         await Assert.That(keep1).IsTrue();
         await Assert.That(keep2).IsTrue();
         await Assert.That(keep3).IsFalse();
-        await Assert.That(listener.FinishCalls).IsEqualTo(2);
-        await Assert.That(listener.EstimatedOutputBytes).IsEqualTo(128L);
+        await Assert.That(tolerant.SkippedCount).IsEqualTo(1);
+        await Assert.That(tolerantErrors.Count).IsEqualTo(1);
+        await Assert.That(tolerantErrors[0].ItemIndex).IsEqualTo(0);
+        await Assert.That(tolerant.FinishCalls).IsEqualTo(2);
+        await Assert.That(tolerant.EstimatedOutputBytes).IsEqualTo(128L);
+
+        // Strict listener notifies ItemSkipped once for the triggering error and aborts immediately.
+        TestListener strict = new() { ErrorTolerance = ErrorToleranceMode.Strict };
+        List<ExportErrorEventArgs> strictErrors = [];
+        strict.ItemSkipped += (_, e) => strictErrors.Add(e);
+
+        bool strictKeep = strict.OnPacket(null!);
+        strict.OnFinish();
+        strict.OnFinish();
+
+        await Assert.That(strictKeep).IsFalse();
+        await Assert.That(strictErrors.Count).IsEqualTo(1);
+        await Assert.That(strictErrors[0].ItemIndex).IsEqualTo(0);
+        await Assert.That(strict.SkippedCount).IsEqualTo(1);
+        await Assert.That(strict.WrittenCount).IsEqualTo(0);
     }
 
     [Test]
@@ -971,15 +993,55 @@ internal sealed class CoreSpecCardTests
             => data.Length;
     }
 
-    private sealed class TestListener : IPacketListener, IExportByteProgress
+    private sealed class TestListener : IPacketListener, IErrorTolerantExporter
     {
-        private int _Count;
+        private int _InputIndex;
         public string UiName => "TestListener";
         public string? Description => null;
+        public int WrittenCount { get; private set; }
+        public int SkippedCount { get; private set; }
+        public int ErrorCount => SkippedCount;
+        public bool HasErrors => ErrorCount > 0;
+        public bool IsFinished { get; private set; }
+        public ErrorToleranceMode ErrorTolerance { get; set; } = ErrorToleranceMode.Tolerant;
+        public event EventHandler<ExportErrorEventArgs>? ItemSkipped;
         internal int FinishCalls { get; private set; }
         public long EstimatedOutputBytes => 128L;
-        public bool OnPacket(Packet packet) => ++_Count < 3;
-        public void OnFinish() => FinishCalls++;
+
+        public bool OnPacket(Packet packet)
+        {
+            int index = _InputIndex++;
+            if (index == 0)
+            {
+                SkippedCount++;
+                ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+                {
+                    ItemIndex = index,
+                    Kind = ExportErrorKind.MalformedData,
+                    Message = "Malformed packet",
+                });
+                if (ErrorTolerance == ErrorToleranceMode.Strict)
+                {
+                    IsFinished = true;
+                    return false;
+                }
+                return true;
+            }
+
+            WrittenCount++;
+            if (WrittenCount >= 2)
+            {
+                IsFinished = true;
+                return false;
+            }
+            return true;
+        }
+
+        public void OnFinish()
+        {
+            FinishCalls++;
+            IsFinished = true;
+        }
     }
 
     #endregion

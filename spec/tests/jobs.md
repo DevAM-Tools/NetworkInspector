@@ -212,7 +212,7 @@ Cards that prove the jobs library and its use by the base and the sessions: star
 - **Proves:** REQ-JOBS-QUEUE
 - **Class:** happy
 - **Layer:** unit
-- **Content:** With `jobs.maxActive` at 1 and `jobs.maxQueued` at 5, excess starts wait FIFO in `Pending`, cancel-while-queued ends `Cancelled` with `Started == null` and never invokes work, finishing the running job dispatches waiting jobs in strict FIFO order, raising `jobs.maxActive` live promotes queued FIFO jobs ahead of newly submitted starts, and `StopAllAsync` cancels queued jobs with `JobEndReason.Shutdown` without running work. Catches out-of-order dispatch, queue-jumping, or running cancelled queued jobs.
+- **Content:** With `jobs.maxActive` at 1 and `jobs.maxQueued` at 5, excess starts wait FIFO in `Pending`, cancel-while-queued ends `Cancelled` with `Started == null` and never invokes work, finishing the running job dispatches waiting jobs in strict FIFO order, raising `jobs.maxActive` live promotes queued FIFO jobs ahead of newly submitted starts and commits pending promotions before queue-full refusal without consuming a `JobId`, and `StopAllAsync` cancels queued jobs with `JobEndReason.Shutdown` without running work. Catches out-of-order dispatch, queue-jumping, lost promotions on queue-full checks, or running cancelled queued jobs.
 - **State:** active · **Status:** ✅
 
 ### TEST-JOBS-LIMIT-MAX-ACTIVE
@@ -236,7 +236,7 @@ Cards that prove the jobs library and its use by the base and the sessions: star
 - **Proves:** REQ-JOBS-READ-AND-NOTIFY
 - **Class:** happy
 - **Layer:** unit
-- **Content:** Verifies deterministic `Read()` ordering (active ascending ID, ended newest first), monotonic `Elapsed` frozen on end, `IsCancelRequested` with a single `Version`/`Changed` increment on first cancel of a running job (and zero extra increments on repeated cancel or progress updates), and `HandlerFailed` isolation when a `Changed` handler throws. Catches wrong UI ordering, duplicate cancel notifications, or broken handler isolation.
+- **Content:** Verifies deterministic `Read()` ordering (active ascending ID, ended newest first), monotonic `Elapsed` frozen on end, `IsCancelRequested` with a single `Version`/`Changed` increment on first cancel of a running job (and zero extra increments on repeated cancel or progress updates), and `HandlerFailed` isolation when a `Changed` handler throws as well as per-subscriber isolation when a `HandlerFailed` subscriber itself throws (remaining `HandlerFailed` subscribers still fire and job admission/dispatch/completion continue uninterrupted). Catches wrong UI ordering, duplicate cancel notifications, broken handler isolation, or throwing `HandlerFailed` observers interrupting dispatch.
 - **State:** active · **Status:** ✅
 
 ### TEST-JOBS-LIMIT-CATALOG

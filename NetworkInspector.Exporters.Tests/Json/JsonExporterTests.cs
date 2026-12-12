@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters.Tests.Json;
@@ -128,7 +128,7 @@ internal sealed class JsonExporterTests
         await Assert.That(accepted).IsFalse();
         await Assert.That(exporter.HasErrors).IsTrue();
         await Assert.That(exporter.SkippedCount).IsEqualTo(1);
-        await Assert.That(skippedEvents).IsEqualTo(0);
+        await Assert.That(skippedEvents).IsEqualTo(1);
     }
 
     [Test]

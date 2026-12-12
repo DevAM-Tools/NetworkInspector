@@ -360,6 +360,18 @@ internal static class SettingsStoreValidation
 }
 
 /// <summary>
+/// Optional internal lazy enumeration capability for <see cref="ISettingsStore"/> implementations so
+/// <see cref="SettingsManager.Load"/> can enforce <see cref="SettingsLimits.MaxGroupFiles"/> without materializing
+/// every file name in a large folder.
+/// </summary>
+internal interface IGroupFileEnumerator
+{
+    /// <summary>Lazily yields group file names matching <c>*.json</c> in the store.</summary>
+    /// <returns>A lazy sequence of file names without directory prefixes.</returns>
+    IEnumerable<string> EnumerateGroupFiles();
+}
+
+/// <summary>
 /// Filesystem-backed <see cref="ISettingsStore"/> persisting one indented UTF-8 JSON file per group inside a folder,
 /// serialized across processes by <see cref="SettingsStorageLayout.LockFileName"/> and tracked by
 /// <see cref="SettingsStorageLayout.OwnedManifestFileName"/>.
@@ -371,7 +383,7 @@ internal static class SettingsStoreValidation
 /// serialize through the cross-process folder lock file.
 /// </para>
 /// </summary>
-public sealed class FileSettingsStore : ISettingsStore
+public sealed class FileSettingsStore : ISettingsStore, IGroupFileEnumerator
 {
     #region State and construction
 
@@ -420,21 +432,26 @@ public sealed class FileSettingsStore : ISettingsStore
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> ListGroupFiles()
+    public IReadOnlyList<string> ListGroupFiles() => [.. EnumerateGroupFiles()];
+
+    /// <summary>Lazily enumerates <c>*.json</c> file names in <see cref="StoragePath"/> without collecting the full
+    /// directory up front.</summary>
+    /// <returns>Lazy sequence of group file names; empty when the directory does not exist.</returns>
+    internal IEnumerable<string> EnumerateGroupFiles()
     {
         if (!Directory.Exists(StoragePath))
         {
-            return [];
+            yield break;
         }
 
-        List<string> files = [];
         foreach (string path in Directory.EnumerateFiles(StoragePath, "*.json"))
         {
-            files.Add(Path.GetFileName(path));
+            yield return Path.GetFileName(path);
         }
-
-        return files;
     }
+
+    /// <inheritdoc/>
+    IEnumerable<string> IGroupFileEnumerator.EnumerateGroupFiles() => EnumerateGroupFiles();
 
     /// <inheritdoc/>
     public SettingsStoreReadResult ReadGroupFile(string fileName, long maxBytes)

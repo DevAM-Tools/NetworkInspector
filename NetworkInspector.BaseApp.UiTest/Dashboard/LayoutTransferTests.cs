@@ -614,5 +614,167 @@ public sealed class LayoutTransferTests : JourneyTest
         await Assertions.Expect(Page.Locator("#ni-toast")).ToHaveTextAsync("The browser refused to write the clipboard.");
     }
 
+    [Test, Property("Card", "TEST-WIDGET-NO-MENU")]
+    public async Task DisabledLayoutPersistenceOmitsMenuAtDesktopAndPhoneWhileKeepingLiveWidgets()
+    {
+        string folder = TestRunTemp.CreateFolder("ni-no-menu-").FullName;
+        string[] omittedCommands =
+        [
+            "dashboard.export",
+            "dashboard.import",
+            "dashboard.importUndo",
+            "dashboard.restoreKept",
+            "dashboard.reset",
+        ];
+
+        try
+        {
+            // Seed a pre-existing orphan ui.layoutImportSize entry in application/ui.json.
+            string appSettings = Directory.CreateDirectory(Path.Combine(folder, "application")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(appSettings, "ui.json"),
+                "{\"ui.layoutImportSize\":\"2MiB\"}\n");
+
+            await using UiSample sample = await UiSample.StartInAsync(folder,
+                static builder => builder.Widgets.DisableLayoutPersistence());
+            await sample.AcceptLicensesAsync();
+
+            // Pre-existing orphan ui.layoutImportSize emits zero warnings.
+            IReadOnlyList<ListedMessage> startMessages = await Shells.MessagesAsync(sample);
+            await Assert.That(startMessages.Any(static msg =>
+                msg.Text.Contains("ui.layoutImportSize", StringComparison.Ordinal))).IsFalse();
+
+            // Desktop width (1440 x 900): Add widget and chooser show, dashboard menu is absent.
+            await Page.SetViewportSizeAsync(1440, 900);
+            await DashboardJourneys.OpenAsync(Page, sample);
+            await Assertions.Expect(Page.Locator("[data-tool=dash-add]")).ToBeVisibleAsync();
+            await Assertions.Expect(Page.Locator("[data-test=dash-chooser]")).ToBeVisibleAsync();
+            await Assertions.Expect(Page.Locator("[data-tool=dash-menu]")).ToHaveCountAsync(0);
+            await Assertions.Expect(Page.Locator("[data-popover=dash-menu]")).ToHaveCountAsync(0);
+
+            // Live widget use: add counter, move, resize divider, color, detach and return, close.
+            await Page.Locator("[data-tool=dash-add]").ClickAsync();
+            await Page.Locator("[data-popover=dash-add] [data-type='sample.counter']").ClickAsync();
+            await Page.Locator("[data-test=counter-start-ok]").ClickAsync();
+            await Assertions.Expect(Page.Locator("[data-test=counter-start-popup]")).ToHaveCountAsync(0);
+            await Assertions.Expect(Page.Locator("[data-test=dash-chooser]")).ToContainTextAsync("/5");
+            string[] afterAdd = await _ReadAsync(sample);
+            long addedId = long.Parse(afterAdd[^1].Split(' ')[0], CultureInfo.InvariantCulture);
+
+            _ = await Shells.RunAsync(sample, "dashboard.move", Invariant($"{{\"widget\":{addedId},\"index\":0}}"));
+            await DashboardJourneys.ExpectColumnsAsync(Page, addedId, DashboardJourneys.A, DashboardJourneys.B,
+                DashboardJourneys.C);
+
+            ILocator divider = Page.Locator(Invariant($".ni-divider[data-left='{addedId}']"));
+            await divider.FocusAsync();
+            await Page.Keyboard.PressAsync("ArrowRight");
+
+            await DashboardJourneys.Frame(Page, addedId).Locator("[data-test=widget-color]").ClickAsync();
+            await Page.Locator(Invariant($"[data-popover='widget-color-{addedId}'] [data-color='3']")).ClickAsync();
+
+            IPage detachedWindow = await Context.RunAndWaitForPageAsync(() =>
+                DashboardJourneys.Frame(Page, addedId).Locator("[data-test=widget-detach]").ClickAsync());
+            await Assertions.Expect(detachedWindow.Locator(".ni-detached[data-interactive='true']"))
+                .ToHaveAttributeAsync("data-mode", "shown");
+            await detachedWindow.CloseAsync();
+            await Assertions.Expect(DashboardJourneys.Frame(Page, addedId)).ToBeVisibleAsync();
+
+            using (JsonDocument closed = await sample.PostCommandAsync("widget.close",
+                Invariant($"{{\"widget\":{addedId}}}"), "confirm=true"))
+            {
+                RunningSample.ThrowUnlessOk(closed);
+            }
+            await Assertions.Expect(Page.Locator("[data-test=dash-chooser]")).ToContainTextAsync("/4");
+
+            // Phone width (390 x 844): dashboard menu remains absent while Add widget and chooser stay available.
+            await Page.SetViewportSizeAsync(390, 844);
+            await Assertions.Expect(Page.Locator("[data-test=dashboard-page]")).ToHaveAttributeAsync("data-phone", "true");
+            await Assertions.Expect(Page.Locator("[data-tool=dash-menu]")).ToHaveCountAsync(0);
+            await Assertions.Expect(Page.Locator("[data-popover=dash-menu]")).ToHaveCountAsync(0);
+            await Assertions.Expect(Page.Locator("[data-test=dash-chooser]")).ToBeVisibleAsync();
+
+            // app.exit dry run omits Dashboard layout from saved.
+            using JsonDocument exit = await sample.PostCommandAsync("app.exit", "{}", "dryRun=true");
+            RunningSample.ThrowUnlessOk(exit);
+            string[] saved =
+            [
+                .. exit.RootElement.GetProperty("result").GetProperty("saved").EnumerateArray()
+                    .Select(static item => item.GetString()!),
+            ];
+            await Assert.That(saved).DoesNotContain("Dashboard layout");
+
+            // REST, OpenAPI, MCP, and CLI omit or refuse all five layout commands with UnknownCommand.
+            string searchRest = await Shells.RunAsync(sample, "commands.search", "{\"text\":\"dashboard.\"}");
+            string openApi = await sample.Http.GetStringAsync("/api/openapi.json");
+            foreach (string omitted in omittedCommands)
+            {
+                await Assert.That(searchRest).DoesNotContain(omitted);
+                await Assert.That(openApi).DoesNotContain(omitted);
+                using JsonDocument describe = await sample.PostCommandAsync("commands.describe",
+                    JsonSerializer.Serialize(new { name = omitted }));
+                await Assert.That(describe.RootElement.GetProperty("ok").GetBoolean()).IsFalse();
+                using JsonDocument answer = await sample.PostCommandAsync(omitted, "{}");
+                await Assert.That(answer.RootElement.GetProperty("ok").GetBoolean()).IsFalse();
+                await Assert.That(answer.RootElement.GetProperty("error").GetProperty("code").GetString())
+                    .IsEqualTo("UnknownCommand");
+            }
+
+            await using McpClient mcp = await _ConnectAsync(sample);
+            CallToolResult mcpCall = await mcp.CallToolAsync("run_command", new Dictionary<string, object?>
+            {
+                ["name"] = "dashboard.export",
+                ["parameters"] = JsonDocument.Parse("{}").RootElement.Clone(),
+            });
+            string mcpJson = mcpCall.StructuredContent?.GetRawText() ?? string.Empty;
+            await Assert.That(mcpJson).Contains("UnknownCommand");
+
+            (int cliExit, string cliOut, string cliErr) = await _RunVerbAsync(
+                ["run", "dashboard.export", "--json", "--settings-path", sample.SettingsPath],
+                static builder => builder.Widgets.DisableLayoutPersistence());
+            await Assert.That(cliExit).IsNotEqualTo(0);
+            await Assert.That(cliOut + cliErr).Contains("UnknownCommand");
+
+            // Settings omits ui.layoutImportSize, settings.set refuses it, and --set fails with exit code 2.
+            string settingsList = await Shells.RunAsync(sample, "settings.read", "{\"scope\":\"application\"}");
+            await Assert.That(settingsList).DoesNotContain("ui.layoutImportSize");
+            using JsonDocument setImportSize = await sample.PostCommandAsync("settings.set",
+                "{\"scope\":\"application\",\"key\":\"ui.layoutImportSize\",\"value\":\"1MiB\"}");
+            await Assert.That(setImportSize.RootElement.GetProperty("ok").GetBoolean()).IsFalse();
+            JsonElement setError = setImportSize.RootElement.GetProperty("error");
+            await Assert.That(setError.GetProperty("code").GetString()).IsEqualTo("InvalidParameters");
+            await Assert.That(setError.GetProperty("parameter").GetString()).IsEqualTo("key");
+            await Assert.That(setError.GetProperty("message").GetString()).Contains("ui.layoutImportSize");
+
+            (int setFlagExit, _, _) = await _RunVerbAsync(
+                ["run", "app.status", "--settings-path", folder, "--set", "ui.layoutImportSize=1MiB"],
+                static builder => builder.Widgets.DisableLayoutPersistence());
+            await Assert.That(setFlagExit).IsEqualTo(2);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Runs one in-process CLI verb against a configured sample application.</summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <param name="configure">Optional extra builder configuration.</param>
+    /// <returns>Exit code, standard output, and standard error.</returns>
+    private static async Task<(int Exit, string Output, string Error)> _RunVerbAsync(string[] args,
+        Action<BaseApplicationBuilder>? configure)
+    {
+        BaseApplicationBuilder builder = BaseApplication.CreateBuilder(args, SampleApplication.CreateIdentity());
+        SampleApplication.Configure(builder);
+        configure?.Invoke(builder);
+        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(
+            LicenseInventory.ResourceName);
+        BaseApp app = builder.Build();
+        StringWriter output = new();
+        StringWriter error = new();
+        HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+            PortOverride: 0, IPAddress.Loopback, Started: null);
+        int exit = await app.RunAsync(seams, CancellationToken.None);
+        return (exit, output.ToString(), error.ToString());
+    }
+
     #endregion
 }

@@ -11,11 +11,12 @@ namespace NetworkInspector.Exporters.Pbf;
 /// Skipped packets are counted in <see cref="IExporterStatistics.SkippedCount"/>.
 /// </para>
 /// <para>
-/// Framing (all integers little-endian): the header is a 4-byte length followed by a protobuf message (format version,
-/// creation time). Each block is a 1-byte flags field (bit 0 = LZ4 compressed), the 4-byte uncompressed size, the
-/// 4-byte stored size and the stored bytes. The trailer is a protobuf message (packet count, block count, field
-/// presence bitmap, optional block index of per-block timestamp ranges) followed by its own 4-byte size, so a reader
-/// can find it by reading backwards from the closing magic. Magic at both ends lets a reader reject truncated files.
+/// Framing (all integers little-endian): the header is a 4-byte length followed by a deterministic protobuf message
+/// (format version and export shape; no wall-clock creation timestamp). Each block is a 1-byte flags field (bit 0 = LZ4
+/// compressed), the 4-byte uncompressed size, the 4-byte stored size and the stored bytes. The trailer is a protobuf
+/// message (packet count, block count, field presence bitmap, optional block index of per-block timestamp ranges)
+/// followed by its own 4-byte size, so a reader can find it by reading backwards from the closing magic. Magic at both
+/// ends lets a reader reject truncated files.
 /// </para>
 /// <para>
 /// <b>Write mode and streams:</b> in <see cref="ExportWriteMode.Background"/> (default) a writer thread named
@@ -69,10 +70,9 @@ namespace NetworkInspector.Exporters.Pbf;
 /// after <see cref="OnFinish"/> are silently ignored.
 /// </para>
 /// <para>
-/// <b>Field-ID limit:</b> Field IDs <c>0</c> to <c>32767</c> are tracked in the per-block presence bitmap and the
-/// trailer's global bitmap. In the <see cref="PbfExportFormat.Standard"/> format a field with a larger ID is not
-/// exported: the packet is rejected with a serialization error and counted as skipped. In the
-/// <see cref="PbfExportFormat.Columnar"/> format such fields are written normally but are absent from the bitmaps.
+/// <b>Field-ID bitmap:</b> Field IDs <c>0</c> to <c>32767</c> are tracked in the per-block presence bitmap and the
+/// trailer's global bitmap. Both <see cref="PbfExportFormat.Standard"/> and <see cref="PbfExportFormat.Columnar"/>
+/// accept larger field IDs and write their data normally while omitting them from the 4 KiB bitmaps.
 /// </para>
 /// </summary>
 public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IParseDemandSource, IBatchWriter<PbfBlock>,
@@ -90,9 +90,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <para>
     /// Limit: IDs <c>0</c> to <c>32767</c> (exclusive bound 32 768, a 4 KiB bitmap). Threat: unbounded memory for the
     /// bitmaps and the trailer if IDs were unbounded. Constant, not configurable.
-    /// Posture: secure by default. Exceeding it is an expected failure in the Standard format (the packet is rejected
-    /// with a serialization error); the Columnar format instead omits the ID from the bitmaps without an error
-    /// (see the type remarks).
+    /// Posture: secure by default. Both Standard and Columnar layouts accept larger IDs and write their data
+    /// normally while omitting IDs at or above 32 768 from the 4 KiB bitmaps (see the type remarks).
     /// </para>
     /// </summary>
     private const int _MaxFieldId = 32768;
@@ -104,8 +103,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <see cref="BatchLimits"/>).</summary>
     private readonly int _MaxPacketsPerBlock;
 
-    /// <summary>Block size in bytes before the block is handed to the writer (1 to <see cref="long.MaxValue"/>; see
-    /// <see cref="BatchLimits"/>).</summary>
+    /// <summary>Block size in bytes before the block is handed to the writer (1 B to 1 GiB; see
+    /// <see cref="ExporterLimits.BatchBytes"/>).</summary>
     private readonly long _MaxBlockSize;
 
     /// <summary>Whether the trailer carries the block index (one timestamp range per block).</summary>
@@ -189,8 +188,10 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <param name="isTimestampSorted">Whether packets arrive in non-decreasing timestamp order (metadata
     /// only).</param>
     /// <param name="writeMode">Background writer thread or inline writes.</param>
-    /// <param name="cancellationToken">Cooperative cancellation.</param>
     /// <param name="limits">Optional live limits.</param>
+    /// <param name="explicitMaxPackets">Explicit packet-count override, or <see langword="null"/>.</param>
+    /// <param name="explicitMaxBytes">Explicit byte-size override, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cooperative cancellation.</param>
     private PbfExporter(
         ExportOutput output,
         string uiName,
@@ -205,6 +206,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         bool isTimestampSorted,
         ExportWriteMode writeMode,
         ExporterLimits? limits,
+        LimitValue? explicitMaxPackets,
+        LimitValue? explicitMaxBytes,
         CancellationToken cancellationToken)
     {
         _Output = output;
@@ -219,21 +222,18 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         _WriteMode = writeMode;
 
         // The batch factory runs on first use (first packet or finish), never here, so no builder is allocated for an
-        // exporter that
-        // never receives a packet. The per-block bitmap capacity must match the global bitmap capacity (4096 bytes =
-        // 32768 bits)
-        // so that field IDs greater than 4095 are tracked in both the per-block presence and the merged trailer bitmap:
-        // a smaller
-        // per-block bitmap would silently lose the presence information of every field ID above its range when the
-        // blocks are
-        // merged into the trailer.
+        // exporter that never receives a packet. The per-block bitmap capacity matches the global bitmap capacity
+        // (4096 bytes = 32768 bits).
         _Pipeline = new BatchWriterPipeline<PbfBlock>(
             "PBF",
             writeMode,
             () => format == PbfExportFormat.Columnar
-                ? new PbfBlock(null, new ColumnarBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize,
-                    isTimestampSorted, limits))
-                : new PbfBlock(new StandardBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, limits),
+                ? new PbfBlock(null, new ColumnarBlockBuilder(
+                    _MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits,
+                    explicitMaxPackets, explicitMaxBytes))
+                : new PbfBlock(new StandardBlockBuilder(
+                    _MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, limits,
+                    explicitMaxPackets, explicitMaxBytes),
                     null),
             this);
 
@@ -452,40 +452,23 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         return true;
     }
 
-    /// <summary>Writes the PBF file header. Encodes the three fields directly into a stack-allocated
-    /// buffer to avoid a pool rent+return for this single call-site.</summary>
-    /// <remarks>
-    /// The header is written once per file, so the hand-rolled encoding (which duplicates the varint loop of
-    /// <see cref="ProtobufEncoder"/>) trades a little duplication for not needing a <see cref="PooledBuffer"/> here.
-    /// The creation time has millisecond resolution, stored as nanoseconds since the Unix epoch.
-    /// </remarks>
+    /// <summary>
+    /// Writes the deterministic PBF file header (<see cref="PbfFieldNumbers.HeaderVersion"/> and
+    /// <see cref="PbfFieldNumbers.HeaderShape"/>; no wall-clock timestamp).
+    /// </summary>
     private void _WriteHeader()
     {
-        // Encode the three-field protobuf header message directly into a stack-allocated buffer.
-        // Maximum encoded size: 2 bytes (version) + 11 bytes (sint64 timestamp) + 2 bytes (shape) = 15 bytes.
-        // 32 bytes is ample headroom.
-        Span<byte> data = stackalloc byte[32];
+        // Encode the two-field protobuf header directly into a stack-allocated buffer (4 bytes total).
+        Span<byte> data = stackalloc byte[8];
         int pos = 0;
 
-        // Field 1 (HeaderVersion): tag = (1 << 3) | 0 = 0x08,
-        // value = the format version (1; the shape field is part of it).
+        // Field 1 (HeaderVersion): tag = (1 << 3) | 0 = 0x08, value = FormatVersion (1).
         data[pos++] = (byte)((PbfFieldNumbers.HeaderVersion << 3) | 0);
         data[pos++] = PbfFieldNumbers.FormatVersion;
 
-        // Field 2 (HeaderCreationTimestamp): tag = (2 << 3) | 0 = 0x10, zigzag-encoded sint64
-        data[pos++] = (byte)((PbfFieldNumbers.HeaderCreationTimestamp << 3) | 0);
-        ulong zigzag = ProtobufEncoder.ZigZagEncode(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000L);
-        while (zigzag > 0x7F)
-        {
-            data[pos++] = (byte)(zigzag | 0x80);
-            zigzag >>= 7;
-        }
-        data[pos++] = (byte)zigzag;
+        // Field 2 (HeaderCreationTimestamp) is intentionally omitted so identical inputs produce byte-identical files.
 
-        // Field 3 (HeaderShape): tag = (3 << 3) | 0 = 0x18,
-        // value = the shape code (0, 1 or 2: one byte, a varint below 128). A
-        // reader checks it first: it says whether the position column of the field columns holds node ids or occurrence
-        // numbers.
+        // Field 3 (HeaderShape): tag = (3 << 3) | 0 = 0x18, value = shape code (0, 1, or 2).
         data[pos++] = (byte)((PbfFieldNumbers.HeaderShape << 3) | 0);
         data[pos++] = (byte)ExportInfo.ShapeCode(_Content.Shape);
 
@@ -509,58 +492,63 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
             return;
         }
 
-        // The trailer is built in a pooled buffer because its 4-byte size follows the content and readers locate the
-        // trailer by reading that size backwards from the closing magic. It is written once per file, so the
-        // per-entry buffers below are not on a hot path. The block index, the field bitmap, and the block count are
-        // read
-        // from the block writer here, after the pipeline joined its thread (see _FinalizeFile), so they are complete.
+        // The trailer and reusable index-entry buffers are wrapped in try/finally so a failed stream write never
+        // leaks pooled arrays.
         PooledBuffer trailer = new(256);
-        ProtobufEncoder.WriteVarintField(ref trailer, PbfFieldNumbers.TrailerPacketCount,
-            (ulong)PacketCount);
-        ProtobufEncoder.WriteVarintField(ref trailer, PbfFieldNumbers.TrailerBlockCount, (ulong)writer.BlockCount);
-
-        // Field presence bitmap: only the prefix up to the last non-zero byte is stored, so a file whose fields all
-        // have low IDs does not carry the full 4 KiB. The bitmap is omitted when no field was ever present.
-        ReadOnlySpan<byte> globalBitmap = writer.GlobalFieldBitmap;
-        int usedBitmapLen = 0;
-        for (int i = globalBitmap.Length - 1; i >= 0; i--)
+        PooledBuffer? indexEntry = null;
+        try
         {
-            if (globalBitmap[i] != 0)
+            ProtobufEncoder.WriteVarintField(ref trailer, PbfFieldNumbers.TrailerPacketCount,
+                (ulong)PacketCount);
+            ProtobufEncoder.WriteVarintField(ref trailer, PbfFieldNumbers.TrailerBlockCount, (ulong)writer.BlockCount);
+
+            // Field presence bitmap: only the prefix up to the last non-zero byte is stored, so a file whose fields all
+            // have low IDs does not carry the full 4 KiB. The bitmap is omitted when no field was ever present.
+            ReadOnlySpan<byte> globalBitmap = writer.GlobalFieldBitmap;
+            int usedBitmapLen = 0;
+            for (int i = globalBitmap.Length - 1; i >= 0; i--)
             {
-                usedBitmapLen = i + 1;
-                break;
+                if (globalBitmap[i] != 0)
+                {
+                    usedBitmapLen = i + 1;
+                    break;
+                }
             }
-        }
-        if (usedBitmapLen > 0)
-        {
-            ProtobufEncoder.WriteLengthDelimited(ref trailer, PbfFieldNumbers.TrailerFieldBitmap,
-                globalBitmap[..usedBitmapLen]);
-        }
-
-        // Block index (optional): one entry per block with its timestamp range, so a reader can skip blocks by time
-        // without decoding them.
-        if (_IncludeTrailerIndex)
-        {
-            foreach (BlockIndexEntry entry in writer.BlockIndex)
+            if (usedBitmapLen > 0)
             {
-                PooledBuffer indexEntry = new(32);
-                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMinTimestamp, entry
-                    .MinTimestamp);
-                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMaxTimestamp, entry
-                    .MaxTimestamp);
-                ProtobufEncoder.WriteLengthDelimited(ref trailer, PbfFieldNumbers.TrailerBlockIndex, indexEntry
-                    .WrittenSpan);
-                indexEntry.Return();
+                ProtobufEncoder.WriteLengthDelimited(ref trailer, PbfFieldNumbers.TrailerFieldBitmap,
+                    globalBitmap[..usedBitmapLen]);
             }
-        }
 
-        // Write: [trailer data] + [4-byte trailer size LE] + [magic]
-        Span<byte> trailerSizeBytes = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(trailerSizeBytes, trailer.Length);
-        writer.WriteDirect(trailer.WrittenSpan);
-        trailer.Return();
-        writer.WriteDirect(trailerSizeBytes);
-        writer.WriteDirect(_Magic);
+            // Block index (optional): one entry per block with its timestamp range, so a reader can skip blocks by time
+            // without decoding them.
+            if (_IncludeTrailerIndex && writer.BlockIndex.Count > 0)
+            {
+                indexEntry = new PooledBuffer(32);
+                foreach (BlockIndexEntry entry in writer.BlockIndex)
+                {
+                    indexEntry.Reset();
+                    ProtobufEncoder.WriteSint64(
+                        ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMinTimestamp, entry.MinTimestamp);
+                    ProtobufEncoder.WriteSint64(
+                        ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMaxTimestamp, entry.MaxTimestamp);
+                    ProtobufEncoder.WriteLengthDelimited(
+                        ref trailer, PbfFieldNumbers.TrailerBlockIndex, indexEntry.WrittenSpan);
+                }
+            }
+
+            // Write: [trailer data] + [4-byte trailer size LE] + [magic]
+            Span<byte> trailerSizeBytes = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(trailerSizeBytes, trailer.Length);
+            writer.WriteDirect(trailer.WrittenSpan);
+            writer.WriteDirect(trailerSizeBytes);
+            writer.WriteDirect(_Magic);
+        }
+        finally
+        {
+            indexEntry?.Return();
+            trailer.Return();
+        }
     }
 
     #endregion
@@ -597,9 +585,9 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// first for an empty export).</summary>
     private void _FinalizeFile()
     {
-        // An export without packets still produces a valid, empty PBF file (magic, header, trailer, magic), as the
-        // exporter guide requires for file formats; this is why the start is forced here.
-        if (!_Core.Started && _Output is not null)
+        // An export without packets still produces a valid, empty PBF file (magic, header, trailer, magic) unless
+        // a fatal error (such as packet-0 StackMismatch) or pre-open cancellation occurred.
+        if (!_Core.Started && !_Core.HasError && !_Core.IsCancelled && _Output is not null)
         {
             _Start();
         }
@@ -711,15 +699,17 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// <summary>Whether blocks are LZ4-compressed.</summary>
         private bool _Compressed = true;
 
-        /// <summary>
-        /// Packets per block. Limits: see <see cref="BatchLimits"/> (range, threat, posture, who may change them);
-        /// shared with the
-        /// other batching exporters.
-        /// </summary>
+        /// <summary>Packets per block. Limits: see <see cref="BatchLimits"/>.</summary>
         private int _MaxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch;
+
+        /// <summary>Explicit packets-per-block override when <see cref="WithMaxPacketsPerBlock"/> was called.</summary>
+        private LimitValue? _ExplicitMaxPackets;
 
         /// <summary>Bytes per block. Limits: see <see cref="BatchLimits"/>.</summary>
         private long _MaxBlockSize = BatchLimits.DefaultBytesPerBatch;
+
+        /// <summary>Explicit bytes-per-block override when <see cref="WithMaxBlockSize"/> was called.</summary>
+        private LimitValue? _ExplicitMaxBytes;
 
         /// <summary>Background writer thread or inline writes.</summary>
         private ExportWriteMode _WriteMode = ExportWriteMode.Background;
@@ -826,6 +816,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         public Builder WithMaxPacketsPerBlock(int count)
         {
             _MaxPacketsPerBlock = BatchLimits.ValidatePacketsPerBatch(count, nameof(count));
+            _ExplicitMaxPackets = LimitValue.Of(_MaxPacketsPerBlock);
             return this;
         }
 
@@ -833,13 +824,15 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// Sets the maximum block size in bytes before auto-flush. The Standard format compares against the
         /// serialized size, the Columnar format against the batch's in-memory estimate. Default 16 MiB.
         /// </summary>
-        /// <param name="bytes">Bytes per block; 1 to <see cref="long.MaxValue"/>.</param>
+        /// <param name="bytes">Bytes per block; 1 to <see cref="ExporterLimits.MaxBatchSizeCeiling"/>.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1 (the message names the
-        /// range).</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="bytes"/> is outside the allowed range.
+        /// </exception>
         public Builder WithMaxBlockSize(long bytes)
         {
             _MaxBlockSize = BatchLimits.ValidateBytesPerBatch(bytes, nameof(bytes));
+            _ExplicitMaxBytes = LimitValue.Of(_MaxBlockSize);
             return this;
         }
 
@@ -993,6 +986,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
                 _IsTimestampSorted,
                 _WriteMode,
                 _Limits,
+                _ExplicitMaxPackets,
+                _ExplicitMaxBytes,
                 _CancellationToken);
         }
     }

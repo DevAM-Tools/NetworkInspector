@@ -58,7 +58,7 @@ internal sealed class BuffersLayoutTests
         List<(string Name, string Type)> columns = _Describe(connection, "packet_buffers");
 
         await Assert.That(columns.Count).IsEqualTo(3);
-        await Assert.That(columns[0]).IsEqualTo(("packet_id", "INTEGER"));
+        await Assert.That(columns[0]).IsEqualTo(("packet_id", "BIGINT"));
         await Assert.That(columns[1]).IsEqualTo(("buffer_index", "UTINYINT"));
         await Assert.That(columns[2]).IsEqualTo(("bytes", "BLOB"));
     }
@@ -99,7 +99,7 @@ internal sealed class BuffersLayoutTests
             $"read_parquet('{Path.Combine(run.Path, "packet_buffers.parquet")}')"));
 
         await Assert.That(columns.Count).IsEqualTo(3);
-        await Assert.That(columns[0]).IsEqualTo(("packet_id", "INTEGER"));
+        await Assert.That(columns[0]).IsEqualTo(("packet_id", "BIGINT"));
         await Assert.That(columns[1]).IsEqualTo(("buffer_index", "UTINYINT"));
         await Assert.That(columns[2]).IsEqualTo(("bytes", "BLOB"));
     }

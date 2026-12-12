@@ -113,6 +113,41 @@ internal sealed class IPv6AddressTests
     public async Task TryParse_AllZeros() =>
         await Assert.That(IPv6Address.TryParse("::", out IPv6Address addr) && addr == default).IsTrue();
 
+    [Test]
+    public async Task TryParseHandlesExactMaxLengthPaddedAndOverlongInputs()
+    {
+        const string MaxLiteral = "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff";
+        string paddedMax = new string(' ', 64) + MaxLiteral + new string('\t', 64);
+        string fortyChars = "0" + MaxLiteral;
+        string longNoColon = new('a', 1000);
+
+        await Assert.That(IPv6Address.TryParse(MaxLiteral, out IPv6Address maxAddr)).IsTrue();
+        await Assert.That(maxAddr).IsEqualTo(new IPv6Address(ulong.MaxValue, ulong.MaxValue));
+
+        await Assert.That(IPv6Address.TryParse(paddedMax, out IPv6Address paddedAddr)).IsTrue();
+        await Assert.That(paddedAddr).IsEqualTo(maxAddr);
+
+        await Assert.That(IPv6Address.TryParse(fortyChars, out IPv6Address overlongAddr)).IsFalse();
+        await Assert.That(overlongAddr).IsEqualTo(default(IPv6Address));
+
+        await Assert.That(IPv6Address.TryParse(longNoColon, out IPv6Address longAddr)).IsFalse();
+        await Assert.That(longAddr).IsEqualTo(default(IPv6Address));
+    }
+
+    [Test]
+    [Arguments("::", 0UL, 0UL)]
+    [Arguments("::1", 0UL, 1UL)]
+    [Arguments("2001:db8::1", 0x2001_0DB8_0000_0000UL, 1UL)]
+    [Arguments("fe80::", 0xFE80_0000_0000_0000UL, 0UL)]
+    public async Task TryParseCompressedFormsZeroExactGapWords(string input, ulong expectedHigh, ulong expectedLow)
+    {
+        bool parsed = IPv6Address.TryParse(input, out IPv6Address addr);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(addr.High).IsEqualTo(expectedHigh);
+        await Assert.That(addr.Low).IsEqualTo(expectedLow);
+    }
+
     // === FromBytes ===
 
     [Test]

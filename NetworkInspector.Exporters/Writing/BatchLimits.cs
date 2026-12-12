@@ -7,7 +7,7 @@ namespace NetworkInspector.Exporters.Writing;
 /// formats).</summary>
 internal static class BatchLimits
 {
-    // Limit: packets per batch, 1 to int.MaxValue, default 50 000; estimated bytes per batch, 1 to long.MaxValue,
+    // Limit: packets per batch, 1 to int.MaxValue, default 50 000; estimated bytes per batch, 1 B to 1 GiB,
     // default
     // 16 MiB. Threat: memory exhaustion, because a batch is held in memory until it is written and two batches exist in
     // background mode. Configurable by the library caller (builders) and the CLI user (format options batchPackets,
@@ -20,10 +20,13 @@ internal static class BatchLimits
     // memory on purpose; the builder documentation warns about it.
 
     /// <summary>Default packets per batch (secure by default: small enough for any host).</summary>
-    internal const int DefaultPacketsPerBatch = 50_000;
+    internal const int DefaultPacketsPerBatch = ExporterLimits.DefaultMaxPacketsPerBatch;
 
     /// <summary>Default estimated bytes per batch (16 MiB).</summary>
-    internal const long DefaultBytesPerBatch = 16L * 1024 * 1024;
+    internal const long DefaultBytesPerBatch = ExporterLimits.DefaultMaxBatchSize;
+
+    /// <summary>Hard upper bound for estimated bytes per batch (1 GiB).</summary>
+    internal const long MaxBytesPerBatch = ExporterLimits.MaxBatchSizeCeiling;
 
     /// <summary>Checks the packets-per-batch limit and returns it.</summary>
     /// <param name="count">Requested packets per batch.</param>
@@ -44,14 +47,14 @@ internal static class BatchLimits
     /// <summary>Checks the estimated-bytes-per-batch limit and returns it.</summary>
     /// <param name="bytes">Requested estimated bytes per batch.</param>
     /// <param name="parameterName">Name of the caller's parameter, for the exception.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1; the message names the
-    /// range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is outside 1 to 1 GiB; the message names
+    /// the range.</exception>
     internal static long ValidateBytesPerBatch(long bytes, string parameterName)
     {
-        if (bytes < 1)
+        if (bytes < 1 || bytes > MaxBytesPerBatch)
         {
             throw new ArgumentOutOfRangeException(
-                parameterName, bytes, Invariant($"Estimated bytes per batch must be between 1 and {long.MaxValue}."));
+                parameterName, bytes, Invariant($"Estimated bytes per batch must be between 1 and {MaxBytesPerBatch}."));
         }
 
         return bytes;

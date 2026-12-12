@@ -119,4 +119,40 @@ public sealed class FileBrowserCodeTests
         await Assert.That(follow.Select(static d => d.Path)).IsEquivalentTo([@"C:\", @"Z:\"], CollectionOrdering.Matching);
         await Assert.That(deny.Select(static d => d.Path)).IsEquivalentTo([@"C:\"], CollectionOrdering.Matching);
     }
+
+    [Test, Property("Card", "TEST-POPUP-FILE-BROWSER")]
+    public async Task MatchTypedFilePrefersExactMatchAndRefusesAmbiguousCaseVariants()
+    {
+        FileEntry lower = new("report.txt", Folder: false, Size: 10, Modified: null);
+        FileEntry upper = new("Report.txt", Folder: false, Size: 20, Modified: null);
+        FileEntry folder = new("Report.txt", Folder: true, Size: null, Modified: null);
+
+        // Exact match wins independently of enumeration order even under IgnoreCase.
+        FileEntry? firstOrder = FileBrowser.MatchTypedFile([lower, upper], "Report.txt",
+            StringComparison.OrdinalIgnoreCase, out bool firstAmbiguous);
+        FileEntry? reverseOrder = FileBrowser.MatchTypedFile([upper, lower], "Report.txt",
+            StringComparison.OrdinalIgnoreCase, out bool reverseAmbiguous);
+        await Assert.That(firstOrder?.Name).IsEqualTo("Report.txt");
+        await Assert.That(firstAmbiguous).IsFalse();
+        await Assert.That(reverseOrder?.Name).IsEqualTo("Report.txt");
+        await Assert.That(reverseAmbiguous).IsFalse();
+
+        // Unambiguous case-folded fallback selects the single matching file (ignoring folders).
+        FileEntry? folded = FileBrowser.MatchTypedFile([folder, lower], "REPORT.TXT",
+            StringComparison.OrdinalIgnoreCase, out bool foldedAmbiguous);
+        await Assert.That(folded?.Name).IsEqualTo("report.txt");
+        await Assert.That(foldedAmbiguous).IsFalse();
+
+        // Multiple case-folded matches with no exact match report ambiguity and select nothing.
+        FileEntry? ambiguousMatch = FileBrowser.MatchTypedFile([lower, upper], "REPORT.TXT",
+            StringComparison.OrdinalIgnoreCase, out bool isAmbiguous);
+        await Assert.That(ambiguousMatch).IsNull();
+        await Assert.That(isAmbiguous).IsTrue();
+
+        // Ordinal comparison never case-folds.
+        FileEntry? ordinalMiss = FileBrowser.MatchTypedFile([lower], "Report.txt",
+            StringComparison.Ordinal, out bool ordinalAmbiguous);
+        await Assert.That(ordinalMiss).IsNull();
+        await Assert.That(ordinalAmbiguous).IsFalse();
+    }
 }

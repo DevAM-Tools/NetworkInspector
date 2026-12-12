@@ -150,11 +150,7 @@ internal sealed class BlfObjectPayloadsValidationTests
         try
         {
             bool built = BlfObjectPayloads.TryBuildLinMessage2Payload(lin, 1, buffer);
-            byte[] payload = buffer.WrittenSpan.ToArray();
-
-            await Assert.That(built).IsTrue();
-            await Assert.That(payload[38]).IsEqualTo((byte)8);
-            await Assert.That(payload[112..120]).IsEquivalentTo(lin[8..16]);
+            await Assert.That(built).IsFalse();
         }
         finally
         {

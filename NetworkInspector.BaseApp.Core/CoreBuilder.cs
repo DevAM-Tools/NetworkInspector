@@ -323,6 +323,14 @@ public sealed class CoreBuilder
             return new CoreStartResult(null, 1, declarationProblem);
         }
 
+        // Default dashboard: validated, snapshotted into immutable storage, and frozen before touching disk.
+        if (!Widgets.TryCheckDefault(out string? defaultLayoutProblem))
+        {
+            return new CoreStartResult(null, 1, defaultLayoutProblem);
+        }
+
+        bool layoutPersistence = Widgets.IsLayoutPersistenceEnabled;
+
         // Settings folder: profiles live only under profiles/ and application settings under application/.
         SettingsStorageLayout layout = SettingsStorageLayout.Create(
             identity.SettingsFolderName,
@@ -375,6 +383,11 @@ public sealed class CoreBuilder
             foreach ((LimitDefinition definition, SettingActivation activation) in BaseAppLimits.Registrations)
             {
                 if (!pluginsEnabled && PluginLimits.All.Contains(definition))
+                {
+                    continue;
+                }
+
+                if (!layoutPersistence && ReferenceEquals(definition, BaseAppLimits.UiLayoutImportSize))
                 {
                     continue;
                 }
@@ -527,7 +540,7 @@ public sealed class CoreBuilder
         string? commandProblem = null;
         try
         {
-            BaseCommandSet.RegisterCore(Commands, services, pluginsEnabled);
+            BaseCommandSet.RegisterCore(Commands, services, pluginsEnabled, layoutPersistence);
             Commands.Add(FileCommands.List, new FileListing(Live(BaseAppLimits.UiFileListEntries), services.Paging,
                 Files, fileAccess).ListAsync, BaseCommandSet.Owner);
             Commands.Add(FileCommands.Drives, new DriveListing(Files, fileAccess).ListAsync, BaseCommandSet.Owner);
@@ -716,7 +729,7 @@ public sealed class CoreBuilder
             Pages.Hide(BasePages.PluginsId);
         }
 
-        if (!Pages.TryFreeze(out string? uiProblem) || !Widgets.TryCheckDefault(out uiProblem))
+        if (!Pages.TryFreeze(out string? uiProblem))
         {
             return await _RefuseAsync(uiProblem, jobs, log, app, profiles, gate, journal, 1).ConfigureAwait(false);
         }
@@ -724,14 +737,20 @@ public sealed class CoreBuilder
         PopupService popupService = new(UiState, Popups, Live(BaseAppLimits.UiPopupsOpen), Pages);
         popupService.Files = Files;
         popupService.FileAccess = fileAccess;
-        DashboardState dashboard = new(UiState, Widgets, Live(BaseAppLimits.UiWidgets), Live(BaseAppLimits
-            .UiLayoutImportSize));
+        Limit layoutImportLimit = layoutPersistence
+            ? Live(BaseAppLimits.UiLayoutImportSize)
+            : new LimitWriter(BaseAppLimits.UiLayoutImportSize).Limit;
+        DashboardState dashboard = new(UiState, Widgets, Live(BaseAppLimits.UiWidgets), layoutImportLimit);
         DetailsSharesState details = new(UiState);
         UiState.AttachMessages(hub);
         UiState.Freeze();
         UiStateFile uiFile = new(folder, _Options.Mode, UiState, Pages, dashboard, details, Live(BaseAppLimits
-            .UiStateFileSize), hub, Time);
-        dashboard.ScheduleSave = uiFile.ScheduleSave;
+            .UiStateFileSize), hub, Time, persistDashboard: layoutPersistence);
+        if (layoutPersistence)
+        {
+            dashboard.ScheduleSave = uiFile.ScheduleSave;
+        }
+
         details.ScheduleSave = uiFile.ScheduleSave;
         uiFile.Restore();
         Pages.Attach(hub, containment);

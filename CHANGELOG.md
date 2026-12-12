@@ -7,6 +7,156 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.27.0] — Unified exporter contracts, opt-out dashboard layout persistence, and cross-library hardening
+
+Delta since 0.26.0. Version is `0.27.0` in `Directory.Build.props`.
+
+**Unified exporter lifecycle, limits, and error contracts.** All nine exporters (`PcapngExporter`, `BlfExporter`,
+`AscExporter`, `TextExporter`, `CsvExporter`, `JsonExporter`, `PbfExporter`, `ParquetExporter`, and `DuckDbExporter`)
+now share one lifecycle and error contract: calling `OnFinish()` with zero items (without a fatal error or pre-open
+cancellation) always writes a valid empty file or dataset, `ItemSkipped` fires once for the triggering error in
+`ErrorToleranceMode.Strict` mode as well as for fatal errors and non-fatal advisories, and `ExporterLimits.All` expands
+to six trust-boundary limits registered via `ExporterLimits.Register(settings)`.
+
+**Capture, text, binary, and columnar format alignment.** PCAPNG aligns default `export.pcapngSnapLength` to `128 MiB`
+and decimal timestamp resolutions to `0..=9`; BLF and ASC align Vector CAN/CAN FD/CAN XL/LIN/Ethernet/FlexRay bounds,
+anchor clamping, channel validation, and enhanced default LIN checksums (adding `AscExporter.Builder.WithTimestampTimeZone`
+and built-in ASC `timeZone`); Text enforces `export.maxTextLength` via `LimitValue` and escapes Unicode bidi/line
+separators; PBF writes deterministic headers without wall-clock timestamps and accepts field IDs `>= 32,768` in both
+`Standard` and `Columnar` formats; and DuckDB aligns its schema with Parquet (`packet_id BIGINT`, `value_timestamp_ns`,
+ascending `catalog` ordering, and symlink-checked staging).
+
+**Opt-out dashboard layout persistence and BaseApp hardening.** Applications can disable dashboard layout persistence
+before build via `WidgetBuilder.DisableLayoutPersistence()` (or `WidgetRegistry.DisableLayoutPersistence()`), starting
+from `DefaultLayout` without reading or writing `"dashboard"` in `ui-state.json` and omitting the dashboard layout menu,
+layout transfer/reset commands, and `ui.layoutImportSize`. UI state saves are serialized and drained asynchronously on
+shutdown (`UiStateFile.CloseAsync`), default layouts are validated and frozen before disk access, and widget ID
+allocation, body buffering, access-token reads, clipboard/shell JS imports, log redaction, and file matching are hardened.
+
+**Cross-library hardening.** Added atomic `FrameInterfaceRegistry.RegisterBatch`, hardened `LiveSource` startup/disposal
+and cancellation cleanup, prevented untouched legacy built-in source defaults from shadowing live limits, fixed ASC
+date-offset detection, validated `RegexTimeout` on blank filters, isolated throwing job and license-consent observers,
+added single-pass JSON depth tracking and preflight save sizing in `NetworkInspector.Settings`, and made plugin
+cancellation asynchronous with full multi-kind commit rollback in `PluginRegistry`.
+
+### Highlights
+
+| Area | What you get | Start here |
+| --- | --- | --- |
+| Exporters contracts & limits | 6 limits in `ExporterLimits.All`, valid empty outputs, `Strict` `ItemSkipped`, `WithLimits` | [Exporters reference](docs/reference/exporters.md) |
+| Exporters agent guide | Worked examples for PCAPNG, BLF, ASC, Text, CSV, JSON, PBF, Parquet, and DuckDB | [Exporters agent guide](docs/agents/exporters.md) |
+| Opt-out dashboard layout | `WidgetBuilder.DisableLayoutPersistence()`, `CoreComposition.IsLayoutPersistenceEnabled` | [Widget requirements](spec/requirements/widget.md) |
+| Atomic interface batches | `FrameInterfaceRegistry.RegisterBatch`, `FrameInterfaceRegistration`, `LiveSource` batch start | [Frame contracts](docs/reference/core-frames-contracts.md) |
+
+### Breaking
+
+- **`TextExporter.Builder.WithMaxTextLength(int)` replaced by `WithMaxTextLength(LimitValue)`.** Pass
+  `LimitValue.Of(length)` (range `1`–`16,777,216`) or `LimitValue.Off` for unlimited output; `0` is now rejected.
+- **`PcapngExporter.Builder.WithTimestampResolution(byte)` restricts exponents to `0..=9`.** Values above `9` are now
+  rejected to prevent 64-bit tick overflow, and default `export.pcapngSnapLength` increases from `262,144` B to
+  `128 MiB` (`134,217,728` B; pass `LimitValue.Off` for IDB `snaplen = 0`).
+- **DuckDB schema aligns with Parquet (`packet_id BIGINT`, `value_timestamp_ns`).** `packet_id` changes from `INTEGER`
+  to `BIGINT` across `packets`, `packet_buffers`, `topology`, and `field_{id}`, and `Timestamp` field tables rename
+  `value` to `value_timestamp_ns`. Update SQL queries or readers expecting 32-bit `packet_id` or `field_{id}.value` on
+  timestamp columns.
+- **`ExporterLimits` constructor expands from 3 to 6 optional parameters and bounds `export.maxBatchSize` at `1 GiB`.**
+  Binary callers compiled against the 3-parameter constructor must recompile, and explicit `WithMaxBlockSize` values
+  above `1 GiB` are now rejected.
+- **Zero-item `OnFinish()` now creates a valid empty output file or dataset across all nine exporters.** Callers or
+  scripts asserting that no output file exists when zero frames or packets were written must check `WrittenCount == 0`
+  instead (fatal errors and pre-open cancellation still suppress output creation).
+- **`IErrorTolerantExporter.ItemSkipped` now fires once in `ErrorToleranceMode.Strict` mode.** Handlers expecting
+  `ItemSkipped` only in `Tolerant` mode must account for the single triggering error event in `Strict` mode, fatal
+  errors, and non-fatal advisories.
+- **Unspecified BLF LIN checksum model (`0`) now writes `enhanced` (model `1`).** Previously BLF wrote `classic`
+  (model `0`), diverging from `AscExporter`.
+- **`SemanticVersion` constructor and `StorageNames` enforce stricter validation.** `SemanticVersion(major, minor,
+  patch, preRelease)` throws `ArgumentOutOfRangeException` above `MaxTextLength` (`256`), and
+  `StorageNames.TryReadNameFile` / `DeleteNameFile` throw `ArgumentException` on separators, colons, traversal segments,
+  or control characters.
+
+### Added
+
+- **Expanded `ExporterLimits` catalog and `WithLimits` across all nine exporters.** Added `ExporterLimits.MaxTextLength`
+  (`export.maxTextLength`, default `256`), `ExporterLimits.BlfMaxContainerSize` (`export.blfMaxContainerSize`, default
+  `10 MiB`, `64 KiB`–`64 MiB`), `ExporterLimits.PcapngSnapLength` (`export.pcapngSnapLength`, default `128 MiB`,
+  `1 B`–`2,147,483,612 B`, `off` allowed), `ExporterLimits.Register(SettingsManager)`, and `WithLimits(ExporterLimits)`
+  on every exporter builder with uniform `explicit > live Limit > default` precedence.
+- **Exporter reference, agent guide, and living specifications.** Added [Exporters reference](docs/reference/exporters.md),
+  [Exporters agent guide](docs/agents/exporters.md) (indexed from [docs/agents.md](docs/agents.md)), and exporter
+  requirement and test specs (`spec/requirements/exporters*.md`, `spec/tests/exporters*.md`).
+- **ASC header time-zone support and CAN error frames.** Added `AscExporter.Builder.WithTimestampTimeZone(TimeZoneInfo)`
+  (default `TimeZoneInfo.Utc`), built-in ASC plugin `timeZone` option, and `AscWriter.WriteCanErrorFrame` for SocketCAN
+  error frames (`ErrorFrame`).
+- **Per-item flush option on `ExportOutput` and stream targets.** Added optional `flushPerItem` parameter on
+  `ExportOutput.FromStream`, `ExportOutput.FromTarget`, and `ToTarget` (enabled by default for `ExportOutput.Stdout()`).
+- **Opt-out dashboard layout persistence.** Added `WidgetBuilder.DisableLayoutPersistence()`,
+  `WidgetRegistry.DisableLayoutPersistence()`, `WidgetBuilder.IsLayoutPersistenceEnabled`,
+  `WidgetRegistry.IsLayoutPersistenceEnabled`, and `CoreComposition.IsLayoutPersistenceEnabled`. When disabled, the
+  dashboard starts from `DefaultLayout`, neither reads nor writes `"dashboard"` in `ui-state.json`, omits the dashboard
+  layout menu popover, omits `dashboard.export`/`import`/`importUndo`/`restoreKept`/`reset` and `ui.layoutImportSize`,
+  and omits the dashboard layout from the close report's saved list.
+- **Atomic frame interface batch registration (`NetworkInspector.Core`).** Added `FrameInterfaceRegistry.RegisterBatch`
+  and `FrameInterfaceRegistration` so multi-interface sources register all interfaces under one capacity check and
+  snapshot publication or leave the registry unchanged on failure.
+- **Nullable legacy BLF source overrides (`NetworkInspector.Sources`).** Added `LegacyPreloadBudget`,
+  `LegacyCacheBudget`, `LegacyMaxUncompressedContainerSize`, and `LegacyMaxDecompressionConcurrency` on
+  `BlfSourceOptions` so built-in plugin defaults do not shadow configured live limits.
+
+### Changed
+
+- **Deterministic PBF headers and large field-ID parity.** `PbfExporter` omits wall-clock creation timestamps from file
+  headers and writes field IDs `>= 32,768` normally in both `Standard` and `Columnar` layouts (omitting only those IDs
+  from the 4 KiB presence bitmaps).
+- **Built-in exporter plugin options.** Exposed `maxNestingDepth` across hierarchy packet exporters, `maxTextLength` on
+  `text`, `blfMaxContainerSize` on `blf`, and `pcapngSnapLength` on `pcapng` alongside legacy aliases without shadowing
+  live limits when untouched.
+- **Unified Vector bus bounds and anchor behavior.** `BlfExporter` and `AscExporter` validate Classic CAN (`<= 8` B),
+  CAN XL (`1..=2,048` B), and LIN (`<= 8` B), set the relative-time anchor strictly from the first valid written frame,
+  clamp earlier timestamps to `0` with one advisory, and skip invalid channel properties with `SerializationError`.
+- **Single-pass non-seekable JSON depth tracking and lazy settings enumeration.** `JsonConfigFile.TryLoadFromStream`
+  tracks nesting depth while streaming through `BoundedReadStream` so non-seekable streams report `settings.maxJsonDepth`,
+  and `SettingsManager.Load` lazily enumerates `FileSettingsStore` files to bound directory work under
+  `settings.maxGroupFiles`.
+
+### Fixed
+
+- **Exporters safety, error sanitization, and pipeline cleanup (`NetworkInspector.Exporters`, `DuckDb`).** Sanitized
+  untrusted text echoed in export errors to 32 Unicode scalar values with `U+FFFD` replacement (`ExportErrorText`),
+  escaped Unicode line/paragraph separators and bidi controls in `TextExporter`, prevented 32-bit overflow in
+  `TextExporter` byte truncation, guarded `DuckDbBulkWriter` destination/WAL/staging/parent paths against symlinks,
+  preserved `BatchWriterPipeline` lost-batch visibility with full memory barriers and aggregated disposal cleanup,
+  checked `BlfWriter` 32-bit `object_count` overflow and returned `ArrayPool` buffers on errors, aligned `Pbf`
+  `StandardBlockBuilder` nesting depth checks with `FieldTreeCursor`, and removed the redundant `PreviousFieldStore`
+  duplicate.
+- **BaseApp UI state, dashboard, auth, and HTTP buffering (`NetworkInspector.BaseApp*`).** Serialized `UiStateFile`
+  saves and awaited timer drainage in `CloseAsync()` while reading state files through a single handle without TOCTOU
+  size windows; validated and froze `DefaultLayout` before touching disk; prevented floating-point overflow on
+  `DashboardState.Resize` and `Int64` wrap-around on single/batch widget ID reservation; restored split shares on
+  `pointercancel` in `DashboardPage.razor.js` and aligned `DashboardView` divider width calculation; guarded
+  `AccessToken.TryRead` / `Matches` against concurrent rotation zeroing; fixed `ArrayPool` buffer leaks on canceled or
+  faulted HTTP body reads via `BoundedBodyBuffer`; retried failed/canceled JS module imports in `ClipboardWriter` and
+  `ShellScript`; matched typed filenames exact-first and rejected ambiguous case-folded matches in `FileBrowser`;
+  redacted log categories in `BaseLoggerProvider`; checked `_Broken` in `LogFile.Enabled`; serialized popup answers
+  before closing the popup; and wrapped `TextRegistry` languages in a read-only snapshot.
+- **Core, Sources, Filter, Jobs, Licensing, Settings, Plugins, and Values.** Fixed `SequenceStreamBuffer` offset-addition
+  overflow and validated `Enum.IsDefined(fieldType)` in `StackBuilder`; guarded `LiveSource.Start` against concurrent
+  `Dispose` via `_StateStarting` and released cancellation registrations on stop/bound/cancel; prevented untouched
+  built-in ASC/BLF/PCAPNG source defaults from overriding live limits; fixed `AscDateParser` mistaking calendar hyphens
+  for time-zone offsets; validated `FilterCompileOptions.RegexTimeout` on blank expressions and bound evaluation contexts
+  inside `try/finally`; committed unlocked FIFO job promotions before rejecting a full queue, isolated throwing
+  `JobManager.HandlerFailed` observers, and replaced the `long.MinValue` sentinel in `JobProgress` with explicit flags;
+  resolved `FileLicenseConsentStore.RootFolder` to a full path, isolated throwing `LicenseConsentGate.Opened` listeners,
+  excluded design-only `contentFiles` (`buildAction=None`, `copyToOutput=false`) in `AssetsGraph`, and rejected
+  colliding input/output paths in `CollectOptions`; preflighted serialized group and manifest sizes against
+  `settings.maxFileSize` in `SettingsManager.Save` / `SaveChanged` before mutating disk and returned read-only
+  `PathRules` filters; canceled plugin stopping and timeout tokens asynchronously (`SignalStoppingAsync` /
+  `_CancelAsync`) and rolled back partial multi-kind commits in `PluginRegistry` while snapshotting
+  `SourceRegistration.FileExtensions`; and prevented spurious intermediate `TimeSpan` overflow in `Timestamp.Add` /
+  `Subtract` via `Int128` alongside up-front length checks in `IPv6Address.TryParse`.
+
+---
+
 ## [0.26.0] — Pluggable stores, license consent gate, file picker UX, stack observers, and Sources hardening
 
 Delta since 0.25.0. Version is `0.26.0` in `Directory.Build.props`.

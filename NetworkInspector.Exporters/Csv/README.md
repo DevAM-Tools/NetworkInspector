@@ -224,7 +224,8 @@ quoted). Example: the text `=SUM(A1,A2)` is written as `"'=SUM(A1,A2)"`.
   other failure of a packet (for example an info text that throws) is `SerializationError`.
 - A flat layout skips a packet that has neither a field tree nor fields staged by this exporter's observer, with a message
   that names the cause.
-- No file is created until the first packet arrives.
+- The output is opened lazily on the first accepted packet; calling `OnFinish()` with zero packets (without a fatal error or pre-open cancellation) creates a valid empty CSV containing the configured BOM and header row.
+- Consumer note: Excel truncates cells over 32,767 characters, rounds numbers beyond 15 significant digits, and caps sheets at 1,048,576 rows; for exact 64-bit integers or large captures, prefer Parquet, DuckDB, or PBF.
 - Treat CSV output as sensitive when packet text can contain secrets.
 
 ## Links

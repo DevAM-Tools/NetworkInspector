@@ -134,8 +134,13 @@ internal static class CompactWriter
     /// written.</param>
     /// <param name="includeBuffers">
     /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted
-    /// for a packet
-    /// without additional buffers.
+    /// for a packet without additional buffers.
+    /// </param>
+    /// <param name="maxDepth">
+    /// Maximum 1-based inclusive nesting depth allowed by <see cref="ExporterLimits.NestingDepth"/>.
+    /// </param>
+    /// <param name="truncatedSubtrees">
+    /// Receives the number of field subtrees omitted due to <paramref name="maxDepth"/>.
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// The packet has no field tree (a skip packet), or a buffer inside its buffer count is missing (a broken
@@ -157,8 +162,11 @@ internal static class CompactWriter
         bool includeCustomText,
         bool includeCustomRepresentation,
         bool includeFrameBytes,
-        bool includeBuffers)
+        bool includeBuffers,
+        int maxDepth,
+        out int truncatedSubtrees)
     {
+        truncatedSubtrees = 0;
         // A skip packet has no parsed field tree to serialize: fail loudly instead of writing an empty object.
         if (!packet.HasFieldTree)
         {
@@ -235,7 +243,7 @@ internal static class CompactWriter
         {
             buffer.Write(_KeyCh);
             FieldTreeCursor tree = new(root);
-            while (tree.MoveNext())
+            while (tree.MoveNext(maxDepth))
             {
                 if (tree.Leaving)
                 {
@@ -251,7 +259,13 @@ internal static class CompactWriter
                 {
                     buffer.WriteByte((byte)',');
                 }
-                _WriteFieldCompact(tree.Node, ref buffer, state, includeCustomText, includeCustomRepresentation);
+
+                bool canDescend = tree.Depth < maxDepth;
+                if (_WriteFieldCompact(
+                    tree.Node, ref buffer, state, includeCustomText, includeCustomRepresentation, canDescend))
+                {
+                    truncatedSubtrees++;
+                }
             }
             buffer.WriteByte((byte)']');
         }
@@ -279,9 +293,13 @@ internal static class CompactWriter
     /// <param name="includeCustomText">Whether the <c>CT</c> key is written (only when the field has a text).</param>
     /// <param name="includeCustomRepresentation">Whether the <c>CR</c> key is written (only when the value has a
     /// representation).</param>
-    private static void _WriteFieldCompact(
+    /// <param name="canDescend">Whether children of this node fit within the nesting-depth ceiling.</param>
+    /// <returns>
+    /// <see langword="true"/> when this node had children that were omitted due to the depth ceiling.
+    /// </returns>
+    private static bool _WriteFieldCompact(
         Field field, ref PooledBuffer buffer, JsonExporterState state, bool includeCustomText,
-            bool includeCustomRepresentation)
+            bool includeCustomRepresentation, bool canDescend)
     {
         buffer.WriteByte((byte)'{');
 
@@ -309,16 +327,9 @@ internal static class CompactWriter
             }
         }
 
-        // Same-as-previous on the typed value and the two texts. CompareAndUpdate both compares with and overwrites the
-        // stored
-        // previous values, so it runs exactly once per field occurrence, for every field (also when nothing will be
-        // emitted), to
-        // keep "previous" equal to the last occurrence in write order. Comparing a present text builds it
-        // (LazyString.Equals
-        // compares strings); a text that is not flagged is written anyway, so the build is not extra work.
-        // A switched-off text is neither read nor compared: the value loses its representation and the text is the
-        // absent default,
-        // so the previous-value store keeps absent texts for it and no deferred text of the dissector is ever built.
+        // Same-as-previous on the typed value and the two texts via the unified PreviousFieldValueStore.
+        // A switched-off text is neither read nor compared; FieldType.None containers and absent texts never emit
+        // SameFlags bits.
         FieldValue value = field.Value;
         if (!includeCustomRepresentation)
         {
@@ -330,18 +341,16 @@ internal static class CompactWriter
             ? ref field.CustomText
             : ref _AbsentText);
 
-        // Perf: building the custom text here, through the reference, replaces the deferred object in the field by its
-        // string
-        // before the copy is taken: the previous-value store then keeps a plain string across packets instead of a
-        // deferred
-        // object with its captured state.
-        if (!customText.IsNull)
-        {
-            _ = ExportTextReader.Read(in customText);
-        }
+        string? reprText = valueCustomRepresentation.IsNull
+            ? null
+            : ExportTextReader.Read(in valueCustomRepresentation);
+        string? customTextStr = customText.IsNull
+            ? null
+            : ExportTextReader.Read(in customText);
 
+        FieldValueData data = value.Data;
         uint fieldSameFlags = state.PreviousFields.CompareAndUpdate(
-            fieldIdValue, value, valueCustomRepresentation, customText);
+            fieldIdValue, value.Type != FieldType.None, in data, reprText, customTextStr);
 
         // VA — value (only if not same as previous)
         if (value.Type != FieldType.None)
@@ -353,18 +362,18 @@ internal static class CompactWriter
             }
         }
 
-        // CR — custom representation text of the field value (materialize only when emitting)
-        if (!valueCustomRepresentation.IsNull && (fieldSameFlags & SameFlags.FieldSameCustomRepresentation) == 0)
+        // CR — custom representation text of the field value
+        if (reprText is not null && (fieldSameFlags & SameFlags.FieldSameCustomRepresentation) == 0)
         {
             buffer.Write(_FieldKeyCr);
-            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in valueCustomRepresentation));
+            JsonHelpers.WriteJsonString(ref buffer, reprText);
         }
 
         // CT — custom text
-        if (!customText.IsNull && (fieldSameFlags & SameFlags.FieldSameCustomText) == 0)
+        if (customTextStr is not null && (fieldSameFlags & SameFlags.FieldSameCustomText) == 0)
         {
             buffer.Write(_FieldKeyCt);
-            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in customText));
+            JsonHelpers.WriteJsonString(ref buffer, customTextStr);
         }
 
         // SF — field same flags
@@ -374,12 +383,19 @@ internal static class CompactWriter
             JsonHelpers.WriteU64(ref buffer, fieldSameFlags);
         }
 
-        // CH — children; materialize: true so nested lazy fields are exported.
+        // CH — children; materialize: true so nested lazy fields are exported within the depth ceiling.
         if (field.HasChildren(materialize: true))
         {
-            buffer.Write(_FieldKeyCh);
+            if (canDescend)
+            {
+                buffer.Write(_FieldKeyCh);
+                return false;
+            }
+
+            return true;
         }
 
+        return false;
     }
 
     #endregion

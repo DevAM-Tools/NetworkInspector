@@ -133,6 +133,12 @@ public sealed class Filter : IFilter
 
         if (string.IsNullOrWhiteSpace(expression))
         {
+            if (options?.RegexTimeout is TimeSpan timeout
+                && !FilterBinder.TryValidateRegexTimeout(timeout, out FilterError? timeoutError))
+            {
+                return timeoutError;
+            }
+
             return AlwaysMatch;
         }
 
@@ -175,6 +181,12 @@ public sealed class Filter : IFilter
 
         if (string.IsNullOrWhiteSpace(expression))
         {
+            if (options.Compile?.RegexTimeout is TimeSpan timeout
+                && !FilterBinder.TryValidateRegexTimeout(timeout, out FilterError? timeoutError))
+            {
+                return timeoutError;
+            }
+
             return FilterObserver.AlwaysMatch;
         }
 
@@ -260,6 +272,13 @@ public sealed class Filter : IFilter
 
         if (string.IsNullOrWhiteSpace(expression))
         {
+            if (options?.RegexTimeout is TimeSpan timeout
+                && !FilterBinder.TryValidateRegexTimeout(timeout, out FilterError? timeoutError))
+            {
+                failure = timeoutError;
+                return false;
+            }
+
             failure = null;
             return true;
         }
@@ -460,12 +479,12 @@ public sealed class Filter : IFilter
         }
 
         // Evaluate. The eval context is reused for every packet (no per-packet allocation); the outer finally always
-        // unbinds it so a finished evaluation does not pin the packet.
+        // unbinds it even if Bind throws while reading a custom index's Stack property.
         FilterEvalContext context = _Context!;
         bool result;
-        context.Bind(packet, index);
         try
         {
+            context.Bind(packet, index);
             try
             {
                 result = _Compiled!.Root(context);

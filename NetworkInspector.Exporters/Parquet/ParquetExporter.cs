@@ -15,8 +15,7 @@ namespace NetworkInspector.Exporters.Parquet;
 /// <para>
 /// Shares the <see cref="ColumnarPacketBatch"/> accumulator with the PBF columnar format and
 /// the DuckDB exporter, so <see cref="ExportContent"/> is configured identically across
-/// all three columnar formats. <c>packet_id</c> columns use Core <see cref="PacketId"/> width
-/// (<see cref="int"/> / Parquet INT32).
+/// all three columnar formats. <c>packet_id</c> columns use 64-bit Parquet <c>INT64</c>.
 /// </para>
 /// <para>
 /// <b>Memory model:</b> packets are accumulated column-wise in a <see cref="ColumnarPacketBatch"/> and handed to the
@@ -74,9 +73,9 @@ namespace NetworkInspector.Exporters.Parquet;
 /// after <see cref="OnFinish"/> are silently ignored.
 /// </para>
 /// <para>
-/// <b>Empty export:</b> If no packets are ever added, no directory or files are created —
-/// matching the lazy-initialisation behaviour of the other exporters (see <c>EXPORTER_GUIDE.md</c>
-/// §7.2/§7.5).
+/// <b>Empty export:</b> Calling <see cref="OnFinish"/> with zero packets (and no fatal error or pre-open cancellation)
+/// writes <c>export_info.parquet</c> and a valid 0-row <c>packets.parquet</c> (plus seeded <c>catalog.parquet</c> and
+/// <c>protocols.parquet</c> when known).
 /// </para>
 /// <para>
 /// <b>Compression:</b> <see cref="Builder.WithCompression"/> chooses the codec (<see cref="ParquetCompression"/>) and
@@ -173,8 +172,10 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
     /// <param name="compressionMethod">The Parquet.Net codec of every file; validated by the builder.</param>
     /// <param name="compressionLevel">The compression level of every file; validated by the builder.</param>
     /// <param name="writeMode">Whether full batches are written on a writer thread or inline.</param>
-    /// <param name="cancellationToken">Cooperative cancellation.</param>
     /// <param name="limits">Optional live limits.</param>
+    /// <param name="explicitMaxPackets">Explicit packet-count override, or <see langword="null"/>.</param>
+    /// <param name="explicitMaxBytes">Explicit byte-size override, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cooperative cancellation.</param>
     private ParquetExporter(
         IExportTarget target,
         string uiName,
@@ -188,6 +189,8 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         CompressionLevel compressionLevel,
         ExportWriteMode writeMode,
         ExporterLimits? limits,
+        LimitValue? explicitMaxPackets,
+        LimitValue? explicitMaxBytes,
         CancellationToken cancellationToken)
     {
         _Target = target;
@@ -203,7 +206,9 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         _Pipeline = new BatchWriterPipeline<ColumnarPacketBatch>(
             "Parquet",
             writeMode,
-            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits),
+            () => new ColumnarPacketBatch(
+                content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits,
+                explicitMaxPackets, explicitMaxBytes),
             this);
 
         // The observer stages the first packet before the first OnPacket, so for the flat shapes the first batch is
@@ -418,19 +423,15 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
             return;
         }
 
-        if (!_Core.Started)
+        if (!_Core.Started && (_Core.HasError || _Core.IsCancelled))
         {
-            // No packets were ever added — leave no directory/files on disk (§7.5). The pipeline holds nothing yet
-            // (batches
-            // and thread are created lazily), disposing it only marks it completed.
             _Pipeline.Dispose();
             return;
         }
 
         // Shared finish sequence: final write and footers, then the pipeline (thread, batches) and the sink are
-        // released even
-        // when a step fails. The pipeline goes first: the sink must not be disposed while the writer thread may still
-        // use it.
+        // released even when a step fails. The pipeline goes first: the sink must not be disposed while the writer
+        // thread may still use it.
         ExporterFinish.Run(
             "Parquet",
             _FinalizeFiles,
@@ -439,10 +440,25 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
             new ExporterReleaseStep("sink disposal", _DisposeSink));
     }
 
+    /// <summary>Opens the sink for an empty 0-packet export.</summary>
+    private void _StartEmpty()
+    {
+        _Core.MarkStarted();
+        IReadOnlyList<ProtocolCatalogEntry> protocols = _Content.Fields?.Stack is Stack stack
+            ? ProtocolCatalogEntry.FromStack(stack)
+            : [];
+        _Sink = new ParquetBatchSink(_Target, _Content, protocols, _CompressionMethod, _CompressionLevel);
+    }
+
     /// <summary>Writes the last batch, accounts the lost ones, and completes the sink (writes the catalog and closes
     /// the row groups).</summary>
     private void _FinalizeFiles()
     {
+        if (!_Core.Started)
+        {
+            _StartEmpty();
+        }
+
         if (!_Pipeline.IsCompleted)
         {
             // Fields staged for a packet that was never committed (the filter rejected it) must not reach the last
@@ -504,6 +520,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         /// <summary>Cooperative cancellation; <see cref="CancellationToken.None"/> by default.</summary>
         private CancellationToken _CancellationToken;
 
+        /// <summary>Live exporter limits bound via <see cref="WithLimits"/>.</summary>
         private ExporterLimits? _Limits;
 
         /// <summary>Binds live settings to the batch flush and applicable nesting checks.</summary>
@@ -524,8 +541,14 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         /// <summary>Packets per batch before a flush; validated by <see cref="BatchLimits"/>.</summary>
         private int _MaxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch;
 
+        /// <summary>Explicit packet-count override when <see cref="WithMaxPacketsPerBlock"/> was called.</summary>
+        private LimitValue? _ExplicitMaxPackets;
+
         /// <summary>Estimated bytes per batch before a flush; validated by <see cref="BatchLimits"/>.</summary>
         private long _MaxBlockSize = BatchLimits.DefaultBytesPerBatch;
+
+        /// <summary>Explicit byte-size override when <see cref="WithMaxBlockSize"/> was called.</summary>
+        private LimitValue? _ExplicitMaxBytes;
 
         /// <summary>Whether full batches are written on a writer thread (default) or inside the completing
         /// call.</summary>
@@ -684,6 +707,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         public Builder WithMaxPacketsPerBlock(int count)
         {
             _MaxPacketsPerBlock = BatchLimits.ValidatePacketsPerBatch(count, nameof(count));
+            _ExplicitMaxPackets = LimitValue.Of(_MaxPacketsPerBlock);
             return this;
         }
 
@@ -691,13 +715,17 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         /// Sets the maximum estimated batch size (bytes) before an automatic flush. The size is the batch's in-memory
         /// estimate, so the real peak memory can be higher.
         /// </summary>
-        /// <param name="bytes">Estimated bytes per row group; 1 to <see cref="long.MaxValue"/>.</param>
+        /// <param name="bytes">
+        /// Estimated bytes per row group; 1 to <see cref="ExporterLimits.MaxBatchSizeCeiling"/>.
+        /// </param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1 (the message names the
-        /// range).</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="bytes"/> is outside the allowed range.
+        /// </exception>
         public Builder WithMaxBlockSize(long bytes)
         {
             _MaxBlockSize = BatchLimits.ValidateBytesPerBatch(bytes, nameof(bytes));
+            _ExplicitMaxBytes = LimitValue.Of(_MaxBlockSize);
             return this;
         }
 
@@ -813,6 +841,8 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
                 _CompressionLevel,
                 _WriteMode,
                 _Limits,
+                _ExplicitMaxPackets,
+                _ExplicitMaxBytes,
                 _CancellationToken);
         }
     }

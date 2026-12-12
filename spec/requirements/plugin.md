@@ -47,13 +47,15 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Plugins.Loader/PluginIdentityRules.cs`](../../NetworkInspector.Plugins.Loader/PluginIdentityRules.cs) `PluginIdentityRules.TryValidate`
 - **REQ-PLUGIN-HOST-VERSION** — The system shall require every plugin to carry a semantic version (SemVer 2.0, taken
-    from its assembly's informational version without the build suffix) and let a plugin declare the host versions it
+    from its assembly's informational version without the build suffix, with `SemanticVersion` enforcing the canonical 256-character
+    maximum length on both parsing and direct construction so every constructed version round-trips through parsing) and let a plugin declare the host versions it
     needs (a minimum, optionally an exclusive maximum); the check against the application's own semantic version shall
     use metadata only; a plugin whose version is not semantic or whose host requirement is not met shall be listed
     `skipped` naming both versions, and its assembly shall not be loaded.
   - **Done when:** A host of version 1.4.0 scans a plugin that needs 2.0.0 or newer and a plugin with the version `1.0`;
     the first is `skipped: needs Sample Application 2.0.0 or newer, this is 1.4.0`, the second `skipped: version '1.0'
-    is not a semantic version`, and neither assembly is loaded.
+    is not a semantic version`, neither assembly is loaded, and constructing a `SemanticVersion` whose canonical text exceeds
+    256 characters throws `ArgumentException`.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Plugins.Loader/Scanning/PluginSelection.cs`](../../NetworkInspector.Plugins.Loader/Scanning/PluginSelection.cs) `PluginSelection.Apply`, [`NetworkInspector.Plugins.Loader/Scanning/HostRequirement.cs`](../../NetworkInspector.Plugins.Loader/Scanning/HostRequirement.cs) `HostRequirement.Fits`
@@ -113,10 +115,11 @@ its plugin kinds; the plugin system finds, checks, loads, and runs plugins of th
     or commit shall publish nothing (all or nothing); a plugin that fails later, in start or in a contribution call,
     shall have its contributions disabled with the reason while its settings stay editable; either way it is listed
     `failed` with a one-line reason without stack trace and all other plugins keep working; construction, configure,
-    start, and stop shall be bounded by limits.
+    start, and stop shall be bounded by limits, and signalling a plugin's `Stopping` token during shutdown shall run
+    asynchronously without letting synchronous plugin cancellation callbacks block the supervisor past the stop limit.
   - **Done when:** The test plugins for each failure mode load next to a healthy plugin; each failing one is `failed`
     with its reason, none of its contributions exists, and the healthy plugin's page works; a hanging start ends at the
-    start limit.
+    start limit, and a blocking `Stopping` callback does not delay stop past the stop limit.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.Plugins.Loader/PluginLoader.cs`](../../NetworkInspector.Plugins.Loader/PluginLoader.cs) `PluginLoader.LoadAsync`, [`NetworkInspector.Plugins.Loader/Calls/PluginCalls.cs`](../../NetworkInspector.Plugins.Loader/Calls/PluginCalls.cs) `PluginCalls.RunAsync`

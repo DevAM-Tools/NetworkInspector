@@ -196,7 +196,8 @@ public sealed class FileLicenseConsentStore : ILicenseConsentStore
     /// <summary>Maximum atomic replacement attempts when another process transiently locks the target marker.</summary>
     private const int _MaxReplaceAttempts = 6;
 
-    /// <summary>Creates a filesystem store rooted at <paramref name="rootFolder"/>.</summary>
+    /// <summary>Creates a filesystem store rooted at <paramref name="rootFolder"/>. Relative paths are resolved
+    /// against the construction-time working directory so later directory changes cannot shift marker I/O.</summary>
     /// <param name="rootFolder">The folder that holds <c>accepted-{hash}.txt</c> files.</param>
     /// <exception cref="ArgumentNullException"><paramref name="rootFolder"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="rootFolder"/> is empty or whitespace.</exception>
@@ -208,7 +209,7 @@ public sealed class FileLicenseConsentStore : ILicenseConsentStore
             throw new ArgumentException("The consent folder path must not be empty.", nameof(rootFolder));
         }
 
-        RootFolder = rootFolder;
+        RootFolder = Path.GetFullPath(rootFolder);
     }
 
     /// <summary>The marker folder path.</summary>
@@ -730,7 +731,7 @@ public sealed class LicenseConsentGate
 
         if (openedNow)
         {
-            Opened?.Invoke(this, EventArgs.Empty);
+            _RaiseOpened();
         }
 
         return transitioned;
@@ -824,12 +825,36 @@ public sealed class LicenseConsentGate
 
         if (openedNow)
         {
-            Opened?.Invoke(this, EventArgs.Empty);
+            _RaiseOpened();
         }
 
         outcome = new LicenseConsentOutcome(expectedHash, finalState, finalProblem, openedNow);
         failure = null;
         return true;
+    }
+
+    /// <summary>Notifies every <see cref="Opened"/> subscriber outside internal locks, isolating per-observer
+    /// exceptions so committed consent transitions never skip remaining listeners or abort the caller.</summary>
+    private void _RaiseOpened()
+    {
+        EventHandler? handlers = Opened;
+        if (handlers is null)
+        {
+            return;
+        }
+
+        foreach (EventHandler listener in Delegate.EnumerateInvocationList(handlers))
+        {
+            try
+            {
+                listener(this, EventArgs.Empty);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Diagnostic channel: keep the committed state intact while reporting the observer failure.
+                Trace.TraceError("License consent observer failed ({0}).", ex.GetType().Name);
+            }
+        }
     }
 }
 

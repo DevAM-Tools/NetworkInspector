@@ -293,6 +293,117 @@ public sealed class FrameInterfaceRegistry
     }
 
     /// <summary>
+    /// Atomically registers a batch of frame interfaces belonging to one registered frame source under a single
+    /// capacity check and snapshot publication. Either every interface in the batch is published together or none are.
+    /// </summary>
+    /// <param name="sourceId">The frame source that owns every interface in <paramref name="interfaces"/>.</param>
+    /// <param name="interfaces">The interface metadata entries to register in order.</param>
+    /// <returns>The assigned <see cref="FrameInterfaceId"/> values in matching order.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="interfaces"/> or any entry's <c>UiName</c> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="sourceId"/> is invalid or unregistered, or any entry has
+    /// an invalid name or description.</exception>
+    /// <exception cref="InvalidOperationException">Adding the full batch would exceed
+    /// <see cref="ArrayIndexIdRange.MaxValue"/> + 1 or the live <c>frames.maxInterfaces</c> limit.</exception>
+    public FrameInterfaceId[] RegisterBatch(
+        FrameSourceId sourceId,
+        IReadOnlyList<FrameInterfaceRegistration> interfaces)
+    {
+        ArgumentNullException.ThrowIfNull(interfaces);
+
+        // Validate every entry and the owning source before attempting publication so failures leave the registry
+        // completely unchanged.
+        for (int i = 0; i < interfaces.Count; i++)
+        {
+            FrameInterfaceRegistration item = interfaces[i];
+            ArgumentNullException.ThrowIfNull(item.UiName, nameof(interfaces));
+            if (!NameValidation.IsValidInterfaceName(item.UiName))
+            {
+                throw new ArgumentException(
+                    "Interface UI name must be non-empty and must not contain control characters.",
+                    nameof(interfaces));
+            }
+
+            if (item.Description is not null && !NameValidation.IsValidDescription(item.Description))
+            {
+                throw new ArgumentException(
+                    "Interface description must not contain control characters other than line breaks.",
+                    nameof(interfaces));
+            }
+        }
+
+        if (!sourceId.IsValid)
+        {
+            throw new ArgumentException(
+                "A valid FrameSourceId is required. Register a source first via RegisterSource().",
+                nameof(sourceId));
+        }
+
+        if ((uint)sourceId.Value >= (uint)Volatile.Read(ref _Sources).Count)
+        {
+            throw new ArgumentException(
+                Invariant($"Frame source ID {sourceId.Value} is not registered."), nameof(sourceId));
+        }
+
+        if (interfaces.Count == 0)
+        {
+            return [];
+        }
+
+        while (true)
+        {
+            Snapshot<FrameInterfaceInfo> current = Volatile.Read(ref _Interfaces);
+            int count = current.Count;
+            long targetCount = (long)count + interfaces.Count;
+
+            if (targetCount > (long)ArrayIndexIdRange.MaxValue + 1L)
+            {
+                throw new InvalidOperationException(
+                    Invariant($"Maximum frame interface count exceeded (valid range 0..{ArrayIndexIdRange.MaxValue.ToString(CultureInfo.InvariantCulture)})."));
+            }
+
+            LimitValue effective = Volatile.Read(ref _InterfaceLimit).Value;
+            if (targetCount > effective.Ceiling)
+            {
+                throw new InvalidOperationException(CoreLimits.MaxInterfaces.HitMessage(
+                    Invariant($"Maximum frame interface count exceeded: adding {interfaces.Count} interfaces to {count} exceeds the limit"),
+                    effective));
+            }
+
+            // Build a private array containing the existing snapshot plus the full batch so a failed CAS never
+            // exposes a partial subset of entries to concurrent readers.
+            int nextLength = current.Items.Length;
+            while (nextLength < (int)targetCount)
+            {
+                nextLength = NextTableCapacity(nextLength);
+            }
+
+            FrameInterfaceInfo[] grown = new FrameInterfaceInfo[nextLength];
+            current.Items.AsSpan(0, count).CopyTo(grown);
+            FrameInterfaceId[] assigned = new FrameInterfaceId[interfaces.Count];
+            for (int i = 0; i < interfaces.Count; i++)
+            {
+                FrameInterfaceRegistration item = interfaces[i];
+                FrameInterfaceId id = new(count + i);
+                assigned[i] = id;
+                grown[count + i] = new FrameInterfaceInfo(
+                    id,
+                    sourceId,
+                    item.UiName,
+                    item.Description,
+                    item.LinkType,
+                    item.Properties);
+            }
+
+            Snapshot<FrameInterfaceInfo> next = new(grown, (int)targetCount);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _Interfaces, next, current), current))
+            {
+                return assigned;
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets frame interface info by identifier. Wait-free O(1) lookup.
     /// </summary>
     /// <param name="id">The interface identifier to look up.</param>
@@ -445,3 +556,14 @@ public sealed class FrameInterfaceRegistry
 
     #endregion
 }
+
+/// <summary>Metadata for one interface entry submitted to <see cref="FrameInterfaceRegistry.RegisterBatch"/>.</summary>
+/// <param name="UiName">Human-readable interface name (e.g., "eth0").</param>
+/// <param name="Description">Optional description text.</param>
+/// <param name="LinkType">Optional link-layer header type.</param>
+/// <param name="Properties">Optional source-specific metadata.</param>
+public readonly record struct FrameInterfaceRegistration(
+    string UiName,
+    string? Description = null,
+    LinkType? LinkType = null,
+    IReadOnlyDictionary<string, object>? Properties = null);

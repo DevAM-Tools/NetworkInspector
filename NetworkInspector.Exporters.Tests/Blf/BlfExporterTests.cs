@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters.Tests.Blf;
@@ -767,7 +767,7 @@ internal sealed class BlfExporterTests
         await Assert.That(exporter.FrameCount).IsEqualTo(0);
         await Assert.That(exporter.SkippedCount).IsEqualTo(1);
         await Assert.That(events.Count).IsEqualTo(1);
-        await Assert.That(events[0].Kind).IsEqualTo(ExportErrorKind.MalformedData);
+        await Assert.That(events[0].Kind).IsEqualTo(ExportErrorKind.SerializationError);
         await Assert.That(events[0].Message).Contains(Invariant($"channel {channel} is above 255"));
     }
 

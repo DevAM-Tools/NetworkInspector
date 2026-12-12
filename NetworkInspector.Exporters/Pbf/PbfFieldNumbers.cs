@@ -154,23 +154,17 @@ internal static class PbfFieldNumbers
     // === File structure ===
     /// <summary>File header version.</summary>
     internal const int HeaderVersion = 1;
-    /// <summary>File header creation timestamp.</summary>
+    /// <summary>Reserved/omitted header field number (no wall-clock timestamp is written).</summary>
     internal const int HeaderCreationTimestamp = 2;
     /// <summary>
-    /// File header: export shape (varint; 0 = hierarchy, 1 = selected fields, 2 = all fields). Absent in the files of
-    /// 0.19.0, which are
-    /// always hierarchy. In the flat shapes the per-column position column (<see cref="ColumnNodeIds"/>) carries
+    /// File header: export shape (varint; 0 = hierarchy, 1 = selected fields, 2 = all fields). When absent, the shape
+    /// defaults to hierarchy. In the flat shapes the per-column position column (<see cref="ColumnNodeIds"/>) carries
     /// occurrence numbers.
     /// </summary>
     internal const int HeaderShape = 3;
     /// <summary>
-    /// Format version written by this exporter. It is deliberately not raised for the shape code, the occurrence
-    /// column, the
-    /// presence-encoded texts, and the integer addresses, although a reader written for the files of 0.19.0 cannot read
-    /// them:
-    /// the owner decided that the number stays 1. A reader reads <see cref="HeaderShape"/> from the header before the
-    /// first
-    /// block, and a missing shape is the hierarchy shape.
+    /// Format version written by this exporter (always 1). A reader inspects <see cref="HeaderShape"/> before the first
+    /// block, treating a missing shape as hierarchy.
     /// </summary>
     internal const int FormatVersion = 1;
     /// <summary>Trailer total packet count.</summary>

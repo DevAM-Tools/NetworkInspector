@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters.Json;
@@ -30,7 +30,7 @@ internal sealed class JsonExporterState
     }
 
     /// <summary>Stores previous field values for same-as-previous detection.</summary>
-    internal PreviousFieldStore PreviousFields
+    internal PreviousFieldValueStore PreviousFields
     {
         get;
     }
@@ -51,7 +51,7 @@ internal sealed class JsonExporterState
     internal JsonExporterState(int fieldCount)
     {
         FieldSeen = new FieldBitmask(fieldCount);
-        PreviousFields = new PreviousFieldStore(fieldCount);
+        PreviousFields = new PreviousFieldValueStore(fieldCount);
     }
 
     #endregion

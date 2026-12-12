@@ -141,7 +141,22 @@ public sealed class PluginContext : IPluginContext, IDisposable
 
         _ApplicationManager.SettingsApplied -= _OnSettingsApplied;
         _ProfileManager.SettingsApplied -= _OnSettingsApplied;
-        _StoppingSource.Dispose();
+
+        // Wait for any in-flight asynchronous Stopping notification to finish before disposing the backing source.
+        Task? pendingCancel = Volatile.Read(ref _StoppingNotification);
+        if (pendingCancel is null || pendingCancel.IsCompleted)
+        {
+            _StoppingSource.Dispose();
+        }
+        else
+        {
+            _ = pendingCancel.ContinueWith(
+                static (_, state) => ((CancellationTokenSource)state!).Dispose(),
+                _StoppingSource,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
     }
 
     #endregion
@@ -224,12 +239,16 @@ public sealed class PluginContext : IPluginContext, IDisposable
 
     #region Stopping signal
 
+    /// <summary>Asynchronous cancellation task from <see cref="SignalStopping"/> so disposal waits for running
+    /// callbacks before disposing <see cref="_StoppingSource"/>.</summary>
+    private Task? _StoppingNotification;
+
     /// <summary>
-    /// Cancels <see cref="Stopping"/>; idempotent and a no-op after <see cref="Dispose"/>. A callback of the plugin
-    /// that throws
-    /// becomes one error entry in the plugin's log and never an exception for the caller; when the log fails too, the
-    /// entry is
-    /// lost and the call still returns normally.
+    /// Cancels <see cref="Stopping"/> synchronously for direct callers; idempotent and a no-op after
+    /// <see cref="Dispose"/>. A callback of the plugin that throws becomes one error entry in the plugin's log and
+    /// never an exception for the caller; when the log fails too, the entry is lost and the call still returns
+    /// normally. For bounded supervisor shutdown without blocking on slow callbacks, use
+    /// <see cref="SignalStoppingAsync"/>.
     /// </summary>
     public void SignalStopping()
     {
@@ -249,15 +268,51 @@ public sealed class PluginContext : IPluginContext, IDisposable
         }
         catch (AggregateException ex)
         {
-            // Plugin code: callbacks registered on Stopping run inside Cancel, which runs all of them and then throws
-            // the failures
-            // together. One failing callback must not stop the shutdown of the other plugins. Each failure gets its own
-            // log
-            // entry in the log of this plugin, so the author can see which callback failed.
             foreach (Exception inner in ex.InnerExceptions)
             {
                 _TryLogError("A Stopping callback failed: " + PluginFailures.Describe(inner), inner);
             }
+        }
+    }
+
+    /// <summary>
+    /// Initiates asynchronous cancellation of <see cref="Stopping"/> so slow plugin callbacks run off the supervisor
+    /// thread and never delay shutting down later plugins. Idempotent and a no-op after <see cref="Dispose"/>.
+    /// </summary>
+    /// <returns>A task representing the asynchronous callback notification (with faults already logged).</returns>
+    internal Task SignalStoppingAsync()
+    {
+        if (Volatile.Read(ref _Disposed) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            Task notification = _StoppingSource.CancelAsync();
+            Task observed = notification.ContinueWith(
+                task =>
+                {
+                    AggregateException? aggregate = task.Exception;
+                    if (aggregate is null)
+                    {
+                        return;
+                    }
+
+                    foreach (Exception inner in aggregate.Flatten().InnerExceptions)
+                    {
+                        _TryLogError("A Stopping callback failed: " + PluginFailures.Describe(inner), inner);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            _ = Interlocked.CompareExchange(ref _StoppingNotification, observed, null);
+            return observed;
+        }
+        catch (ObjectDisposedException)
+        {
+            return Task.CompletedTask;
         }
     }
 

@@ -364,22 +364,39 @@ internal sealed class JobParityTests
         }, out JobHandle? active, out _);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        _ = jobs.TryStart(_Request("Queued"), static _ => ValueTask.CompletedTask, out JobHandle? queued, out _);
+        TaskCompletionSource queuedEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource queuedRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = jobs.TryStart(_Request("Queued"), async ctx =>
+        {
+            _ = ctx;
+            _ = queuedEntered.TrySetResult();
+            await queuedRelease.Task.ConfigureAwait(false);
+        }, out JobHandle? queued, out _);
 
-        // Raise maxActive to 2 and lower maxQueued to 0 before starting a 3rd job: admission fails without committing
-        // promotions, so the hit sentence must report the actual committed counts (1 queued, 1 active).
+        // Raise maxActive to 2 and lower maxQueued to 0 before starting a 3rd job: the queued job is promoted into
+        // the newly opened slot before the 3rd job is refused, so the hit sentence reports 0 queued and 2 active,
+        // and the promoted job starts even while the first job is still held.
         _ = maxActive.TrySet(LimitValue.Of(2), out _);
         _ = maxQueued.TrySet(LimitValue.Of(0), out _);
 
         bool refused = !jobs.TryStart(_Request("Refused"), static _ => ValueTask.CompletedTask, out _,
             out JobFailure? failure);
 
+        await queuedEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         _ = release.TrySetResult();
+        _ = queuedRelease.TrySetResult();
         await Task.WhenAll(active!.Completion, queued!.Completion).WaitAsync(TimeSpan.FromSeconds(10));
 
         await Assert.That(refused).IsTrue();
         await Assert.That(failure?.Code).IsEqualTo(JobFailureCode.LimitExceeded);
-        await Assert.That(failure!.Value.Message).Contains("already holds 1 job while 1 active job is running");
+        await Assert.That(failure!.Value.Message).Contains("already holds 0 jobs while 2 active jobs are running");
+
+        // Refused request consumed no JobId; the next accepted start receives id 3.
+        _ = maxQueued.TrySet(LimitValue.Of(1), out _);
+        await Assert.That(jobs.TryStart(_Request("AfterRefusal"), static _ => ValueTask.CompletedTask,
+            out JobHandle? next, out _)).IsTrue();
+        await next!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+        await Assert.That(next.Id.Value).IsEqualTo(3L);
     }
 
     [Test]

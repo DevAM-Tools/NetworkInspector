@@ -7,7 +7,7 @@
 - **Proves:** REQ-SOURCES-ASC-HEADER
 - **Class:** boundary
 - **Layer:** unit
-- **Content:** Parse ASC captures starting with UTF-8 BOM (`EF BB BF`), tab-delimited `base dec\ttimestamps relative`, English 12h AM/PM and 24h dates, German `"Mär"`/`"Mrz"`/`"Die"`/`"Don"` dates in both UTF-8 and Latin-1, explicit-offset ISO dates (asserting identical UTC nanoseconds regardless of host `TimeZoneInfo.Local`), `// <time> previous log file:` seeds, `Begin Triggerblock [date]`, and a header-only file (`MalformedHeader`, `ErrorCount == 1`, `SkippedFrameCount == 0`).
+- **Content:** Parse ASC captures starting with UTF-8 BOM (`EF BB BF`), tab-delimited `base dec\ttimestamps relative`, English 12h AM/PM and 24h dates, German `"Mär"`/`"Mrz"`/`"Die"`/`"Don"` dates in both UTF-8 and Latin-1, offset-less ISO dates with and without fractional seconds (asserting date hyphens in `YYYY-MM-DD` are not misclassified as timezone offsets so caller `TimeZoneInfo` is applied), explicit-offset ISO dates (`Z`/`±HH:MM` after time `:`, asserting identical UTC nanoseconds regardless of host `TimeZoneInfo.Local`), `// <time> previous log file:` seeds, `Begin Triggerblock [date]`, and a header-only file (`MalformedHeader`, `ErrorCount == 1`, `SkippedFrameCount == 0`).
 - **State:** active · **Status:** ✅
 
 ### TEST-SOURCES-ASC-TIME

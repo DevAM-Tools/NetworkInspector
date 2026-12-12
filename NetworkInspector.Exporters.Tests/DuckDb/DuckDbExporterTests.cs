@@ -77,19 +77,23 @@ internal sealed class DuckDbExporterTests
     /// <summary>An exporter that is finished before it received a packet creates no database file.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
-    public async Task EmptyExportCreatesNoFile()
+    public async Task EmptyExportCreatesValidEmptyDatabase()
     {
         using TestDir dir = new("duckdb_empty");
         string outputPath = Path.Combine(dir.DirectoryPath, "capture.duckdb");
 
-        using DuckDbExporter exporter =
+        using (DuckDbExporter exporter =
             DuckDbExporter.CreateBuilder()
                 .ToFile(outputPath)
-                .Build();
+                .Build())
+        {
+            exporter.OnFinish();
+        }
 
-        exporter.OnFinish();
-
-        await Assert.That(File.Exists(outputPath)).IsFalse();
+        await Assert.That(File.Exists(outputPath)).IsTrue();
+        using DuckDBConnection connection = new(Invariant($"Data Source={outputPath}"));
+        connection.Open();
+        await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(0L);
     }
 
     /// <summary>An export creates the packets table with one row per packet and a catalog that has rows.</summary>
@@ -326,7 +330,7 @@ internal sealed class DuckDbExporterTests
         using TestDir dir = new("duckdb_limits");
         DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder().ToFile(dir.FilePath("limits.duckdb"))
             .WithMaxPacketsPerBlock(1).WithMaxPacketsPerBlock(int.MaxValue);
-        builder = builder.WithMaxBlockSize(1).WithMaxBlockSize(long.MaxValue);
+        builder = builder.WithMaxBlockSize(1).WithMaxBlockSize(ExporterLimits.MaxBatchSizeCeiling);
 
         // Both limits at their ends are accepted and the exporter builds.
         await Assert.That(() => builder.Build().Dispose()).ThrowsNothing();
@@ -454,18 +458,24 @@ internal sealed class DuckDbExporterTests
     /// one either.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
-    public async Task APacketAfterAnEmptyFinishCreatesNoDatabase()
+    public async Task APacketAfterAnEmptyFinishWritesNoRows()
     {
         using TestDir dir = new("duckdb_late_empty");
         string outputPath = dir.FilePath("capture.duckdb");
-        using DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(outputPath).Build();
-        exporter.OnFinish();
+        using (DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(outputPath).Build())
+        {
+            exporter.OnFinish();
 
-        bool accepted = exporter.OnPacket(PacketGenerators.CreateEthernetUdpPackets(1)[0]);
+            bool accepted = exporter.OnPacket(PacketGenerators.CreateEthernetUdpPackets(1)[0]);
 
-        await Assert.That(accepted).IsFalse();
-        await Assert.That(File.Exists(outputPath)).IsFalse();
-        await Assert.That(exporter.WrittenCount).IsEqualTo(0);
+            await Assert.That(accepted).IsFalse();
+            await Assert.That(exporter.WrittenCount).IsEqualTo(0);
+        }
+
+        await Assert.That(File.Exists(outputPath)).IsTrue();
+        using DuckDBConnection connection = new(Invariant($"Data Source={outputPath}"));
+        connection.Open();
+        await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(0L);
     }
 
     #endregion
@@ -568,9 +578,10 @@ internal sealed class DuckDbExporterTests
         foreach ((int _, int fieldType, string tableName) in _ReadValueTables(connection))
         {
             string expected = _ExpectedColumnType((FieldType)fieldType);
+            string valueColumn = (FieldType)fieldType == FieldType.Timestamp ? "value_timestamp_ns" : "value";
             string actual = DuckDbReadBack.Text(
                 connection,
-                Invariant($"SELECT data_type FROM information_schema.columns WHERE table_name = '{tableName}' AND column_name = 'value'"));
+                Invariant($"SELECT data_type FROM information_schema.columns WHERE table_name = '{tableName}' AND column_name = '{valueColumn}'"));
             seenTypes.Add(actual);
             if (!string.Equals(expected, actual, StringComparison.Ordinal))
             {

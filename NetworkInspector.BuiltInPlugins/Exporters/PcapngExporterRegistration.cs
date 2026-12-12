@@ -52,10 +52,10 @@ internal static class PcapngExporterRegistration
     /// <summary>Registers the options with the defaults of the Core exporter builder.</summary>
     private static void _RegisterOptions(SettingsRegistrar options)
     {
-        // The builder accepts snap lengths up to int.MaxValue (its slicing path casts to int), so the setting stops
-        // there.
-        options.RegisterU64Setting(_SnapLengthOption, "Snap length", "", 0, min: 0, max: int.MaxValue,
-            description: "Maximum bytes stored per packet; 0 uses the exporter default (262144 bytes). A longer frame is cut and reported once.");
+        options.RegisterLimitOption(ExporterLimits.PcapngSnapLength);
+        options.RegisterU64Setting(_SnapLengthOption, "Snap length", "", 0, min: 0,
+            max: (ulong)ExporterLimits.PcapngSnapLength.Maximum,
+            description: "Maximum bytes stored per packet; 0 uses export.pcapngSnapLength (default 128 MiB, or off). A longer frame is cut and reported once.");
         options.RegisterEnumSetting(_ResolutionOption, "Timestamp resolution", "", 0,
             EnumSettingMetadata.FromPairs([("nanoseconds", 0), ("microseconds", 1)]),
             description: "Resolution of the written timestamps: nanoseconds or microseconds.");
@@ -91,15 +91,20 @@ internal static class PcapngExporterRegistration
         return ExporterBuild.TryBuildOnTarget<IFrameListener>(
             () =>
             {
+                bool hasExplicitSnap = snapLength != 0;
+                ExporterLimits limits = new(
+                    pcapngSnapLength: hasExplicitSnap
+                        ? null
+                        : values.GetLiveLimit(ExporterLimits.PcapngSnapLength.LocalName));
                 PcapngExporter.Builder builder = PcapngExporter.CreateBuilder()
                     .ToTarget(request.Target)
                     .WithTimestampResolution(resolution)
+                    .WithLimits(limits)
                     .WithCancellationToken(request.CancellationToken);
 
-                // Zero keeps the exporter default; the builder refuses a zero snap length.
-                if (snapLength != 0)
+                if (hasExplicitSnap)
                 {
-                    builder.WithSnapLength(snapLength);
+                    builder.WithSnapLength(LimitValue.Of(snapLength));
                 }
 
                 if (comment.Length != 0)

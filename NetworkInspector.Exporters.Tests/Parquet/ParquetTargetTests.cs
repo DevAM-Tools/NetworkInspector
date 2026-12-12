@@ -320,15 +320,17 @@ internal sealed class ParquetTargetTests
     #region Empty export
 
     [Test]
-    public async Task AnEmptyExportOpensNoEntryAndALatePacketOpensNone()
+    public async Task AnEmptyExportCreatesEmptyDatasetAndALatePacketWritesNone()
     {
         MemoryExportTarget target = new();
         using ParquetExporter exporter = ParquetExporter.CreateBuilder().ToTarget(target).Build();
 
         exporter.OnFinish();
+        int entriesAfterFinish = target.EntryNames.Count;
         bool late = exporter.OnPacket(PacketGenerators.CreateEthernetUdpPackets(1)[0]);
 
-        await Assert.That(target.EntryNames.Count).IsEqualTo(0);
+        await Assert.That(entriesAfterFinish).IsEqualTo(2);
+        await Assert.That(target.EntryNames.Count).IsEqualTo(2);
         await Assert.That(late).IsFalse();
     }
 

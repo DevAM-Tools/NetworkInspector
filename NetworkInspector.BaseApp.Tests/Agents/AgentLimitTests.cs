@@ -310,6 +310,137 @@ public sealed class AgentLimitTests
         }
     }
 
+    [Test]
+    public async Task BoundedBodyBufferReturnsEveryRentedArrayOnceAcrossGrowthAndCancellation()
+    {
+        TrackingBytePool normalPool = new();
+        byte[] payload = [.. Enumerable.Range(0, 100).Select(static i => (byte)(i & 0xFF))];
+        using (BoundedBodyBuffer buffer = new(normalPool, initialCapacity: 8))
+        {
+            using MemoryStream stream = new(payload);
+            int read = await buffer.ReadAsync(stream, bound: 256, CancellationToken.None);
+            await Assert.That(read).IsEqualTo(payload.Length);
+            await Assert.That(buffer.Buffer.AsSpan(0, read).ToArray()).IsEquivalentTo(payload,
+                CollectionOrdering.Matching);
+        }
+
+        await Assert.That(normalPool.RentCount).IsGreaterThan(1);
+        await Assert.That(normalPool.DoubleReturnCount).IsEqualTo(0);
+        await Assert.That(normalPool.ActiveLeaseCount).IsEqualTo(0);
+
+        TrackingBytePool cancelPool = new();
+        using CancellationTokenSource cts = new();
+        await using CancelAfterGrowthStream cancelingStream = new(cts, bytesBeforeCancel: 24);
+        using (BoundedBodyBuffer buffer = new(cancelPool, initialCapacity: 8))
+        {
+            _ = await Assert.That(async () => await buffer.ReadAsync(cancelingStream, bound: 256, cts.Token))
+                .Throws<OperationCanceledException>();
+        }
+
+        await Assert.That(cancelPool.RentCount).IsGreaterThan(1);
+        await Assert.That(cancelPool.DoubleReturnCount).IsEqualTo(0);
+        await Assert.That(cancelPool.ActiveLeaseCount).IsEqualTo(0);
+    }
+
+    /// <summary>An <see cref="System.Buffers.ArrayPool{T}"/> that tracks every active lease and flags double
+    /// returns.</summary>
+    private sealed class TrackingBytePool : System.Buffers.ArrayPool<byte>
+    {
+        private readonly Lock _Lock = new();
+        private readonly HashSet<byte[]> _Active = new(ReferenceEqualityComparer.Instance);
+        private int _RentCount;
+        private int _DoubleReturnCount;
+
+        public int RentCount => Volatile.Read(ref _RentCount);
+
+        public int DoubleReturnCount => Volatile.Read(ref _DoubleReturnCount);
+
+        public int ActiveLeaseCount
+        {
+            get
+            {
+                lock (_Lock)
+                {
+                    return _Active.Count;
+                }
+            }
+        }
+
+        public override byte[] Rent(int minimumLength)
+        {
+            byte[] array = new byte[Math.Max(1, minimumLength)];
+            lock (_Lock)
+            {
+                _ = _Active.Add(array);
+                _RentCount++;
+            }
+
+            return array;
+        }
+
+        public override void Return(byte[] array, bool clearArray = false)
+        {
+            lock (_Lock)
+            {
+                if (!_Active.Remove(array))
+                {
+                    _DoubleReturnCount++;
+                }
+            }
+        }
+    }
+
+    /// <summary>A stream that yields <paramref name="bytesBeforeCancel"/> bytes in small chunks, then
+    /// cancels.</summary>
+    /// <param name="cts">The cancellation source triggered once enough bytes were delivered.</param>
+    /// <param name="bytesBeforeCancel">Total bytes delivered before cancellation.</param>
+    private sealed class CancelAfterGrowthStream(CancellationTokenSource cts, int bytesBeforeCancel) : Stream
+    {
+        private int _Delivered;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            if (_Delivered >= bytesBeforeCancel)
+            {
+                await cts.CancelAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            int take = Math.Min(8, Math.Min(buffer.Length, bytesBeforeCancel - _Delivered));
+            buffer.Span[..take].Fill(0x41);
+            _Delivered += take;
+            return take;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     /// <summary>A POST head with the loopback host.</summary>
     /// <param name="port">The port.</param>
     /// <param name="lengthHeader">The length or transfer header.</param>

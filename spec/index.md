@@ -54,14 +54,15 @@ request.
   bit-sliced indexing, file-integrity guarding, and deterministic synthetic traffic), cross-platform
   live packet capture (`NetworkInspector.Sources.Live`, including `any`-interface fan-in and tapered kernel buffers) with
   its built-in plugin registration and CLI interface listing, tiered random-access frame caching with scan-resistant `2Q`
-  memory retention and optional disk spill (`CachedFrameSource`), and `ni` command-line graceful two-stage stop signals
-  plus standard-output frame and packet streaming (`Text` single-line summary and `JSON` line-delimited output).
+  memory retention and optional disk spill (`CachedFrameSource`), frame and packet exporters (`NetworkInspector.Exporters`
+  and `NetworkInspector.Exporters.DuckDb`: PCAPNG, BLF, ASC, Text, CSV, JSON, PBF, Parquet, DuckDB), and `ni`
+  command-line graceful two-stage stop signals plus standard-output frame and packet streaming (`Text` single-line
+  summary and `JSON` line-delimited output).
 
 ## Out of scope
 
 - Earlier Network Inspector domain packages and capabilities that predate this spec and have not been imported yet
-  (protocol dissectors beyond signal messages, and file exporters beyond standard-output
-  streaming and the `text:level=line` / `json:style=lines` modes).
+  (protocol dissectors beyond signal messages).
 - Charts: a separate package family next to the base, planned with Network Inspector as its first user and generic from
   the start; it is not part of this spec yet.
 - A tree view in lists and as a base component; the list design keeps room for it, and Network Inspector builds its own.
@@ -115,4 +116,5 @@ request.
 | Live Capture | [live](requirements/live.md) | [live](tests/live.md) | Live packet capture from local network interfaces, `any`-interface fan-in, overload counters, CLI interface listing |
 | CLI | [cli](requirements/cli.md) | [cli](tests/cli.md) | Two-stage stop signal and standard-output live/file streaming in `ni` (`convert`, `export`, `text:level=line`, `json:style=lines`) |
 | Frame Cache | [cache](requirements/cache.md) | [cache](tests/cache.md) | Tiered `IRandomAccessFrameSource` wrapper (`CachedFrameSource`) with `2Q` block cache and optional disk spill |
+| Exporters | [exporters](requirements/exporters.md), [capture](requirements/exporters-capture.md), [text](requirements/exporters-text.md), [columnar](requirements/exporters-columnar.md) | [exporters](tests/exporters.md), [capture](tests/exporters-capture.md), [text](tests/exporters-text.md), [columnar](tests/exporters-columnar.md) | Frame and packet exporters (`NetworkInspector.Exporters` and `NetworkInspector.Exporters.DuckDb`: PCAPNG, BLF, ASC, Text, CSV, JSON, PBF, Parquet, DuckDB, shared targets, batch pipeline, content shapes, columnar model, and limits) |
 | Doc | [doc](requirements/doc.md) | [doc](tests/doc.md) | README, agent document, limit register, plugin guide, debugging guide |

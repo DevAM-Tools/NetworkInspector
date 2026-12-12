@@ -200,6 +200,15 @@ internal sealed class UiSample : ISampleRun
     public static Task<UiSample> StartInAsync(string folder, params string[] arguments) =>
         _StartAsync(folder, _WithPort(arguments), null, ownsFolder: false);
 
+    /// <summary>Starts the sample on a caller-owned folder with extra builder configuration.</summary>
+    /// <param name="folder">The settings folder.</param>
+    /// <param name="configure">The extra configuration, or null.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <returns>The running sample.</returns>
+    public static Task<UiSample> StartInAsync(string folder, Action<BaseApplicationBuilder>? configure,
+        params string[] arguments) =>
+        _StartAsync(folder, _WithPort(arguments), configure, ownsFolder: false);
+
     /// <summary>Starts the sample with <c>--desktop</c> and <paramref name="shell"/> as its desktop shell; returns once
     /// the run handed
     /// the shell its start address.</summary>

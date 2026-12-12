@@ -120,6 +120,56 @@ internal sealed class JobProgressTests
     }
 
     [Test]
+    public async Task ClockStartingAtLongMinValueTracksElapsedAndFreezesAfterEnd()
+    {
+        MinTimestampTimeProvider clock = new();
+        await using JobManager jobs = new(clock, new LimitWriter(JobsLimits.EndedKept).Limit);
+        using HeldJob held = await HeldJob.StartAsync(jobs);
+        JobProgress progress = held.Context.Progress;
+        progress.SetCount(10, 100);
+
+        // Advance one second from long.MinValue and verify positive elapsed time and rate.
+        clock.AdvanceTicks(clock.TimestampFrequency);
+        JobSnapshot running = held.Handle.Read();
+        await Assert.That(running.Elapsed).IsEqualTo(TimeSpan.FromSeconds(1));
+        await Assert.That(running.Progress.RatePerSecond).IsEqualTo(10.0);
+
+        // Complete a second job while the clock is still at long.MinValue and verify post-end writes are ignored.
+        await held.ReleaseAsync();
+
+        MinTimestampTimeProvider frozenClock = new();
+        await using JobManager frozenJobs = new(frozenClock, new LimitWriter(JobsLimits.EndedKept).Limit);
+        JobProgress? captured = null;
+        _ = frozenJobs.TryStart(new JobRequest("AtMin", "", "test.min", "Tests"), ctx =>
+        {
+            captured = ctx.Progress;
+            ctx.Progress.SetCount(5, 10);
+            ctx.Progress.SetStatus("final");
+            return ValueTask.CompletedTask;
+        }, out JobHandle? handle, out _);
+        await handle!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+
+        captured!.SetCount(99, 100);
+        captured.SetStatus("after-end");
+        captured.SetFraction(0.99);
+        captured.AddCount(50);
+
+        JobProgressSnapshot finalSnapshot = captured.Read();
+        await Assert.That(finalSnapshot.Count).IsEqualTo(5L);
+        await Assert.That(finalSnapshot.Total).IsEqualTo(10L);
+        await Assert.That(finalSnapshot.Status).IsEqualTo("final");
+    }
+
+    /// <summary>Deterministic <see cref="TimeProvider"/> starting at <see cref="long.MinValue"/>.</summary>
+    private sealed class MinTimestampTimeProvider : TimeProvider
+    {
+        private long _Timestamp = long.MinValue;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Volatile.Read(ref _Timestamp);
+        public void AdvanceTicks(long delta) => _ = Interlocked.Add(ref _Timestamp, delta);
+    }
+
+    [Test]
     public async Task AnUnknownTotalLeavesTheExplicitFraction()
     {
         await using JobManager jobs = new(TimeProvider.System, new LimitWriter(JobsLimits.EndedKept).Limit);

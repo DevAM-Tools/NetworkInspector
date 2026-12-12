@@ -181,7 +181,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         CancellationToken cancellationToken)
     {
         _Output = output;
-        _FlushPerFrame = output.IsUnbufferedTarget;
+        _FlushPerFrame = output.FlushPerItem;
         UiName = uiName;
         Description = description;
         _CancellationToken = cancellationToken;
@@ -278,37 +278,6 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             {
                 return false;
             }
-        }
-
-        // Track the earliest timestamp seen. Object timestamps are stored relative to the LOGG start_date anchor as an
-        // unsigned value, so a frame earlier than the anchor cannot be represented (it is clamped to 0); keeping the
-        // anchor at the minimum avoids that for out-of-order input as long as nothing was written yet.
-        long tsNanos = frame.Timestamp.AsNanos;
-        // Only _MinTimestampNs is updated here; _MaxTimestampNs is updated inside
-        // _HandleFrame after a successful write so that the BLF end_date only
-        // reflects frames that were actually exported (not frames rejected by
-        // the target-count gate).
-        _MinTimestampNs = _MinTimestampNs == long.MaxValue
-            ? tsNanos
-            : Math.Min(_MinTimestampNs, tsNanos);
-
-        // Lazy init uses the running minimum so the LOGG anchor matches the earliest
-        // frame timestamp seen so far (first frame path: min == max).
-        if (!_Started)
-        {
-            _FirstTimestampNs = _MinTimestampNs;
-            if (!_Start())
-            {
-                return false;
-            }
-        }
-        else
-        {
-            // Cheap per frame: the writer returns immediately unless this frame lowered the minimum below the anchor
-            // and
-            // no object has been written yet (then it rewrites the 144-byte header in place on a seekable stream).
-            // Its result is ignored on purpose: failing to realign only means the early frame is clamped and reported.
-            _ = _Writer?.TryRealignStartEarlier(_MinTimestampNs, _ObjectsAppended > 0);
         }
 
         return _HandleFrame(frame);
@@ -410,7 +379,17 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                 break;
 
             case LinkType.Can20B:
-                // Can20B frames are always written as classic CAN: no XL or FD detection, only the error flag test.
+                // Can20B is strictly classic CAN: reject XLF or FDF flags as malformed.
+                if (data.Length >= 6 && ((data[4] & _SocketCanXlfFlag) != 0 || (data[5] & _SocketCanFdFlagFdf) != 0))
+                {
+                    return _HandleSkip(new ExportErrorEventArgs
+                    {
+                        ItemIndex = currentIndex,
+                        Kind = ExportErrorKind.MalformedData,
+                        Message = "BLF Can20B frame must not set CAN FD (FDF) or CAN XL (XLF) flags.",
+                    });
+                }
+
                 if (data.Length >= 4
                     && (BinaryPrimitives.ReadUInt32BigEndian(data) & BlfConstants.SocketCanErr) != 0)
                 {
@@ -507,13 +486,27 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         if (!payloadBuilt)
         {
-            // Frame too short or malformed — skip with error reporting
+            ExportErrorKind failKind = channel > byte.MaxValue
+                && objectType is BlfConstants.ObjTypeCanFdMessage64 or BlfConstants.ObjTypeCanXlChannelFrame
+                    ? ExportErrorKind.SerializationError
+                    : ExportErrorKind.MalformedData;
             return _HandleSkip(new ExportErrorEventArgs
             {
                 ItemIndex = currentIndex,
-                Kind = ExportErrorKind.MalformedData,
+                Kind = failKind,
                 Message = _DescribeBuildFailure(frame.LinkType, objectType, channel, data),
             });
+        }
+
+        // Fix the time-zero anchor strictly on the first valid frame actually written (never a skipped frame 0).
+        if (!_Started)
+        {
+            _FirstTimestampNs = timestampNs;
+            _MinTimestampNs = timestampNs;
+            if (!_Start())
+            {
+                return false;
+            }
         }
 
         // _Writer is guaranteed non-null after _Start() succeeds.
@@ -543,8 +536,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             // frame of that channel so a reader names the interface before it registers it.
             if (target.ChannelName is { } channelName)
             {
-                _WriteChannelNameOnce((frame.Registry, frame.InterfaceId), objectType, channel, channelName,
-                    timestampNs);
+                _WriteChannelNameOnce(
+                    (frame.Registry, frame.InterfaceId), objectType, channel, channelName, timestampNs, currentIndex);
             }
 
             // Only LIN_MESSAGE2 is written with object_version 1; every other object type is written with version 0.
@@ -628,13 +621,54 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                 $"BLF CAN FD frame declares {data[4]} data bytes; a CAN FD frame carries at most {BlfObjectPayloads.MaxCanFdDataLength}.");
         }
 
+        if (objectType == BlfConstants.ObjTypeCanMessage && data.Length >= 8 && data[4] > 8)
+        {
+            return Invariant(
+                $"BLF classic CAN frame declares {data[4]} data bytes; maximum is 8 (bus DLC 9-15 uses len8_dlc).");
+        }
+
+        if (objectType == BlfConstants.ObjTypeCanXlChannelFrame && data.Length >= 12)
+        {
+            ushort xlLen = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(6));
+            if (xlLen < 1 || xlLen > 2048)
+            {
+                return Invariant($"BLF CAN XL frame declares {xlLen} data bytes; valid range is 1..2048.");
+            }
+        }
+
+        if (linkType == LinkType.Lin && data.Length >= 8 && (data[4] >> 4) > 8)
+        {
+            return Invariant($"BLF LIN frame declares {data[4] >> 4} data bytes; maximum is 8.");
+        }
+
+        if (linkType == LinkType.Flexray)
+        {
+            if (data.Length < 7)
+            {
+                return Invariant($"BLF FlexRay frame is {data.Length} bytes; 7-byte DLT_FLEXRAY header required.");
+            }
+
+            int typeIndex = data[0] & 0x7F;
+            if (typeIndex != 0x01)
+            {
+                return Invariant($"BLF FlexRay frame has unsupported type_index 0x{typeIndex:X2} (expected 0x01).");
+            }
+
+            int declaredBytes = ((data[4] >> 1) & 0x7F) * 2;
+            int availableBytes = data.Length - 7;
+            if (availableBytes < declaredBytes)
+            {
+                return Invariant(
+                    $"BLF FlexRay payload truncated: header declares {declaredBytes} bytes, only {availableBytes} available.");
+            }
+        }
+
         return Invariant($"Failed to build {linkType} payload ({data.Length} bytes)");
     }
 
     /// <summary>
-    /// Handles a skipped frame: increments counters, fires the event in Tolerant mode,
-    /// and returns false to abort in Strict mode (no event is raised then; the false return and
-    /// <see cref="HasErrors"/> are the signal).
+    /// Handles a skipped frame: increments counters, raises <see cref="ItemSkipped"/>, and returns
+    /// <see langword="false"/> to abort in Strict mode (after notifying once for the triggering error).
     /// </summary>
     /// <param name="error">The reason the frame was skipped; raised through <see cref="ItemSkipped"/> in tolerant
     /// mode.</param>
@@ -653,14 +687,13 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             ErrorCount++;
         }
 
+        ItemSkipped?.Invoke(this, error);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _HasError = true;
             return false;
         }
 
-        // Tolerant mode: fire event and continue
-        ItemSkipped?.Invoke(this, error);
         return true;
     }
 
@@ -708,7 +741,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             target = lookup switch
             {
                 InterfaceChannelLookup.Invalid => new(1, null, null,
-                    Invariant($"BLF channel value '{invalid}' cannot be converted to a UInt16 channel id.")),
+                    Invariant($"BLF channel value '{ExportErrorText.SanitizeQuote(invalid?.ToString() ?? string.Empty)}' cannot be converted to a UInt16 channel id.")),
                 InterfaceChannelLookup.Found when channel is < 0 or > ushort.MaxValue => new(1, null, null,
                     Invariant($"BLF channel value '{channel}' cannot be converted to a UInt16 channel id.")),
                 InterfaceChannelLookup.Found => new((ushort)channel, hardwareChannel, info.UiName, null),
@@ -726,30 +759,35 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// and object types without an AppText bus type are not written.
     /// </summary>
     private void _WriteChannelNameOnce((FrameInterfaceRegistry Registry, FrameInterfaceId Id) interfaceId,
-        uint objectType, ushort channel, string name, long timestampNs)
+        uint objectType, ushort channel, string name, long timestampNs, int currentIndex)
     {
-        // Runs for every frame of an interface with a name, so the cheap exit comes first: the verdict for an
-        // (interface, object type) pair is the same for all its frames, and building the default name below allocates a
-        // string. The set lookup allocates nothing.
         if (!_JudgedInterfaces.Add((interfaceId.Registry, interfaceId.Id, objectType)))
         {
             return;
         }
 
-        // _NamedChannels.Add is evaluated last because it records the pair: a channel is marked as named even when the
-        // name later turns out to be unrepresentable (TryBuildAppTextChannelNamePayload fails), so it is not retried.
         byte busType = BlfInterfaceNaming.BusType(objectType);
         string defaultName = BlfInterfaceNaming.InterfaceName(objectType, channel, null);
-        if (busType == 0 || name == defaultName || !_NamedChannels.Add((busType, channel)))
+        if (busType == 0 || name == defaultName || _NamedChannels.Contains((busType, channel)))
         {
             return;
         }
 
         _AppTextBuffer ??= new PooledBuffer(256);
-        if (BlfObjectPayloads.TryBuildAppTextChannelNamePayload(busType, channel, defaultName, name, _AppTextBuffer))
+        if (!BlfObjectPayloads.TryBuildAppTextChannelNamePayload(busType, channel, defaultName, name, _AppTextBuffer))
         {
-            _AppendObject(BlfConstants.ObjTypeAppText, 0, timestampNs, _AppTextBuffer.WrittenSpan);
+            ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+            {
+                ItemIndex = currentIndex,
+                Kind = ExportErrorKind.UnsupportedType,
+                Message = Invariant($"BLF AppText channel name '{ExportErrorText.SanitizeQuote(name)}' ")
+                    + Invariant($"on channel {channel} cannot be encoded (omitted once per interface)."),
+            });
+            return;
         }
+
+        _AppendObject(BlfConstants.ObjTypeAppText, 0, timestampNs, _AppTextBuffer.WrittenSpan);
+        _NamedChannels.Add((busType, channel));
     }
 
     /// <summary>Channel facts of one interface, resolved once (see <see cref="_ResolveInterface"/>).</summary>
@@ -822,23 +860,22 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                 ErrorCount++;
             }
 
-            if (!reportAlways && ErrorTolerance == ErrorToleranceMode.Strict)
-            {
-                _HasError = true;
-                continue;
-            }
-
-            if (reportAlways)
-            {
-                _HasError = true;
-            }
-
             ItemSkipped?.Invoke(this, new ExportErrorEventArgs
             {
                 ItemIndex = lost.FirstItemIndex,
                 Kind = lost.Kind,
                 Message = lost.Message,
             });
+
+            if (reportAlways || ErrorTolerance == ErrorToleranceMode.Strict)
+            {
+                _HasError = true;
+            }
+
+            if (!reportAlways && ErrorTolerance == ErrorToleranceMode.Strict)
+            {
+                break;
+            }
         }
     }
 
@@ -939,6 +976,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             _FinalizeFile,
             _ReportFinishError,
             new ExporterReleaseStep("writer pipeline disposal", _Pipeline.Dispose),
+            new ExporterReleaseStep("writer compression buffer return", () => _Writer?.ReturnBuffers()),
             new ExporterReleaseStep("payload buffer return", _PayloadBuffer.Return),
             new ExporterReleaseStep("AppText buffer return", () => _AppTextBuffer?.Return()),
             new ExporterReleaseStep("output disposal", _DisposeOutput));
@@ -955,7 +993,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     {
         // Empty export: no frame fixed the anchor, so the header carries zero dates (BlfWriter writes an all-zero
         // SYSTEMTIME for a timestamp <= 0).
-        if (!_Started && !_HasError && _Output is not null)
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested && _Output is not null)
         {
             _FirstTimestampNs = 0;
             _MinTimestampNs = 0;
@@ -1013,7 +1051,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = FrameCount,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -1079,8 +1117,22 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         /// <summary>Whether containers are written on a writer thread or on the calling thread.</summary>
         private ExportWriteMode _WriteMode = ExportWriteMode.Background;
 
-        /// <summary>Uncompressed container size in bytes.</summary>
-        private int _MaxContainerSize = BlfConstants.MaxContainerBufferSize;
+        /// <summary>Optional explicit uncompressed container size override.</summary>
+        private LimitValue? _ExplicitMaxContainerSize;
+
+        /// <summary>Optional live exporter limits bound via <see cref="WithLimits"/>.</summary>
+        private ExporterLimits? _Limits;
+
+        /// <summary>Binds live exporter limits (used for <see cref="ExporterLimits.BlfMaxContainerSize"/>).</summary>
+        /// <param name="limits">The live exporter limits.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
 
         /// <summary>
         /// Sets the zone in which the header <c>start_date</c> / <c>end_date</c> SYSTEMTIME fields are written.
@@ -1137,11 +1189,12 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         /// patched in).
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first frame.</param>
+        /// <param name="flushPerItem">Whether to flush after each written frame.</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
-        public Builder ToTarget(IExportTarget target)
+        public Builder ToTarget(IExportTarget target, bool flushPerItem = false)
         {
-            _Output = ExportOutput.FromTarget(target);
+            _Output = ExportOutput.FromTarget(target, flushPerItem);
             return this;
         }
 
@@ -1223,29 +1276,9 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         /// names it.</exception>
         public Builder WithMaxContainerSize(long bytes)
         {
-            // Limit: container size 65 536 to 67 108 864 bytes, default 10 MiB (BlfConstants.MaxContainerBufferSize).
-            // Threat: memory
-            // exhaustion — a container is held uncompressed until it is compressed, twice in background mode, and the
-            // writer
-            // rents a compressed-output buffer of the same size. Configurable by the library caller and the CLI user
-            // (option
-            // containerSize). Posture: secure by default — the default bounds memory on any host; the upper bound keeps
-            // one zlib
-            // call and one PooledBuffer below sizes where a mistyped value would stall the export. Lower bound: below
-            // 64 KiB the
-            // per-container headers and zlib setup dominate. Agreed by the owner.
-            const long minimum = 64L * 1024;
-            const long maximum = 64L * 1024 * 1024;
-            if (bytes < minimum || bytes > maximum)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(bytes),
-                    bytes,
-                    Invariant($"BLF container size must be between {minimum} and {maximum} bytes."));
-            }
-
-            // Bounded above by 64 MiB, so the narrowing is exact.
-            _MaxContainerSize = checked((int)bytes);
+            LimitValue validated = ExporterLimits.ValidateValue(
+                LimitValue.Of(bytes), ExporterLimits.BlfMaxContainerSize, nameof(bytes));
+            _ExplicitMaxContainerSize = validated;
             return this;
         }
 
@@ -1306,6 +1339,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                     "Output destination must be set via ToFile(), ToStream(), ToStdout(), or ToTarget().");
             }
 
+            LimitValue effectiveContainer = ExporterLimits.Resolve(
+                _ExplicitMaxContainerSize, _Limits?.BlfContainerSize, ExporterLimits.BlfMaxContainerSize);
+            int maxContainerSize = checked((int)effectiveContainer.Value);
+
             return new BlfExporter(
                 _Output,
                 _UiName,
@@ -1314,7 +1351,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                 _TargetFrameCount,
                 _TimestampTimeZone,
                 _WriteMode,
-                _MaxContainerSize,
+                maxContainerSize,
                 _CancellationToken);
         }
     }

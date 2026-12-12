@@ -211,8 +211,8 @@ public sealed class LogFile : IAsyncDisposable
     /// writing failed stays off: setting it to true then has no effect, so no line is queued only to be lost.</summary>
     public bool Enabled
     {
-        get => _Enabled;
-        set => _Enabled = value && !_Broken;
+        get => _Enabled && !_Broken;
+        set => _Enabled = value;
     }
 
     /// <summary>Lines dropped since the file was opened because the queue was full.</summary>
@@ -237,7 +237,7 @@ public sealed class LogFile : IAsyncDisposable
     /// <param name="text">The text; control characters are escaped by the writer.</param>
     public void Write(DateTimeOffset time, string level, string source, string text)
     {
-        if (!_Enabled)
+        if (!Enabled)
         {
             return;
         }
@@ -270,7 +270,7 @@ public sealed class LogFile : IAsyncDisposable
     public bool TryWriteNow(DateTimeOffset time, string level, string source, string text, TimeSpan wait)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(wait, TimeSpan.Zero);
-        if (!_Enabled)
+        if (!Enabled)
         {
             return false;
         }
@@ -287,7 +287,7 @@ public sealed class LogFile : IAsyncDisposable
             return false;
         }
 
-        return flushed.Wait(wait) && _Enabled;
+        return flushed.Wait(wait) && Enabled;
     }
 
     /// <summary>The writer task: drains the queue in batches, writes, flushes, and signals waiting callers.</summary>

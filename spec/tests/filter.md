@@ -65,7 +65,7 @@ Cards proving [`spec/requirements/filter.md`](../requirements/filter.md). Every 
 - **Proves:** REQ-FILTER-LIMIT-REGEX-TIMEOUT
 - **Class:** boundary
 - **Layer:** unit
-- **Content:** Verifies default `1,000` ms, linear-time `RegexOptions.NonBacktracking` completing on nested quantifiers without timeout, backtracking pattern timing out under a tight limit with `RuntimeError` naming `filter.regexTimeout`, invalid `FilterCompileOptions.RegexTimeout` refused before lexing, `off` lifting the timeout, and `0 ms` refused naming range. Catches ReDoS hangs or bad timeout option handling.
+- **Content:** Verifies default `1,000` ms, linear-time `RegexOptions.NonBacktracking` completing on nested quantifiers without timeout, backtracking pattern timing out under a tight limit with `RuntimeError` naming `filter.regexTimeout`, invalid `FilterCompileOptions.RegexTimeout` refused before lexing including on blank/whitespace-only expressions, `off` lifting the timeout, and `0 ms` refused naming range. Catches ReDoS hangs, blank-expression option bypasses, or bad timeout option handling.
 - **State:** active · **Status:** ✅
 
 ### TEST-FILTER-COMPILE-OPTIONS

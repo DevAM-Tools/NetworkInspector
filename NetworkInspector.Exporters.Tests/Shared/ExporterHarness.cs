@@ -70,6 +70,12 @@ internal sealed class ExporterHarness : IDisposable
     /// <summary>The folder of the DuckDB file; <see langword="null"/> for the other kinds.</summary>
     private readonly TestDir? _Dir;
 
+    /// <summary>The in-memory target for non-DuckDB kinds; <see langword="null"/> for DuckDB.</summary>
+    private readonly MemoryExportTarget? _Target;
+
+    /// <summary>The output file path for DuckDB; <see langword="null"/> for non-DuckDB kinds.</summary>
+    private readonly string? _DuckDbPath;
+
     /// <summary>The index of the next item to offer.</summary>
     private int _Next;
 
@@ -81,9 +87,11 @@ internal sealed class ExporterHarness : IDisposable
     /// <param name="uiName">The UI name the exporter reports.</param>
     /// <param name="description">The description the exporter reports.</param>
     /// <param name="dir">The folder to delete with the harness, or <see langword="null"/>.</param>
+    /// <param name="target">The in-memory target, or <see langword="null"/> for DuckDB.</param>
+    /// <param name="duckDbPath">The DuckDB file path, or <see langword="null"/> for non-DuckDB kinds.</param>
     private ExporterHarness(IErrorTolerantExporter statistics, IDisposable exporter, Func<int, bool> offer,
-        Action finish,
-        string uiName, string? description, TestDir? dir)
+        Action finish, string uiName, string? description, TestDir? dir, MemoryExportTarget? target,
+        string? duckDbPath)
     {
         _Statistics = statistics;
         _Exporter = exporter;
@@ -92,6 +100,8 @@ internal sealed class ExporterHarness : IDisposable
         UiName = uiName;
         Description = description;
         _Dir = dir;
+        _Target = target;
+        _DuckDbPath = duckDbPath;
     }
 
     #endregion
@@ -125,7 +135,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _FrameHarness(builder.Build(), null);
+                return _FrameHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Blf:
@@ -141,7 +151,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _FrameHarness(builder.Build(), null);
+                return _FrameHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Pcapng:
@@ -157,7 +167,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _FrameHarness(builder.Build(), null);
+                return _FrameHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Pbf:
@@ -173,7 +183,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), null);
+                return _PacketHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Json:
@@ -189,7 +199,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), null);
+                return _PacketHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Text:
@@ -205,7 +215,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), null);
+                return _PacketHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Csv:
@@ -221,7 +231,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), null);
+                return _PacketHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.Parquet:
@@ -237,14 +247,15 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), null);
+                return _PacketHarness(builder.Build(), null, target, null);
             }
 
             case ExporterKind.DuckDb:
             {
                 TestDir dir = new("harness_duckdb");
+                string path = dir.FilePath("harness.duckdb");
                 DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder()
-                    .ToFile(dir.FilePath("harness.duckdb"))
+                    .ToFile(path)
                     .WithCancellationToken(cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
@@ -255,7 +266,7 @@ internal sealed class ExporterHarness : IDisposable
                 builder = description is not null
                     ? builder.WithDescription(description)
                     : builder;
-                return _PacketHarness(builder.Build(), dir);
+                return _PacketHarness(builder.Build(), dir, null, path);
             }
 
             default:
@@ -280,25 +291,48 @@ internal sealed class ExporterHarness : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown exporter kind."),
     };
 
+    /// <summary>Calls <c>WithUiName("   ")</c> on the builder of a kind, which must throw.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>An action that throws when the builder refuses a whitespace UI name.</returns>
+    internal static Action BuildWithWhitespaceUiName(ExporterKind kind) => kind switch
+    {
+        ExporterKind.Asc => static () => AscExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Blf => static () => BlfExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Pcapng => static () => PcapngExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Pbf => static () => PbfExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Json => static () => JsonExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Text => static () => TextExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Csv => static () => CsvExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.Parquet => static () => ParquetExporter.CreateBuilder().WithUiName("   "),
+        ExporterKind.DuckDb => static () => DuckDbExporter.CreateBuilder().WithUiName("   "),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown exporter kind."),
+    };
+
     /// <summary>Wraps a frame exporter.</summary>
     /// <typeparam name="T">The exporter type.</typeparam>
     /// <param name="exporter">The exporter.</param>
     /// <param name="dir">The folder to delete with the harness, or <see langword="null"/>.</param>
+    /// <param name="target">The in-memory target, or <see langword="null"/>.</param>
+    /// <param name="duckDbPath">The DuckDB file path, or <see langword="null"/>.</param>
     /// <returns>The harness.</returns>
-    private static ExporterHarness _FrameHarness<T>(T exporter, TestDir? dir)
+    private static ExporterHarness _FrameHarness<T>(T exporter, TestDir? dir, MemoryExportTarget? target,
+        string? duckDbPath)
         where T : IFrameListener, IErrorTolerantExporter, IDisposable =>
         new(exporter, exporter, index => exporter.OnFrame(_Frames[index]), exporter.OnFinish, exporter.UiName, exporter
-            .Description, dir);
+            .Description, dir, target, duckDbPath);
 
     /// <summary>Wraps a packet exporter.</summary>
     /// <typeparam name="T">The exporter type.</typeparam>
     /// <param name="exporter">The exporter.</param>
     /// <param name="dir">The folder to delete with the harness, or <see langword="null"/>.</param>
+    /// <param name="target">The in-memory target, or <see langword="null"/>.</param>
+    /// <param name="duckDbPath">The DuckDB file path, or <see langword="null"/>.</param>
     /// <returns>The harness.</returns>
-    private static ExporterHarness _PacketHarness<T>(T exporter, TestDir? dir)
+    private static ExporterHarness _PacketHarness<T>(T exporter, TestDir? dir, MemoryExportTarget? target,
+        string? duckDbPath)
         where T : IPacketListener, IErrorTolerantExporter, IDisposable =>
         new(exporter, exporter, index => exporter.OnPacket(_Packets[index]), exporter.OnFinish, exporter.UiName,
-            exporter.Description, dir);
+            exporter.Description, dir, target, duckDbPath);
 
     #endregion
 
@@ -321,6 +355,43 @@ internal sealed class ExporterHarness : IDisposable
 
     /// <summary>The number of items the exporter wrote.</summary>
     internal int WrittenCount => _Statistics.WrittenCount;
+
+    /// <summary>The number of items skipped by the exporter.</summary>
+    internal int SkippedCount => _Statistics.SkippedCount;
+
+    /// <summary>The number of errors recorded by the exporter.</summary>
+    internal int ErrorCount => _Statistics.ErrorCount;
+
+    /// <summary>Estimated bytes written by the exporter.</summary>
+    internal long EstimatedOutputBytes => _Statistics.EstimatedOutputBytes;
+
+    /// <summary>Whether the underlying target or DuckDB file was created.</summary>
+    internal bool HasOutputCreated =>
+        _Target is not null
+            ? _Target.EntryNames.Count > 0
+            : _DuckDbPath is not null && File.Exists(_DuckDbPath);
+
+    /// <summary>Total bytes across all written entries or the DuckDB file.</summary>
+    internal long TotalOutputBytes
+    {
+        get
+        {
+            if (_Target is not null)
+            {
+                long sum = 0;
+                foreach (string name in _Target.EntryNames)
+                {
+                    sum += _Target.Bytes(name).Length;
+                }
+
+                return sum;
+            }
+
+            return _DuckDbPath is not null && File.Exists(_DuckDbPath)
+                ? new FileInfo(_DuckDbPath).Length
+                : 0;
+        }
+    }
 
     /// <summary>The UI name the exporter reported when it was built.</summary>
     internal string UiName { get; }

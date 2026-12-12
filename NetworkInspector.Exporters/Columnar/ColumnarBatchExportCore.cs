@@ -59,13 +59,26 @@ internal sealed class ColumnarBatchExportCore : ColumnarExportCore<ColumnarPacke
         out string? message)
     {
         ColumnarPacketBatch batch = Pipeline.Current;
-        if (!ColumnarFeed.TryAdd(batch, Collector, packet, out kind, out message))
+        bool strictNesting = ErrorTolerance == ErrorToleranceMode.Strict;
+        if (!ColumnarFeed.TryAdd(batch, Collector, packet, out kind, out message, strictNesting))
         {
             shouldFlush = false;
             return false;
         }
 
         shouldFlush = batch.ShouldFlush;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected override bool AfterPacketAdded()
+    {
+        ColumnarPacketBatch batch = Pipeline.Current;
+        if (batch.LastTruncatedFieldCount > 0)
+        {
+            return ReportNestingTruncation(batch.LastTruncatedFieldCount, batch.LastTruncatedAtDepth);
+        }
+
         return true;
     }
 

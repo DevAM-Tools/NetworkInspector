@@ -126,6 +126,36 @@ internal sealed class JobManagerTests
         await Assert.That(blockingOnPool).IsFalse();
     }
 
+    [Test, Property("Card", "TEST-JOBS-READ-AND-NOTIFY")]
+    public async Task ThrowingHandlerFailedObserverStillNotifiesLaterObserversAndDispatchesAdmittedJob()
+    {
+        await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit,
+            new LimitWriter(JobsLimits.MaxActive).Limit, new LimitWriter(JobsLimits.MaxQueued).Limit);
+        int secondObserverCalls = 0;
+        int workRuns = 0;
+        jobs.Changed += (_, _) => throw new InvalidOperationException("changed boom");
+        jobs.HandlerFailed += (_, _) => throw new InvalidOperationException("observer boom");
+        jobs.HandlerFailed += (_, _) => Interlocked.Increment(ref secondObserverCalls);
+
+        bool started = jobs.TryStart(_Request("RunsDespiteObservers"), _ =>
+        {
+            Interlocked.Increment(ref workRuns);
+            return ValueTask.CompletedTask;
+        }, out JobHandle? first, out JobFailure? failure);
+
+        await Assert.That(started).IsTrue();
+        await Assert.That(failure).IsNull();
+        await first!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+        await Assert.That(Volatile.Read(ref workRuns)).IsEqualTo(1);
+        await Assert.That(Volatile.Read(ref secondObserverCalls)).IsGreaterThanOrEqualTo(1);
+
+        // Slot was released cleanly; a subsequent job starts and completes.
+        bool secondStarted = jobs.TryStart(_Request("NextJob"), static _ => ValueTask.CompletedTask,
+            out JobHandle? second, out _);
+        await Assert.That(secondStarted).IsTrue();
+        await second!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     [Test]
     public async Task TheConstructorRefusesALimitOfAnotherDefinition()
     {

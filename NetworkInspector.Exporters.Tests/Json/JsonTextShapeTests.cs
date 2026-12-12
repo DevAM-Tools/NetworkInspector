@@ -57,7 +57,7 @@ internal sealed class JsonTextShapeTests
     {
         using MemoryStream stream = new();
         using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(content)
-            .WithMaxTextLength(maxTextLength).Build())
+            .WithMaxTextLength(maxTextLength == 0 ? LimitValue.Off : LimitValue.Of(maxTextLength)).Build())
         {
             _ = TreeFreeFeed.Run(exporter, ShapeFrames.TunnelUdpCan());
             exporter.OnFinish();

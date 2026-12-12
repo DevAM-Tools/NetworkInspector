@@ -108,6 +108,60 @@ public sealed class LiveSourceLifecycleTests
             }
         }
 
+        // 2b. Pre-cancelled token stops the capture permanently so a subsequent NextFrame returns null.
+        using (FakePcapNative native = new() { HeaderLayout = PcapHeaderLayout.LinuxLp64 })
+        {
+            native.EnqueueStep(new FakePacketStep(1, hdr, payload));
+            bool ok = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? src, out _);
+            await Assert.That(ok).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                using CancellationTokenSource canceled = new();
+                canceled.Cancel();
+
+                await Assert.That(() => live.NextFrame(canceled.Token)).Throws<OperationCanceledException>();
+                await Assert.That(live.IsRunning).IsFalse();
+                await Assert.That(live.NextFrame().HasValue).IsFalse();
+                await Assert.That(live.ReadFrameCount).IsEqualTo(0L);
+            }
+        }
+
+        // 2c. Reaching MaxFrames releases the prior token registration so cancelling it later does not call BreakLoop.
+        using (FakePcapNative native = new() { HeaderLayout = PcapHeaderLayout.LinuxLp64 })
+        {
+            native.EnqueueStep(new FakePacketStep(1, hdr, payload));
+            bool ok = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? src, out _,
+                new LiveSourceOptions { MaxFrames = 1 });
+            await Assert.That(ok).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                live.Start(reg.RegisterSource(live), reg);
+                using CancellationTokenSource cts = new();
+                await Assert.That(live.NextFrame(cts.Token).HasValue).IsTrue();
+                await Assert.That(live.NextFrame(cts.Token).HasValue).IsFalse();
+                int breakCountBeforeCancel = native.BreakLoopCount;
+                cts.Cancel();
+                await Assert.That(native.BreakLoopCount).IsEqualTo(breakCountBeforeCancel);
+            }
+        }
+
+        // 2d. Failed Start (unregistered source ID) leaves IsRunning == false and registers zero interfaces.
+        using (FakePcapNative native = new() { HeaderLayout = PcapHeaderLayout.LinuxLp64 })
+        {
+            bool ok = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? src, out _);
+            await Assert.That(ok).IsTrue();
+            using (LiveSource live = src!)
+            {
+                FrameInterfaceRegistry reg = new();
+                await Assert.That(() => live.Start(new FrameSourceId(99), reg)).Throws<ArgumentException>();
+                await Assert.That(live.IsRunning).IsFalse();
+                await Assert.That(reg.Count).IsEqualTo(0);
+            }
+        }
+
         // 3. CancellationToken cancels a blocked NextEx via BreakLoop and throws OperationCanceledException.
         using (FakePcapNative native = new() { HeaderLayout = PcapHeaderLayout.LinuxLp64 })
         {

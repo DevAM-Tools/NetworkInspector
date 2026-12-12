@@ -4,10 +4,9 @@
 namespace NetworkInspector.Plugins;
 
 /// <summary>
-/// A source kind: how the application opens a Core <see cref="IFrameSource"/> of this kind. The loader validates the
-/// record
-/// when the plugin is configured, using the rules stated on each parameter below, so a broken registration fails that
-/// plugin, not the application.
+/// A source kind: how the application opens a Core <see cref="IFrameSource"/> of this kind. Local registration metadata
+/// is validated when added during <c>Configure</c>, while option-registration callbacks and cross-plugin kind conflicts
+/// are checked when the host commits the plugin, so a broken registration fails that plugin, not the application.
 /// </summary>
 /// <param name="Kind">Unique kind name, 1–256 characters matching <c>[A-Za-z][A-Za-z0-9_.-]*</c>; unique ignoring
 /// case.</param>

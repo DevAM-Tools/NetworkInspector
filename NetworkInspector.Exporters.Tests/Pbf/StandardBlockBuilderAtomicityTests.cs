@@ -27,9 +27,9 @@ internal sealed class StandardBlockBuilderAtomicityTests
                     {
                         builder.AddPacket(packet);
                     }
-                    catch (ArgumentOutOfRangeException)
+                    catch (InvalidOperationException)
                     {
-                        // Expected: the packet holds a field id beyond the builder's range.
+                        // Expected: the faulty custom text throws mid-packet after earlier fields were visited.
                     }
                 }
                 else
@@ -50,15 +50,13 @@ internal sealed class StandardBlockBuilderAtomicityTests
     public async Task FailedPacketLeavesNoBoundsFieldInfoOrPreviousValueStateBehind()
     {
         using CustomFieldPacketFactory factory = new();
-        Packet failing = factory.Create(7, "text");
+        Packet failing = factory.Create(7, "text", faultyText: true);
         Packet good = factory.Create(7, null);
 
-        // The text field id is the first id outside the range, so the failing packet is serialized up to the text field
-        // (container and number are marked as seen) and then rejected. Both packets carry the number 7: had the failed
-        // packet's value stayed in the same-as-previous state, the good packet would omit it, and a reader would find
-        // no
-        // value there.
-        int maxFieldId = factory.TextFieldId.Value;
+        // The faulty custom text throws on the text field after the container and number field were visited. Both
+        // packets carry the number 7: had the failed packet's value stayed in the same-as-previous state, the good
+        // packet would omit it, and a reader would find no value there.
+        int maxFieldId = 32_768;
 
         byte[] withFailure = _BuildBlock(maxFieldId, [(failing, true), (good, false)]);
         byte[] reference = _BuildBlock(maxFieldId, [(good, false)]);
@@ -71,8 +69,8 @@ internal sealed class StandardBlockBuilderAtomicityTests
     {
         using CustomFieldPacketFactory factory = new();
         Packet good = factory.Create(7, null);
-        Packet failing = factory.Create(7, "text");
-        StandardBlockBuilder builder = new(factory.TextFieldId.Value, ExportContents.Full);
+        Packet failing = factory.Create(7, "text", faultyText: true);
+        StandardBlockBuilder builder = new(32_768, ExportContents.Full);
         try
         {
             builder.AddPacket(good);
@@ -81,7 +79,7 @@ internal sealed class StandardBlockBuilderAtomicityTests
             {
                 builder.AddPacket(failing);
             }
-            catch (ArgumentOutOfRangeException ex)
+            catch (InvalidOperationException ex)
             {
                 failure = ex;
             }

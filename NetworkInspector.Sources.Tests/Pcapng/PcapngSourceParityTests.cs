@@ -494,7 +494,7 @@ internal sealed class PcapngSourceParityTests
     [Test]
     public async Task BlockLongerThan16Mib_IsReadByFileAndStream()
     {
-        uint maxBlockSize = PcapConstants.MaxBlockSize;
+        uint maxBlockSize = (uint)PcapConstants.DefaultMaxBlockSize;
         await Assert.That(maxBlockSize).IsEqualTo(134_348_832u);
 
         byte[] prefix = PcapngBlocks.ShbAndEthernetIdb();

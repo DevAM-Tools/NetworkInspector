@@ -16,7 +16,7 @@ namespace NetworkInspector.Exporters.Parquet;
 ///   <item>
 ///     <c>packet_buffers.parquet</c> — only with <see cref="ExportContent.Buffers"/>: one row per additional packet
 ///     buffer
-/// (index 1 to 255: reassembled datagrams, TCP PDUs, decoded bodies): <c>packet_id</c> (INT32), <c>buffer_index</c>
+/// (index 1 to 255: reassembled datagrams, TCP PDUs, decoded bodies): <c>packet_id</c> (INT64), <c>buffer_index</c>
 /// (UINT8),
 /// <c>bytes</c> (BYTE_ARRAY; an empty buffer is an empty array, never null); packets without additional buffers add no
 /// row, and
@@ -143,8 +143,8 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     // Schema column definitions are created once and reused for every row group of the export, so each row group
     // of a file is written against exactly the columns its schema was created with.
 
-    /// <summary>The <c>packet_id</c> column of <c>packets.parquet</c>.</summary>
-    private readonly DataField _PacketIdField = new DataField<int>("packet_id");
+    /// <summary>The <c>packet_id</c> column of <c>packets.parquet</c> (<c>INT64</c>).</summary>
+    private readonly DataField _PacketIdField = new DataField<long>("packet_id");
 
     /// <summary>The <c>timestamp_ns</c> column of <c>packets.parquet</c>.</summary>
     private readonly DataField _TimestampField = new DataField<long>("timestamp_ns");
@@ -155,8 +155,8 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     /// <summary>The optional <c>frame_bytes</c> column of <c>packets.parquet</c>.</summary>
     private readonly DataField _FrameBytesField = new DataField<byte[]>("frame_bytes");
 
-    /// <summary>The <c>packet_id</c> column of <c>packet_buffers.parquet</c>.</summary>
-    private readonly DataField _BufferPacketIdField = new DataField<int>("packet_id");
+    /// <summary>The <c>packet_id</c> column of <c>packet_buffers.parquet</c> (<c>INT64</c>).</summary>
+    private readonly DataField _BufferPacketIdField = new DataField<long>("packet_id");
 
     /// <summary>The <c>buffer_index</c> column of <c>packet_buffers.parquet</c>; <c>byte</c> is the UINT8 logical type
     /// (index 1 to 255).</summary>
@@ -165,8 +165,8 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     /// <summary>The <c>bytes</c> column of <c>packet_buffers.parquet</c>.</summary>
     private readonly DataField _BufferBytesField = new DataField<byte[]>("bytes");
 
-    /// <summary>The <c>packet_id</c> column of <c>topology.parquet</c>.</summary>
-    private readonly DataField _TopoPacketIdField = new DataField<int>("packet_id");
+    /// <summary>The <c>packet_id</c> column of <c>topology.parquet</c> (<c>INT64</c>).</summary>
+    private readonly DataField _TopoPacketIdField = new DataField<long>("packet_id");
 
     /// <summary>The <c>node_id</c> column of <c>topology.parquet</c>.</summary>
     private readonly DataField _TopoNodeIdField = new DataField<int>("node_id");
@@ -205,10 +205,12 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
 
     /// <summary>
     /// Writer state per field id; an entry exists from the field's first non-empty batch until <see cref="Complete"/>
-    /// or
-    /// <see cref="Dispose"/>.
+    /// or <see cref="Dispose"/>.
     /// </summary>
     private readonly Dictionary<int, FieldWriterState> _FieldWriters = new(64);
+
+    /// <summary>Field IDs that actually opened a <c>fields/field_{id}.parquet</c> file.</summary>
+    private readonly HashSet<int> _OpenedFieldIds = [];
 
     // The sink keeps its own copy of the catalog rows so catalog.parquet can be written in Complete, once, with
     // every field that was seen in any batch (a field may first appear in a late batch).
@@ -274,10 +276,19 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         }
 
         // The two one-shot files come first, protocols before the shape marker. Clearing an earlier dataset is the job
-        // of the
-        // directory target of ToDirectory, not of the sink: the sink only names entries.
+        // of the directory target of ToDirectory, not of the sink: the sink only names entries.
         _WriteProtocols(target, protocols, _Options);
         _WriteExportInfo(target, content, _Options);
+
+        // Seed catalog rows up front for SelectedFields so even a 0-packet export records the selected schema
+        // (with table_name = null for any field that never opened a field file).
+        if (content.Fields is not null)
+        {
+            foreach (SelectedField field in content.Fields.Fields)
+            {
+                _Catalog[field.Id.Value] = FieldCatalogEntry.FromSelection(content.Fields, field);
+            }
+        }
     }
 
     /// <summary>Creates an entry name the sink knows to be valid.</summary>
@@ -373,6 +384,9 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     /// </remarks>
     public void Complete()
     {
+        // Always ensure packets.parquet exists (even as a valid 0-row Parquet file with configured schema on empty
+        // exports) so downstream queries succeed uniformly with 0 rows.
+        _EnsurePacketsWriter();
         _CloseWriters();
         _WriteCatalog();
     }
@@ -393,6 +407,7 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         _CloseWriters();
     }
 
+    /// <summary>Disposes all open Parquet file writers, aggregating any close exceptions.</summary>
     private void _CloseWriters()
     {
         List<Exception> failures = [];
@@ -443,8 +458,46 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         {
             state = new FieldWriterState(_Target, fieldIdValue, fieldType, _PositionColumn, _Options);
             _FieldWriters[fieldIdValue] = state;
+            _OpenedFieldIds.Add(fieldIdValue);
         }
         return state;
+    }
+
+    /// <summary>Opens <c>packets.parquet</c> once with the configured schema.</summary>
+    private void _EnsurePacketsWriter()
+    {
+        if (_PacketsWriter is not null)
+        {
+            return;
+        }
+
+        List<DataField> fields = [_PacketIdField, _TimestampField];
+        if (_Content.Info)
+        {
+            fields.Add(_InfoField);
+        }
+
+        if (_Content.FrameBytes)
+        {
+            fields.Add(_FrameBytesField);
+        }
+
+        _PacketsWriter = ParquetFileWriter.Open(_Target, _PacketsEntry, new ParquetSchema(fields), _Options);
+    }
+
+    /// <summary>Widens an <see cref="int"/> span of packet IDs into a pooled <see cref="long"/> column.</summary>
+    /// <param name="source">Source 32-bit packet IDs.</param>
+    /// <returns>Pooled 64-bit packet ID column (caller must dispose).</returns>
+    internal static PooledColumn<long> WidenPacketIds(ReadOnlySpan<int> source)
+    {
+        PooledColumn<long> widened = PooledColumn<long>.Rent(source.Length);
+        Span<long> dest = widened.WritableSpan;
+        for (int i = 0; i < source.Length; i++)
+        {
+            dest[i] = source[i];
+        }
+
+        return widened;
     }
 
     /// <summary>Appends one row group to <c>packets.parquet</c>, creating the file with the flag-dependent schema on
@@ -453,36 +506,15 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     /// group.</param>
     private void _WritePacketsRowGroup(ColumnarPacketBatch batch)
     {
-        // The schema depends on the export content, which is fixed for the export, so it is built once when the file
-        // is created. Optional columns are added to the schema only when the batch collected them; otherwise the
-        // batch lists (Infos, FrameBytesList) would be empty and shorter than the other columns.
-        List<DataField> fields = [_PacketIdField, _TimestampField];
+        _EnsurePacketsWriter();
         bool includeInfo = _Content.Info;
         bool includeFrameBytes = _Content.FrameBytes;
-        if (includeInfo)
-        {
-            fields.Add(_InfoField);
-        }
-        if (includeFrameBytes)
-        {
-            fields.Add(_FrameBytesField);
-        }
 
-        // Each column of a row group must have the same row count, and Parquet.Net requires the columns to be
-        // written in schema order.
-        _PacketsWriter ??= ParquetFileWriter.Open(_Target, _PacketsEntry, new ParquetSchema(fields), _Options);
-
-        // The id and timestamp columns are copied into pooled arrays (Parquet.Net's value-type overloads take memory,
-        // the batch
-        // keeps lists): no per-flush array garbage. The lambda captures these two locals, so a closure object exists
-        // once per
-        // row group, per flush and not per value — acceptable on this cold path. Both are returned after the awaited
-        // write.
-        using PooledColumn<int> packetIds = PooledColumn<int>.CopyOf(batch.PacketIdSpan);
+        using PooledColumn<long> packetIds = WidenPacketIds(batch.PacketIdSpan);
         using PooledColumn<long> timestamps = PooledColumn<long>.CopyOf(batch.TimestampSpan);
-        _PacketsWriter.WriteRowGroup(rowGroup =>
+        _PacketsWriter!.WriteRowGroup(rowGroup =>
         {
-            ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_PacketIdField, packetIds.Memory));
+            ParquetFileWriter.Block(rowGroup.WriteAsync<long>(_PacketIdField, packetIds.Memory));
             ParquetFileWriter.Block(rowGroup.WriteAsync<long>(_TimestampField, timestamps.Memory));
             if (includeInfo)
             {
@@ -517,11 +549,11 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
             _Target, _BuffersEntry, new ParquetSchema(_BufferPacketIdField, _BufferIndexField, _BufferBytesField),
                 _Options);
 
-        using PooledColumn<int> packetIds = PooledColumn<int>.CopyOf(batch.BufferPacketIdSpan);
+        using PooledColumn<long> packetIds = WidenPacketIds(batch.BufferPacketIdSpan);
         using PooledColumn<byte> indexes = PooledColumn<byte>.CopyOf(batch.BufferIndexSpan);
         _BuffersWriter.WriteRowGroup(rowGroup =>
         {
-            ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_BufferPacketIdField, packetIds.Memory));
+            ParquetFileWriter.Block(rowGroup.WriteAsync<long>(_BufferPacketIdField, packetIds.Memory));
             ParquetFileWriter.Block(rowGroup.WriteAsync<byte>(_BufferIndexField, indexes.Memory));
             ParquetFileWriter.Block(rowGroup.WriteAsync(_BufferBytesField, batch.BufferBytesList));
         });
@@ -547,14 +579,13 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         ReadOnlySpan<TopologyNode> topology = batch.TopologySpan;
         int count = topology.Length;
         bool includeCustomText = _Content.CustomText;
-        int[] packetIds = ArrayPool<int>.Shared.Rent(Math.Max(1, count));
+        long[] packetIds = ArrayPool<long>.Shared.Rent(Math.Max(1, count));
         int[] nodeIds = ArrayPool<int>.Shared.Rent(Math.Max(1, count));
         int[] fieldIds = ArrayPool<int>.Shared.Rent(Math.Max(1, count));
         int[] parentNodeIds = ArrayPool<int>.Shared.Rent(Math.Max(1, count));
 
         // The text column is an exact-size array (Parquet.Net takes the strings as an array, like every other string
-        // column of
-        // this sink): one array per flush, and only when the content asks for custom texts.
+        // column of this sink): one array per flush, and only when the content asks for custom texts.
         string?[] texts = includeCustomText
             ? new string?[count]
             : [];
@@ -569,14 +600,10 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
                 parentNodeIds[i] = node.ParentNodeId;
                 if (includeCustomText)
                 {
-                    // Null stays null (an absent text); a set but empty text stays the empty string. Nothing may
-                    // replace one by the other.
                     texts[i] = node.CustomText;
                 }
             }
 
-            // The schema depends on the content, which is fixed for the export, so it is built once when the file is
-            // created.
             if (_TopologyWriter is null)
             {
                 List<DataField> topologyFields = [_TopoPacketIdField, _TopoNodeIdField, _TopoFieldIdField,
@@ -590,11 +617,9 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
                     _Options);
             }
 
-            // The memory is sliced to the row count: a rented array is longer than asked, and its spare slots must not
-            // become rows. The lambda captures the arrays (one closure per row group, not per value).
             _TopologyWriter.WriteRowGroup(rowGroup =>
             {
-                ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_TopoPacketIdField, packetIds.AsMemory(0, count)));
+                ParquetFileWriter.Block(rowGroup.WriteAsync<long>(_TopoPacketIdField, packetIds.AsMemory(0, count)));
                 ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_TopoNodeIdField, nodeIds.AsMemory(0, count)));
                 ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_TopoFieldIdField, fieldIds.AsMemory(0, count)));
                 ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_TopoParentNodeIdField, parentNodeIds.AsMemory(0,
@@ -607,7 +632,7 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(packetIds);
+            ArrayPool<long>.Shared.Return(packetIds);
             ArrayPool<int>.Shared.Return(nodeIds);
             ArrayPool<int>.Shared.Return(fieldIds);
             ArrayPool<int>.Shared.Return(parentNodeIds);
@@ -641,7 +666,10 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         // columns are only ever appended); nullable because a field may have no description.
         DataField description = new DataField<string?>("description");
 
-        int count = _Catalog.Count;
+        List<FieldCatalogEntry> sortedEntries = [.. _Catalog.Values];
+        sortedEntries.Sort(static (a, b) => a.FieldIdValue.CompareTo(b.FieldIdValue));
+
+        int count = sortedEntries.Count;
         int[] fieldIds = new int[count];
         string[] names = new string[count];
         string[] uiNames = new string[count];
@@ -649,17 +677,18 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         int[] protocolIds = new int[count];
         string?[] tableNames = new string?[count];
         string?[] descriptions = new string?[count];
-        int row = 0;
-        foreach (FieldCatalogEntry entry in _Catalog.Values)
+        for (int row = 0; row < count; row++)
         {
+            FieldCatalogEntry entry = sortedEntries[row];
             fieldIds[row] = entry.FieldIdValue;
             names[row] = entry.Name;
             uiNames[row] = entry.UiName;
             fieldTypes[row] = (int)entry.FieldType;
             protocolIds[row] = entry.ProtocolIdValue;
-            tableNames[row] = entry.TableName;
+            tableNames[row] = _OpenedFieldIds.Contains(entry.FieldIdValue)
+                ? entry.TableName
+                : null;
             descriptions[row] = entry.Description;
-            row++;
         }
 
         using ParquetFileWriter writer = ParquetFileWriter.Open(
@@ -915,8 +944,8 @@ internal sealed class FieldWriterState : IDisposable
     /// write.</summary>
     private readonly FieldType _FieldType;
 
-    /// <summary>The <c>packet_id</c> key column.</summary>
-    private readonly DataField _PacketIdField = new DataField<int>("packet_id");
+    /// <summary>The <c>packet_id</c> key column (<c>INT64</c>).</summary>
+    private readonly DataField _PacketIdField = new DataField<long>("packet_id");
 
     /// <summary>The position key column: <c>node_id</c> (hierarchy shape) or <c>occurrence</c> (flat shapes).</summary>
     private readonly DataField _PositionField;
@@ -1062,11 +1091,11 @@ internal sealed class FieldWriterState : IDisposable
         _Writer ??= ParquetFileWriter.Open(_Target, _Entry, _BuildSchema(content), _Options);
 
         // Pooled copies of the two key columns (see PooledColumn); one closure per row group, not per value.
-        using PooledColumn<int> packetIds = PooledColumn<int>.CopyOf(bag.PacketIdSpan);
+        using PooledColumn<long> packetIds = ParquetBatchSink.WidenPacketIds(bag.PacketIdSpan);
         using PooledColumn<int> positions = PooledColumn<int>.CopyOf(bag.PositionSpan);
         _Writer.WriteRowGroup(rowGroup =>
         {
-            ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_PacketIdField, packetIds.Memory));
+            ParquetFileWriter.Block(rowGroup.WriteAsync<long>(_PacketIdField, packetIds.Memory));
             ParquetFileWriter.Block(rowGroup.WriteAsync<int>(_PositionField, positions.Memory));
 
             _WriteTypedValue(rowGroup, bag);

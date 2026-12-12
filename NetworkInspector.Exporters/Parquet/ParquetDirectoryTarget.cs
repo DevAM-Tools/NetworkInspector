@@ -45,6 +45,7 @@ internal sealed class ParquetDirectoryTarget : IExportTarget
             // The clean-up runs once, before the first entry, so a re-export never mixes old and new files.
             try
             {
+                DirectoryExportTarget.EnsureUnlinked(new DirectoryInfo(_Inner.RootPath));
                 Directory.CreateDirectory(_Inner.RootPath);
                 _ClearPriorArtifacts(_Inner.RootPath);
                 _Prepared = true;

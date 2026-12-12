@@ -237,9 +237,12 @@ internal sealed class DuckDbDisplayRebuildTests
             // A 128-bit value (IPv6 as UHUGEINT, UUID as UUID) is read as its decimal or canonical text: the rule of
             // the guide is
             // stated on the stored number or the stored UUID, not on how a client library maps the type to a CLR type.
-            string valueColumn = type is FieldType.IPv6Address or FieldType.Uuid
-                ? "CAST(value AS VARCHAR)"
-                : "value";
+            string valueColumn = type switch
+            {
+                FieldType.IPv6Address or FieldType.Uuid => "CAST(value AS VARCHAR)",
+                FieldType.Timestamp => "value_timestamp_ns",
+                _ => "value",
+            };
             command.CommandText =
                 Invariant($"SELECT node_id, {valueColumn}, custom_repr, custom_text FROM field_{fieldId.ToString(CultureInfo.InvariantCulture)}");
             using DuckDBDataReader reader = command.ExecuteReader();
@@ -307,7 +310,7 @@ internal sealed class DuckDbDisplayRebuildTests
     {
         using MemoryStream stream = new();
         using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel
-            .Full).WithMaxTextLength(0).Build())
+            .Full).WithMaxTextLength(LimitValue.Off).Build())
         {
             bool accepted = exporter.OnPacket(packet);
             exporter.OnFinish();

@@ -443,19 +443,42 @@ public sealed class JobManager : IAsyncDisposable
             bool immediate = remainingQueued.IsEmpty && slotsAfterPromotion < maxActiveCeiling;
             if (!immediate && remainingQueued.Length >= maxQueuedCeiling)
             {
+                // Commit any FIFO promotions unlocked by a live jobs.maxActive increase before refusing the new job,
+                // so already queued work does not sit idle behind a rejected submission.
+                int committedQueued = current.Queued.Length;
+                int committedRunning = current.RunningSlots;
+                if (!toPromote.IsEmpty)
+                {
+                    JobListState advanced = current with
+                    {
+                        Queued = remainingQueued,
+                        RunningSlots = slotsAfterPromotion,
+                        Version = current.Version + 1,
+                    };
+                    if (!ReferenceEquals(Interlocked.CompareExchange(ref _State, advanced, current), current))
+                    {
+                        continue;
+                    }
+
+                    committedQueued = remainingQueued.Length;
+                    committedRunning = slotsAfterPromotion;
+                    _RaiseChanged();
+                    _DispatchBatch(toPromote);
+                }
+
                 ((IDisposable?)candidate)?.Dispose();
                 entry = null;
                 runImmediately = false;
                 promoted = [];
-                string waitingWord = current.Queued.Length == 1
+                string waitingWord = committedQueued == 1
                     ? "job"
                     : "jobs";
-                string activePhrase = current.RunningSlots == 1
+                string activePhrase = committedRunning == 1
                     ? "1 active job is running"
-                    : string.Create(CultureInfo.InvariantCulture, $"{current.RunningSlots} active jobs are running");
+                    : string.Create(CultureInfo.InvariantCulture, $"{committedRunning} active jobs are running");
                 string eventText = string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The pending job queue already holds {JobsLimits.MaxQueued.Format(LimitValue.Of(current.Queued.Length))} {waitingWord} while {activePhrase}");
+                    $"The pending job queue already holds {JobsLimits.MaxQueued.Format(LimitValue.Of(committedQueued))} {waitingWord} while {activePhrase}");
                 failure = new JobFailure(
                     JobFailureCode.LimitExceeded,
                     _FormatHitMessage(JobsLimits.MaxQueued, eventText, maxQueuedValue));
@@ -875,7 +898,7 @@ public sealed class JobManager : IAsyncDisposable
             {
                 // Boundary to foreign code: a throwing or malformed change-hint delegate must not break limit
                 // reporting.
-                HandlerFailed?.Invoke(this, exception);
+                _RaiseHandlerFailed(exception);
             }
         }
 
@@ -1287,15 +1310,46 @@ public sealed class JobManager : IAsyncDisposable
     /// <see cref="Changed"/>.</summary>
     public event EventHandler<string>? LimitHit;
 
+    /// <summary>Counts terminal exceptions thrown by <see cref="HandlerFailed"/> observers so observer failures are
+    /// isolated without recursive callbacks.</summary>
+    private long _ErrorObserverFailures;
+
     /// <summary>
     /// The exception of a cancellation callback, a custom <c>changeHint</c> delegate, or a <see cref="Changed"/> or
-    /// <see cref="LimitHit"/> handler, so a failing callback is never silent. A handler of this event must not throw:
-    /// its exception is not caught and, on a job thread, ends the process.
+    /// <see cref="LimitHit"/> handler, so a failing callback is never silent. Each subscriber runs in its own try;
+    /// exceptions thrown by an observer are isolated and counted so admitted jobs still dispatch and later subscribers
+    /// still run.
     /// </summary>
     public event EventHandler<Exception>? HandlerFailed;
 
     /// <summary>Reports a cancellation callback exception on the observing thread.</summary>
-    internal void ReportCallbackFailure(Exception exception) => HandlerFailed?.Invoke(this, exception);
+    internal void ReportCallbackFailure(Exception exception) => _RaiseHandlerFailed(exception);
+
+    /// <summary>Invokes every <see cref="HandlerFailed"/> observer independently and isolates terminal observer
+    /// failures without recursing into application callbacks.</summary>
+    /// <param name="exception">The observer or callback failure to report.</param>
+    private void _RaiseHandlerFailed(Exception exception)
+    {
+        EventHandler<Exception>? observers = HandlerFailed;
+        if (observers is null)
+        {
+            return;
+        }
+
+        foreach (Delegate observer in observers.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<Exception>)observer)(this, exception);
+            }
+            catch (Exception)
+            {
+                // Terminal boundary: record observer failures atomically without re-entering callbacks or stranding
+                // admitted jobs.
+                _ = Interlocked.Increment(ref _ErrorObserverFailures);
+            }
+        }
+    }
 
     /// <summary>Raises Changed; each handler in its own try. Perf: GetInvocationList allocates one array per raise (per
     /// state change, not per item).</summary>
@@ -1316,7 +1370,7 @@ public sealed class JobManager : IAsyncDisposable
             catch (Exception exception)
             {
                 // Boundary to foreign code: one failing handler must neither stop the others nor the job's end.
-                HandlerFailed?.Invoke(this, exception);
+                _RaiseHandlerFailed(exception);
             }
         }
     }
@@ -1340,7 +1394,7 @@ public sealed class JobManager : IAsyncDisposable
             catch (Exception exception)
             {
                 // Boundary to foreign code: one failing handler must neither stop the others nor the job's end.
-                HandlerFailed?.Invoke(this, exception);
+                _RaiseHandlerFailed(exception);
             }
         }
     }

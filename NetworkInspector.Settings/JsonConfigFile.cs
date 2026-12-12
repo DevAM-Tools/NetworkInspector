@@ -158,7 +158,8 @@ internal static class JsonConfigFile
     /// copy of a
     /// non-seekable stream into memory without end. Residual risk: with the limits off the stream is read without a
     /// bound.
-    /// A too deep stream cannot be read a second time, so its error is the parser's, without the key of the limit.
+    /// The bounded stream tracks JSON nesting depth in a single forward pass so both size and depth hits report their
+    /// named limits without seeking or buffering the whole document.
     /// </remarks>
     internal static bool TryLoadFromStream<T>(
         Stream stream,
@@ -176,11 +177,18 @@ internal static class JsonConfigFile
             return false;
         }
 
-        using BoundedReadStream bounded = new(stream, limits.MaxFileSize.Ceiling);
+        using BoundedReadStream bounded = new(stream, limits.MaxFileSize.Ceiling, limits.MaxJsonDepth);
         bool loaded = _TryDeserialize(bounded, typeInfo, label, limits.MaxJsonDepth, out value, out error);
         if (bounded.Exceeded)
         {
             error = ExceedsMessage(label, limits.MaxFileSize);
+            value = null;
+            return false;
+        }
+
+        if (!loaded && bounded.DepthExceeded)
+        {
+            error = _TooDeepMessage(label, limits.MaxJsonDepth);
             value = null;
             return false;
         }

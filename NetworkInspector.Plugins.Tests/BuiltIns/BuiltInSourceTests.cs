@@ -477,6 +477,52 @@ internal sealed class BuiltInSourceTests
     }
 
     [Test]
+    public async Task BlfMaxContainerBytesRejectsValueAboveArrayMaxLengthAsOptionValidationError()
+    {
+        using SettingsManager options = RegistrationOptions.CreateDefaults(
+            BlfSourceRegistration.Create().RegisterOptions);
+        Setting maxContainer = Expect.NotNull(options.GetSetting("maxContainerBytes"));
+
+        await Assert.That(maxContainer.TryValidate(SettingValue.I64(0L), out _)).IsTrue();
+        await Assert.That(maxContainer.TryValidate(SettingValue.I64(Array.MaxLength), out _)).IsTrue();
+        await Assert.That(maxContainer.TryValidate(
+            SettingValue.I64((long)Array.MaxLength + 1L), out SettingProblem? problem))
+            .IsFalse();
+        await Assert.That(problem).IsNotNull();
+    }
+
+    [Test]
+    public async Task UntouchedLegacyAliasesDoNotShadowConfiguredBlfAndAscTypedLimits()
+    {
+        // Verify BlfSourceOptions leaves live MaxContainerSize active when LegacyMaxUncompressedContainerSize is null,
+        // and honors an explicit legacy override when non-null.
+        LimitWriter liveWriter = new(BlfSource.MaxContainerSizeLimit);
+        _ = liveWriter.TrySet(LimitValue.Of(128L << 10), out _);
+
+        BlfSourceOptions fromLive = new()
+        {
+            LiveLimits = def => ReferenceEquals(def, BlfSource.MaxContainerSizeLimit) ? liveWriter.Limit : null,
+            LegacyMaxUncompressedContainerSize = null,
+            LegacyPreloadBudget = null,
+            LegacyCacheBudget = null,
+            LegacyMaxDecompressionConcurrency = null,
+        };
+        await Assert.That(fromLive.MaxContainerSize).IsEqualTo(LimitValue.Of(128L << 10));
+
+        // Live profile updates propagate when no legacy alias was explicitly set.
+        _ = liveWriter.TrySet(LimitValue.Of(256L << 10), out _);
+        await Assert.That(fromLive.MaxContainerSize).IsEqualTo(LimitValue.Of(256L << 10));
+
+        // Explicit legacy alias overrides the live limit.
+        BlfSourceOptions fromLegacy = new()
+        {
+            LiveLimits = def => ReferenceEquals(def, BlfSource.MaxContainerSizeLimit) ? liveWriter.Limit : null,
+            LegacyMaxUncompressedContainerSize = 512L << 10,
+        };
+        await Assert.That(fromLegacy.MaxContainerSize).IsEqualTo(LimitValue.Of(512L << 10));
+    }
+
+    [Test]
     public async Task OptionListsMatchTheCoreSourceOptions()
     {
         using SettingsManager blf = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create().RegisterOptions);

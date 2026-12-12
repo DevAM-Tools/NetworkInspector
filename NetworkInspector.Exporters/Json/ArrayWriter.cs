@@ -46,8 +46,13 @@ internal static class ArrayWriter
     /// written.</param>
     /// <param name="includeBuffers">
     /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted
-    /// for a packet
-    /// without additional buffers.
+    /// for a packet without additional buffers.
+    /// </param>
+    /// <param name="maxDepth">
+    /// Maximum 1-based inclusive nesting depth allowed by <see cref="ExporterLimits.NestingDepth"/>.
+    /// </param>
+    /// <param name="truncatedSubtrees">
+    /// Receives the number of field subtrees omitted due to <paramref name="maxDepth"/>.
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// The packet has no field tree (a skip packet), or a buffer inside its buffer count is missing (a broken
@@ -60,8 +65,11 @@ internal static class ArrayWriter
         bool includeCustomText,
         bool includeCustomRepresentation,
         bool includeFrameBytes,
-        bool includeBuffers)
+        bool includeBuffers,
+        int maxDepth,
+        out int truncatedSubtrees)
     {
+        truncatedSubtrees = 0;
         // A skip packet has no parsed field tree to serialize: fail loudly instead of writing an empty object.
         if (!packet.HasFieldTree)
         {
@@ -109,7 +117,7 @@ internal static class ArrayWriter
         {
             buffer.Write(",\"fields\":["u8);
             FieldTreeCursor tree = new(root);
-            while (tree.MoveNext())
+            while (tree.MoveNext(maxDepth))
             {
                 if (tree.Leaving)
                 {
@@ -125,7 +133,13 @@ internal static class ArrayWriter
                 {
                     buffer.WriteByte((byte)',');
                 }
-                _WriteFieldFlat(tree.Node, ref buffer, includeCustomText, includeCustomRepresentation);
+
+                bool canDescend = tree.Depth < maxDepth;
+                if (_WriteFieldFlat(
+                    tree.Node, ref buffer, includeCustomText, includeCustomRepresentation, canDescend))
+                {
+                    truncatedSubtrees++;
+                }
             }
             buffer.WriteByte((byte)']');
         }
@@ -146,8 +160,12 @@ internal static class ArrayWriter
     /// text).</param>
     /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the
     /// value has one).</param>
-    private static void _WriteFieldFlat(Field field, ref PooledBuffer buffer, bool includeCustomText,
-        bool includeCustomRepresentation)
+    /// <param name="canDescend">Whether children of this node fit within the nesting-depth ceiling.</param>
+    /// <returns>
+    /// <see langword="true"/> when this node had children that were omitted due to the depth ceiling.
+    /// </returns>
+    private static bool _WriteFieldFlat(Field field, ref PooledBuffer buffer, bool includeCustomText,
+        bool includeCustomRepresentation, bool canDescend)
     {
         buffer.WriteByte((byte)'{');
 
@@ -198,12 +216,19 @@ internal static class ArrayWriter
             }
         }
 
-        // "children": [...] — materialize: true so nested lazy fields are exported.
+        // "children": [...] — materialize: true so nested lazy fields are exported within the depth ceiling.
         if (field.HasChildren(materialize: true))
         {
-            buffer.Write(",\"children\":["u8);
+            if (canDescend)
+            {
+                buffer.Write(",\"children\":["u8);
+                return false;
+            }
+
+            return true;
         }
 
+        return false;
     }
 
     #endregion

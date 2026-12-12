@@ -474,11 +474,8 @@ public readonly record struct Timestamp :
     /// <returns><paramref name="ts"/> plus <paramref name="duration"/>.</returns>
     /// <remarks>Uses <c>Ticks * 100</c> for exact nanosecond conversion (1 tick = 100 ns).</remarks>
     /// <exception cref="OverflowException">The result overflows the nanosecond range.</exception>
-    public static Timestamp Add(Timestamp ts, TimeSpan duration)
-    {
-        long deltaNanos = checked(duration.Ticks * 100);
-        return new Timestamp(checked(ts.AsNanos + deltaNanos));
-    }
+    public static Timestamp Add(Timestamp ts, TimeSpan duration) =>
+        new(checked((long)((Int128)ts.AsNanos + ((Int128)duration.Ticks * 100))));
 
     /// <summary>Subtracts a <see cref="TimeSpan"/> from a timestamp.</summary>
     /// <param name="ts">The timestamp.</param>
@@ -486,11 +483,8 @@ public readonly record struct Timestamp :
     /// <returns><paramref name="ts"/> minus <paramref name="duration"/>.</returns>
     /// <remarks>Uses <c>Ticks * 100</c> for exact nanosecond conversion (1 tick = 100 ns).</remarks>
     /// <exception cref="OverflowException">The result overflows the nanosecond range.</exception>
-    public static Timestamp Subtract(Timestamp ts, TimeSpan duration)
-    {
-        long deltaNanos = checked(duration.Ticks * 100);
-        return new Timestamp(checked(ts.AsNanos - deltaNanos));
-    }
+    public static Timestamp Subtract(Timestamp ts, TimeSpan duration) =>
+        new(checked((long)((Int128)ts.AsNanos - ((Int128)duration.Ticks * 100))));
     /// <summary>Returns the duration between two timestamps as a <see cref="TimeSpan"/>.</summary>
     /// <param name="a">The later timestamp for a positive duration.</param>
     /// <param name="b">The earlier timestamp for a positive duration.</param>

@@ -119,7 +119,8 @@ static void WriteJson(IEnumerable<Packet> packets)
 ## Limits And Thread-Safety Notes
 
 - Not thread-safe; call `OnPacket()` and `OnFinish()` from one thread.
-- `Compact`, `Pretty`, and `Array` write one JSON array (`[]` when zero packets were written). `JsonExportFormat.Lines` (`json:style=lines`) writes newline-delimited JSON: one self-contained single-line UTF-8 JSON object followed by `\n` per packet, and `0` bytes (creating no file) when zero packets were written.
+- `Compact`, `Pretty`, and `Array` write one JSON array (`[]` when zero packets were written). `JsonExportFormat.Lines` (`json:style=lines`) writes newline-delimited JSON: one self-contained single-line UTF-8 JSON object followed by `\n` per packet, and a valid 0-byte file when zero packets were written.
+- Numeric precision & non-finite floats: 64-bit integers (`I64`, `U64`, `Timestamp`) are emitted as exact JSON numbers (consumers using IEEE-754 doubles such as JavaScript `JSON.parse` lose precision above $2^{53}$); non-finite `F64` values (`NaN`, `±Infinity`) are emitted as `null` for strict RFC 8259 validity.
 - The tree format skips packets parsed with `FieldTreeMode.Skip`: the packet is counted as skipped and `ItemSkipped` carries
   `ExportErrorKind.SerializationError` and the message `Skip packets cannot be exported (HasFieldTree is false).` (the same kind
   and message as every exporter with a hierarchy shape, and no exception). A flat shape skips a packet that has neither a field

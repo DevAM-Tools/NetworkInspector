@@ -48,6 +48,7 @@ internal abstract class ExporterContractTests
     #region Cancellation and target count
 
     [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
     [InstanceMethodDataSource(nameof(Kinds))]
     public async Task CancellationBeforeTheSecondItemStopsTheExport(ExporterKind kind)
     {
@@ -71,6 +72,7 @@ internal abstract class ExporterContractTests
     }
 
     [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
     [InstanceMethodDataSource(nameof(Kinds))]
     public async Task ATargetCountOfTwoStopsAfterTwoItems(ExporterKind kind)
     {
@@ -99,6 +101,7 @@ internal abstract class ExporterContractTests
     #region Life cycle
 
     [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
     [InstanceMethodDataSource(nameof(Kinds))]
     public async Task ACallAfterFinishIsRefusedAndASecondFinishIsANoOp(ExporterKind kind)
     {
@@ -114,6 +117,30 @@ internal abstract class ExporterContractTests
         await Assert.That(afterFinish).IsFalse();
         await Assert.That(harness.IsFinished).IsTrue();
         await Assert.That(harness.WrittenCount).IsEqualTo(1);
+        await Assert.That(harness.SkippedCount).IsEqualTo(0);
+        await Assert.That(harness.ErrorCount).IsEqualTo(0);
+        await Assert.That(harness.EstimatedOutputBytes).IsGreaterThanOrEqualTo(0L);
+    }
+
+    [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
+    [InstanceMethodDataSource(nameof(Kinds))]
+    public async Task EmptyExportCreatesValidOutputAndDisposeDelegatesToFinish(ExporterKind kind)
+    {
+        using ExporterHarness harness = ExporterHarness.Create(kind);
+        await Assert.That(harness.HasOutputCreated).IsFalse();
+
+        harness.Finish();
+
+        await Assert.That(harness.IsFinished).IsTrue();
+        await Assert.That(harness.WrittenCount).IsEqualTo(0);
+        await Assert.That(harness.ErrorCount).IsEqualTo(0);
+        await Assert.That(harness.HasOutputCreated).IsTrue();
+        // TextExporter empty output is a valid 0-byte file; all binary/structured formats write non-zero headers/files.
+        if (kind != ExporterKind.Text)
+        {
+            await Assert.That(harness.TotalOutputBytes).IsGreaterThan(0L);
+        }
     }
 
     #endregion
@@ -121,6 +148,7 @@ internal abstract class ExporterContractTests
     #region Names
 
     [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
     [InstanceMethodDataSource(nameof(Kinds))]
     public async Task UiNameAndDescriptionDefaultAndOverride(ExporterKind kind)
     {
@@ -131,6 +159,7 @@ internal abstract class ExporterContractTests
         await Assert.That(defaults.Description).IsNull();
         await Assert.That(custom.UiName).IsEqualTo("My export");
         await Assert.That(custom.Description).IsEqualTo("run 7");
+        await Assert.That(ExporterHarness.BuildWithWhitespaceUiName(kind)).Throws<ArgumentException>();
     }
 
     #endregion
@@ -138,6 +167,7 @@ internal abstract class ExporterContractTests
     #region Builder
 
     [Test]
+    [Property("Card", "TEST-EXPORTERS-UNIFORM-API")]
     [InstanceMethodDataSource(nameof(Kinds))]
     public async Task BuildWithoutAnOutputThrows(ExporterKind kind)
     {

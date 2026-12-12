@@ -30,6 +30,13 @@ public sealed class PathSettingTests
         await Assert.That(single.AsReadOnlyView().PathFilters).IsEquivalentTo(["*.json", "*.yaml"], CollectionOrdering.Matching);
         await Assert.That(single.AsReadOnlyView().AllowsRelativePath).IsTrue();
 
+        // PathFilters must not expose a mutable backing array on either Setting or ReadOnlySettingView.
+        await Assert.That(single.PathFilters is string[]).IsFalse();
+        await Assert.That(single.AsReadOnlyView().PathFilters is string[]).IsFalse();
+        await Assert.That(() => ((IList<string>)single.PathFilters)[0] = "*.bad").Throws<NotSupportedException>();
+        await Assert.That(() => ((IList<string>)single.AsReadOnlyView().PathFilters)[0] = "*.bad")
+            .Throws<NotSupportedException>();
+
         await Assert.That(list.Type).IsEqualTo(SettingType.PathArray);
         await Assert.That(list.PathKind).IsEqualTo(SettingPathKind.Folder);
         await Assert.That(list.PathFilters).IsEmpty();

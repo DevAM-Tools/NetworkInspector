@@ -410,6 +410,19 @@ public sealed class PluginRegistry : IDisposable
         Volatile.Write(ref _Current, Volatile.Read(ref _Current).WithDisabled(pluginName, reason));
     }
 
+    /// <summary>
+    /// Withdraws every contribution previously committed by <paramref name="pluginName"/> when a sibling kind of the
+    /// same plugin fails to commit, leaving zero settings, source ownership, or probe state behind. Single-threaded
+    /// (loading thread only).
+    /// </summary>
+    /// <param name="pluginName">Name of the failed multi-kind plugin.</param>
+    private void _RollBackCommit(string pluginName)
+    {
+        RegistrySnapshot restored = Volatile.Read(ref _Current).WithoutOwner(pluginName);
+        Volatile.Write(ref _Current, restored);
+        _RebuildProbes(restored);
+    }
+
     /// <summary>Disposes the three probe managers once; later calls do nothing. Not thread-safe (loading thread
     /// only).</summary>
     public void Dispose()
@@ -750,7 +763,8 @@ public sealed class PluginRegistry : IDisposable
             _ValidateName(source.Kind, "Source kind");
             _ValidateText(source.UiName, source.Description, "Source kind", source.Kind);
             ArgumentNullException.ThrowIfNull(source.FileExtensions);
-            foreach (string extension in source.FileExtensions)
+            ImmutableArray<string> extensions = [.. source.FileExtensions];
+            foreach (string extension in extensions)
             {
                 if (extension is null || !extension.StartsWith('.'))
                 {
@@ -772,7 +786,7 @@ public sealed class PluginRegistry : IDisposable
                 }
             }
 
-            _Staged.Sources.Add(source);
+            _Staged.Sources.Add(source with { FileExtensions = extensions });
         }
 
         /// <inheritdoc/>
@@ -839,11 +853,9 @@ public sealed class PluginRegistry : IDisposable
         }
 
         /// <summary>
-        /// Seals the builder and drops what was staged. After a successful commit it disables the plugin's
-        /// contributions in the
-        /// registry (another kind of the same plugin failed); the registered settings stay so stored values do not
-        /// become orphans.
-        /// Idempotent; the loader's calls never throw.
+        /// Seals the builder and drops what was staged. After a successful commit it rolls back the plugin's
+        /// contributions and settings from the registry (another kind of the same plugin failed), leaving no reserved
+        /// names or settings behind. Idempotent; the loader's calls never throw.
         /// </summary>
         /// <exception cref="InvalidOperationException">A configure call of the plugin is running (a plugin may not
         /// discard its own
@@ -861,7 +873,8 @@ public sealed class PluginRegistry : IDisposable
             _Sealed = true;
             if (_Committed)
             {
-                _Registry.Disable(PluginName, "plugin " + PluginName + " failed to commit");
+                _Registry._RollBackCommit(PluginName);
+                _Committed = false;
             }
         }
 
@@ -1037,6 +1050,22 @@ public sealed class PluginRegistry : IDisposable
             Settings.AddRange(staged.Settings.Select(item => new Owned<(SettingScope Scope,
                 Action<SettingsRegistrar> Register)>(pluginName, item))),
             _Disabled);
+
+        /// <summary>A new snapshot with every contribution owned by <paramref name="pluginName"/> removed.</summary>
+        /// <param name="pluginName">Plugin name, any case.</param>
+        internal RegistrySnapshot WithoutOwner(string pluginName)
+        {
+            bool Keep<T>(Owned<T> owned) =>
+                !string.Equals(owned.PluginName, pluginName, StringComparison.OrdinalIgnoreCase);
+
+            return new RegistrySnapshot(
+                [.. StackContributions.Where(Keep)],
+                [.. _AllSources.Where(Keep)],
+                [.. _AllFrameExporters.Where(Keep)],
+                [.. _AllPacketExporters.Where(Keep)],
+                [.. Settings.Where(Keep)],
+                _Disabled);
+        }
 
         /// <summary>A new snapshot in which the plugin is disabled; the same snapshot when it already is (the first
         /// reason stays).</summary>

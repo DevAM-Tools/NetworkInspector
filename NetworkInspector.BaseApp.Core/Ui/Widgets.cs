@@ -656,23 +656,56 @@ public sealed class WidgetRegistry
     }
 
     /// <summary>The default dashboard.</summary>
-    private DashboardLayout _DefaultLayout = new([]);
+    private DashboardLayout _DefaultLayout = new(Array.AsReadOnly(Array.Empty<DashboardColumn>()));
+
+    /// <summary>1 once layout configuration is frozen at build; <see cref="TryAdd(WidgetType, out string?)"/> stays
+    /// open for plugins.</summary>
+    private int _LayoutConfigFrozen;
+
+    /// <summary>1 after <see cref="DisableLayoutPersistence"/> was called.</summary>
+    private int _LayoutPersistenceDisabled;
 
     /// <summary>Creates the empty registry of one builder.</summary>
     internal WidgetRegistry()
     {
     }
 
+    /// <summary>Whether dashboard layout persistence is enabled (the default); <see langword="false"/> after
+    /// <see cref="DisableLayoutPersistence"/>.</summary>
+    public bool IsLayoutPersistenceEnabled => Volatile.Read(ref _LayoutPersistenceDisabled) == 0;
+
+    /// <summary>Disables dashboard layout persistence for this application run: the dashboard starts from
+    /// <see cref="DefaultLayout"/>, neither reads nor writes <c>"dashboard"</c> in <c>ui-state.json</c>, and omits the
+    /// dashboard layout menu, layout transfer/reset commands, and <c>ui.layoutImportSize</c>. Idempotent before
+    /// build.</summary>
+    /// <exception cref="InvalidOperationException">Called after the core was built.</exception>
+    public void DisableLayoutPersistence()
+    {
+        _ThrowIfLayoutConfigFrozen();
+        Volatile.Write(ref _LayoutPersistenceDisabled, 1);
+    }
+
     /// <summary>The dashboard of a first start and of <c>dashboard.reset</c>; every type must be registered at
     /// build.</summary>
     /// <exception cref="ArgumentNullException">Set to null.</exception>
+    /// <exception cref="InvalidOperationException">Set after the core was built.</exception>
     public DashboardLayout DefaultLayout
     {
         get => Volatile.Read(ref _DefaultLayout);
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            _ThrowIfLayoutConfigFrozen();
             Volatile.Write(ref _DefaultLayout, value);
+        }
+    }
+
+    /// <summary>Throws when layout configuration was frozen by build.</summary>
+    private void _ThrowIfLayoutConfigFrozen()
+    {
+        if (Volatile.Read(ref _LayoutConfigFrozen) != 0)
+        {
+            throw new InvalidOperationException("Dashboard layout configuration cannot be changed after build.");
         }
     }
 
@@ -742,20 +775,131 @@ public sealed class WidgetRegistry
         ? registered.Plugin
         : null;
 
-    /// <summary>Checks the default dashboard at build: every type registered.</summary>
-    /// <param name="problem"><c>The default dashboard names the widget type {id}, which no one registered.</c></param>
-    /// <returns><see langword="false"/> when a type is missing.</returns>
+    /// <summary>Checks the default dashboard at build, copies it into immutable owned storage, and freezes layout
+    /// configuration (while keeping <see cref="TryAdd(WidgetType, out string?)"/> open for plugins).</summary>
+    /// <param name="problem">One sentence naming the first invalid property.</param>
+    /// <returns><see langword="false"/> when any rule is broken.</returns>
     internal bool TryCheckDefault([NotNullWhen(false)] out string? problem)
     {
-        foreach (DashboardColumn column in DefaultLayout.Columns)
+        DashboardLayout layout = Volatile.Read(ref _DefaultLayout);
+        IReadOnlyList<DashboardColumn>? columns = layout.Columns;
+        if (columns is null)
         {
-            if (!TryGet(column.TypeId, out _))
+            problem = "The default dashboard has no column list.";
+            return false;
+        }
+
+        long maxWidgets = BaseAppLimits.UiWidgets.DefaultValue.Ceiling;
+        if (columns.Count > maxWidgets)
+        {
+            problem = Invariant($"The default dashboard holds {columns.Count} widgets; the built-in limit is {maxWidgets}.");
+            return false;
+        }
+
+        DashboardColumn[] snapshot = new DashboardColumn[columns.Count];
+        HashSet<long> seenIds = [];
+        for (int index = 0; index < columns.Count; index++)
+        {
+            DashboardColumn? column = columns[index];
+            if (column is null)
+            {
+                problem = Invariant($"Default dashboard entry {index + 1} is null.");
+                return false;
+            }
+
+            if (column.Widget.Value <= 0 || !seenIds.Add(column.Widget.Value))
+            {
+                problem = "The default dashboard needs unique positive widget IDs.";
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(column.TypeId) || !TryGet(column.TypeId, out WidgetType? type))
             {
                 problem = Invariant($"The default dashboard names the widget type {column.TypeId}, which no one registered.");
                 return false;
             }
+
+            if (column.Placement != WidgetPlacement.Docked)
+            {
+                problem = Invariant($"Default dashboard widget {column.Widget.Value} must be docked.");
+                return false;
+            }
+
+            if (!double.IsFinite(column.WidthShare) || column.WidthShare <= 0)
+            {
+                problem = Invariant($"Default dashboard widget {column.Widget.Value} has no valid width share.");
+                return false;
+            }
+
+            if (!DataPalette.IsColor(column.Color))
+            {
+                problem = Invariant($"Default dashboard widget {column.Widget.Value} has no valid palette color.");
+                return false;
+            }
+
+            if (column.StateJson is null)
+            {
+                problem = Invariant($"Default dashboard widget {column.Widget.Value} has no state JSON.");
+                return false;
+            }
+
+            if (!_TryNormalizeDefaultState(type, column.Widget.Value, column.StateJson, out string? normalizedState,
+                out problem))
+            {
+                return false;
+            }
+
+            snapshot[index] = new DashboardColumn(column.Widget, type.Id, column.WidthShare, WidgetPlacement.Docked,
+                normalizedState, column.Color);
         }
 
+        Volatile.Write(ref _DefaultLayout, new DashboardLayout(Array.AsReadOnly(snapshot)));
+        Volatile.Write(ref _LayoutConfigFrozen, 1);
+        problem = null;
+        return true;
+    }
+
+    /// <summary>Validates and normalizes one default column's state JSON.</summary>
+    /// <param name="type">The registered widget type.</param>
+    /// <param name="widgetId">The widget id, for error messages.</param>
+    /// <param name="stateJson">The declared state JSON (non-null).</param>
+    /// <param name="normalized">The compact normalized state JSON.</param>
+    /// <param name="problem">Why the state is invalid.</param>
+    /// <returns><see langword="true"/> when valid.</returns>
+    private static bool _TryNormalizeDefaultState(WidgetType type, long widgetId, string stateJson,
+        [NotNullWhen(true)] out string? normalized, [NotNullWhen(false)] out string? problem)
+    {
+        if (stateJson.Length == 0)
+        {
+            normalized = type.DefaultStateJson;
+            problem = null;
+            return true;
+        }
+
+        if (type.IsPersistent)
+        {
+            if (type.TryRestore(widgetId, type.StoredStateVersion, stateJson, out string? restored,
+                out string? warning))
+            {
+                normalized = restored;
+                problem = null;
+                return true;
+            }
+
+            normalized = null;
+            problem = warning ?? Invariant($"The default state of widget {widgetId} ({type.Id}) is not valid.");
+            return false;
+        }
+
+        if (!StrictParameters.TryRead(Encoding.UTF8.GetBytes(stateJson), type.StateShape,
+            Invariant($"widget type {type.Id}"), out object? value, out CommandError readError))
+        {
+            normalized = null;
+            problem = Invariant($"Default dashboard widget {widgetId} ({type.Id}): {readError.Message}");
+            return false;
+        }
+
+        normalized = JsonSerializer.Serialize(value, type.StateShape.TypeInfo);
         problem = null;
         return true;
     }

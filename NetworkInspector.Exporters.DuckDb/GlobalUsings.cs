@@ -15,12 +15,17 @@ global using System.Text;
 global using System.Threading;
 #endregion
 
+#region External Dependencies
+global using DuckDB.NET.Data;
+#endregion
+
 #region NetworkInspector.Core
 global using NetworkInspector.Core;
 global using NetworkInspector.Core.Errors;
 global using NetworkInspector.Core.Fields;
 global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Interfaces;
+global using NetworkInspector.Limits;
 global using NetworkInspector.Values;
 #endregion
 
@@ -29,8 +34,4 @@ global using NetworkInspector.Exporters;
 global using NetworkInspector.Exporters.Columnar;
 global using NetworkInspector.Exporters.Content;
 global using NetworkInspector.Exporters.Writing;
-#endregion
-
-#region External Dependencies
-global using DuckDB.NET.Data;
 #endregion

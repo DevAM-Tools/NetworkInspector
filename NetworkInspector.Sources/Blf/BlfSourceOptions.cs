@@ -164,6 +164,72 @@ public sealed class BlfSourceOptions : IFileSourceOptions
         }
     }
 
+    /// <summary>Optional legacy preload override; <see langword="null"/> leaves live <c>blf.maxPreloadSize</c>
+    /// active.</summary>
+    public long? LegacyPreloadBudget
+    {
+        init
+        {
+            if (value is long budget)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(budget, nameof(LegacyPreloadBudget));
+                _MaxPreloadSize = LimitValue.Of(Math.Min(budget, Array.MaxLength));
+                _HasExplicitMaxPreloadSize = true;
+            }
+        }
+    }
+
+    /// <summary>Optional legacy cache budget override; <see langword="null"/> leaves live
+    /// <c>blf.containerCacheSize</c> active.</summary>
+    public int? LegacyCacheBudget
+    {
+        init
+        {
+            if (value is int budget)
+            {
+                _ContainerCacheSize = LimitOptionValue.Check(
+                    BlfSource.ContainerCacheSizeLimit, LimitValue.Of(budget), nameof(LegacyCacheBudget));
+                _HasExplicitContainerCacheSize = true;
+            }
+        }
+    }
+
+    /// <summary>Optional legacy container-size override; <see langword="null"/> leaves live
+    /// <c>blf.maxContainerSize</c> active.</summary>
+    public long? LegacyMaxUncompressedContainerSize
+    {
+        init
+        {
+            if (value is long size)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(size, nameof(LegacyMaxUncompressedContainerSize));
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(
+                    size, Array.MaxLength, nameof(LegacyMaxUncompressedContainerSize));
+                _LegacySize = true;
+                _MaxContainerSize = size == 0
+                    ? LimitValue.Off
+                    : LimitValue.Of(size);
+                _HasExplicitMaxContainerSize = true;
+            }
+        }
+    }
+
+    /// <summary>Optional legacy decompression concurrency override; <see langword="null"/> leaves live
+    /// <c>blf.maxParallelDecompressions</c> active.</summary>
+    public int? LegacyMaxDecompressionConcurrency
+    {
+        init
+        {
+            if (value is int concurrency)
+            {
+                _MaxParallelDecompressions = LimitOptionValue.Check(
+                    BlfSource.MaxParallelDecompressionsLimit, LimitValue.Of(concurrency),
+                    nameof(LegacyMaxDecompressionConcurrency));
+                _HasExplicitMaxParallelDecompressions = true;
+            }
+        }
+    }
+
     #region Limits
 
     /// <summary>Legacy preload budget. Null disables preloading.</summary>

@@ -82,6 +82,64 @@ internal sealed class PluginRegistryTests
     }
 
     [Test]
+    public async Task DiscardAfterCommitRollsBackSettingsAndOwnershipForNextPlugin()
+    {
+        using PluginRegistry registry = new();
+        PluginIdentity firstId = new(
+            "FailedMultiKind", "FailedMultiKind", string.Empty, "1.0.0", string.Empty,
+            ["networkinspector"], string.Empty, string.Empty, true);
+        ContributionRecorder firstRecorder = new(firstId.Name);
+        IPluginBuilder firstBuilder = registry.CreateBuilder(firstId, firstRecorder);
+        firstBuilder.AddSource(ScriptedPlugin.Source("RolledBackKind"));
+        firstBuilder.AddSettings(SettingScope.Application, static r =>
+            r.RegisterBoolSetting("rolled.flag", "Flag", "rolled", false));
+        firstBuilder.Commit();
+
+        // Simulate a sibling kind failing to commit: Discard must roll back ownership and settings completely.
+        firstBuilder.Discard();
+        firstBuilder.Discard(); // idempotent repeat
+
+        await Assert.That(registry.SourceOwner("RolledBackKind")).IsNull();
+        using SettingsManager appSettings = new();
+        _ = registry.ApplySettings(SettingScope.Application, appSettings);
+        await Assert.That(appSettings.GetSetting("rolled.flag")).IsNull();
+
+        // A subsequent healthy plugin can now claim the exact same source kind and setting name.
+        PluginIdentity nextId = new(
+            "HealthyNext", "HealthyNext", string.Empty, "1.0.0", string.Empty,
+            ["networkinspector"], string.Empty, string.Empty, true);
+        ContributionRecorder nextRecorder = new(nextId.Name);
+        IPluginBuilder nextBuilder = registry.CreateBuilder(nextId, nextRecorder);
+        nextBuilder.AddSource(ScriptedPlugin.Source("RolledBackKind"));
+        nextBuilder.AddSettings(SettingScope.Application, static r =>
+            r.RegisterBoolSetting("rolled.flag", "Flag", "rolled", true));
+        nextBuilder.Commit();
+
+        await Assert.That(registry.SourceOwner("RolledBackKind")).IsEqualTo("HealthyNext");
+        _ = registry.ApplySettings(SettingScope.Application, appSettings);
+        await Assert.That(appSettings.GetBoolSetting("rolled.flag")).IsTrue();
+    }
+
+    [Test]
+    public async Task MutatingSourceFileExtensionsListAfterRegistrationDoesNotChangePublishedSnapshot()
+    {
+        using LoaderHarness harness = new("registry-immutable-ext");
+        List<string> mutable = [".custom"];
+        await harness.LoadAsync([], [
+            new ScriptedPlugin("P1", b => b.AddSource(ScriptedPlugin.Source("Custom") with
+            {
+                FileExtensions = mutable,
+            })),
+        ]);
+
+        mutable[0] = ".hijacked";
+        mutable.Add(".extra");
+
+        await Assert.That(harness.Registry.TryGetSource("Custom", out SourceRegistration? reg, out _)).IsTrue();
+        await Assert.That(reg!.FileExtensions).IsEquivalentTo([".custom"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     [Arguments("")]
     [Arguments("a b")]
     [Arguments("1x")]

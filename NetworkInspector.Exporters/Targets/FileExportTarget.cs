@@ -75,6 +75,15 @@ public sealed class FileExportTarget : IExportTarget
 
         try
         {
+            // Security: refuse symbolic links or reparse points on the target file and its immediate parent
+            // directory without walking OS ancestor directories (e.g. /tmp -> /private/tmp on macOS).
+            string? parentDir = Path.GetDirectoryName(FullPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                DirectoryExportTarget.EnsureUnlinked(new DirectoryInfo(parentDir));
+            }
+            DirectoryExportTarget.EnsureUnlinked(new FileInfo(FullPath));
+
             stream = new BufferedStream(new FileStream(FullPath, FileMode.Create, FileAccess.Write, FileShare.None),
                 _BufferSize);
             failure = string.Empty;
@@ -85,6 +94,10 @@ public sealed class FileExportTarget : IExportTarget
             or NotSupportedException
             or System.Security.SecurityException)
         {
+            // Release reservation on open failure so a subsequent caller attempt sees the real filesystem reason
+            // (matching DirectoryExportTarget's reservation-release semantics).
+            Volatile.Write(ref _Opened, 0);
+
             // The open failures a file system produces are expected failures of the export (missing folder, access
             // denied).
             failure = exception.Message;

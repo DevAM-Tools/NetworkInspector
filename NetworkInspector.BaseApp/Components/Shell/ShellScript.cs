@@ -248,11 +248,15 @@ internal sealed class ShellScript(IJSRuntime js) : IAsyncDisposable
         }
     }
 
-    /// <summary>Imports the module once.</summary>
+    /// <summary>Imports the module once, retrying after a failed or canceled import.</summary>
     /// <returns>The module.</returns>
     private Task<IJSObjectReference> _ModuleAsync()
     {
-        _Import ??= js.InvokeAsync<IJSObjectReference>("import", ModuleUrl).AsTask();
+        if (_Import is null || _Import.IsCanceled || _Import.IsFaulted)
+        {
+            _Import = js.InvokeAsync<IJSObjectReference>("import", ModuleUrl).AsTask();
+        }
+
         return _Import;
     }
 

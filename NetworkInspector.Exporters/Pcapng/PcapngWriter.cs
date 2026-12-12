@@ -528,13 +528,13 @@ internal sealed class PcapngWriter
     internal static bool TryBlockLength(int payloadLength, out uint blockLength)
     {
         blockLength = 0;
-        if (payloadLength < 0 || payloadLength > int.MaxValue - 3)
+        if (payloadLength < 0 || payloadLength > ExporterLimits.MaxPcapngSnapLength)
         {
             return false;
         }
 
         long total = (long)_EpbHeaderSize + PcapPadding.PaddedLength(payloadLength) + _TrailingLengthSize;
-        if (total > uint.MaxValue)
+        if (total > int.MaxValue - 3)
         {
             return false;
         }
@@ -712,52 +712,44 @@ internal sealed class PcapngWriter
     #region Timestamps
 
     /// <summary>
-    /// Converts a nanosecond timestamp to the target resolution.
+    /// Converts a nanosecond timestamp to the target decimal resolution (0..9).
     /// Negative timestamps (before Unix epoch) are clamped to 0 since PCAPNG timestamps are unsigned.
-    /// Coarser resolutions truncate toward zero. Finer-than-nanosecond resolutions multiply and saturate at
-    /// <see cref="ulong.MaxValue"/>: a timestamp of about 1.8e18 nanoseconds since the Unix epoch only fits up to
-    /// resolution 10, so finer exponents saturate for realistic timestamps.
+    /// Coarser resolutions truncate toward zero.
     /// </summary>
     /// <param name="timestamp">The timestamp in nanoseconds since the Unix epoch.</param>
     /// <param name="tsResolution">
-    /// Decimal power-of-ten exponent of the tick length (6 = microseconds, 9 = nanoseconds); 0 to 19, as the exporter
-    /// builder guarantees.
+    /// Decimal power-of-ten exponent of the tick length (0..9; 6 = microseconds, 9 = nanoseconds).
     /// </param>
     /// <returns>The tick count in the requested resolution.</returns>
-    /// <exception cref="System.Diagnostics.UnreachableException">
-    /// <paramref name="tsResolution"/> is above 27, so the power of ten is outside the table (the builder allows 0 to
-    /// 19).
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="tsResolution"/> is above 9.
     /// </exception>
     internal static ulong ConvertTimestamp(Timestamp timestamp, byte tsResolution)
     {
+        if (tsResolution > TsResolNanoseconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(tsResolution),
+                tsResolution,
+                "PCAPNG timestamp resolution exponent must be between 0 and 9.");
+        }
+
         long nanos = timestamp.AsNanos;
         // PCAPNG timestamps are unsigned — clamp negative values to 0
         ulong nanosUnsigned = (ulong)Math.Max(nanos, 0);
 
-        // The two common resolutions are handled first, without a table lookup: nanoseconds is the identity and
-        // microseconds a constant division the JIT can turn into a multiplication.
         if (tsResolution == TsResolNanoseconds)
         {
             return nanosUnsigned;
         }
+
         if (tsResolution == TsResolMicroseconds)
         {
             return nanosUnsigned / 1_000;
         }
-        if (tsResolution < 9)
-        {
-            // Coarser resolution: divide
-            ulong divisor = _Pow10((uint)(9 - tsResolution));
-            return nanosUnsigned / divisor;
-        }
-        // Finer resolution (rare): multiply with saturation
-        ulong multiplier = _Pow10((uint)(tsResolution - 9));
-        if (multiplier != 0 && nanosUnsigned > ulong.MaxValue / multiplier)
-        {
-            return ulong.MaxValue;
-        }
 
-        return nanosUnsigned * multiplier;
+        ulong divisor = _Pow10((uint)(9 - tsResolution));
+        return nanosUnsigned / divisor;
     }
 
     /// <summary>Computes 10^exponent by table lookup for the exponents 0 to 18.</summary>

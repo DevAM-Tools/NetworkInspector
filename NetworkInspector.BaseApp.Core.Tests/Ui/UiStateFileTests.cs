@@ -427,6 +427,276 @@ public sealed class UiStateFileTests
         await Assert.That(File.Exists(folder.Combine("ui-state.json.0a1b.tmp"))).IsTrue();
     }
 
+    [Test, Property("Card", "TEST-APP-UI-STATE-SAVED")]
+    public async Task OlderTimerSaveCannotOverwriteFinalShutdownState()
+    {
+        using TempFolder folder = new();
+        ManualTimeProvider time = new();
+        using ManualResetEventSlim enteredFirst = new(false);
+        using ManualResetEventSlim releaseFirst = new(false);
+        int saves = 0;
+
+        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder =>
+        {
+            new SampleUi().Declare(builder);
+            builder.Time = time;
+        }, mode: StartMode.Web);
+        await TestComposition.AcceptAndLoadAsync(core);
+
+        _ = await WidgetCommandTests.CreateCounter(core);
+        UiStateFile file = core.Parts.Runtime.Ui.File;
+        file.BeforeMove = () =>
+        {
+            if (Interlocked.Increment(ref saves) == 1)
+            {
+                enteredFirst.Set();
+                _ = releaseFirst.Wait(TimeSpan.FromSeconds(10));
+            }
+        };
+
+        // Fire the first timer save on a background thread so it pauses at BeforeMove with 1 widget.
+        Task firstTimer = Task.Run(() => time.Advance(TimeSpan.FromSeconds(1)));
+        await Assert.That(await Task.Run(() => enteredFirst.Wait(TimeSpan.FromSeconds(10)))).IsTrue();
+
+        // While the first save is paused, add a second widget and start shutdown.
+        _ = await WidgetCommandTests.CreateCounter(core);
+        Task shutdown = core.DisposeAsync().AsTask();
+
+        // Give shutdown a moment to reach CloseAsync, then release the first save.
+        await Task.Delay(50);
+        releaseFirst.Set();
+        await firstTimer.WaitAsync(TimeSpan.FromSeconds(10));
+        await shutdown.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await using CoreComposition restored = await new SampleUi().BuildAsync(folder.Path, StartMode.Web);
+        await Assert.That(restored.Dashboard.Value.Columns.Count).IsEqualTo(2);
+    }
+
+    [Test, Property("Card", "TEST-APP-UI-STATE-SAVED")]
+    public async Task OverlappingTimerSavesLeaveNewestSnapshot()
+    {
+        using TempFolder folder = new();
+        using ManualResetEventSlim enteredFirst = new(false);
+        using ManualResetEventSlim releaseFirst = new(false);
+        int saves = 0;
+
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, StartMode.Web);
+        _ = await WidgetCommandTests.CreateCounter(core);
+        UiStateFile file = core.Parts.Runtime.Ui.File;
+        file.BeforeMove = () =>
+        {
+            if (Interlocked.Increment(ref saves) == 1)
+            {
+                enteredFirst.Set();
+                _ = releaseFirst.Wait(TimeSpan.FromSeconds(10));
+            }
+        };
+
+        Task firstSave = Task.Run(file.SaveNow);
+        await Assert.That(await Task.Run(() => enteredFirst.Wait(TimeSpan.FromSeconds(10)))).IsTrue();
+
+        _ = await WidgetCommandTests.CreateCounter(core);
+        Task secondSave = Task.Run(file.SaveNow);
+        await Task.Delay(50);
+        releaseFirst.Set();
+        await Task.WhenAll(firstSave, secondSave).WaitAsync(TimeSpan.FromSeconds(10));
+        file.BeforeMove = null;
+
+        await using CoreComposition restored = await new SampleUi().BuildAsync(folder.Path, StartMode.Web);
+        await Assert.That(restored.Dashboard.Value.Columns.Count).IsEqualTo(2);
+    }
+
+    [Test, Property("Card", "TEST-APP-LIMIT-STATE-FILE")]
+    public async Task RestoreHandlesShortGrowingAndUnreadableStreamsViaSingleHandle()
+    {
+        using TempFolder folder = new();
+        byte[] validBytes = Encoding.UTF8.GetBytes(_Valid);
+
+        // Short read (EOF before declared Length): one Warning, defaults kept.
+        await _AssertStreamFallbackAsync(folder.Combine("short"),
+            new SyntheticLengthStream(validBytes, declaredLength: validBytes.Length + 10, extraTrailingByte: false),
+            "cannot be read");
+
+        // Growing file (trailing byte after declared Length): one Warning, defaults kept.
+        await _AssertStreamFallbackAsync(folder.Combine("growing"),
+            new SyntheticLengthStream(validBytes, declaredLength: validBytes.Length - 1, extraTrailingByte: true),
+            "grew while it was read");
+
+        // Unreadable stream (IOException on open): one Warning, defaults kept.
+        await _AssertStreamFallbackAsync(folder.Combine("unreadable"), null, "cannot be read",
+            openFactory: static _ => throw new IOException("locked by another process"));
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    [Property("Card", "TEST-WIDGET-NO-PERSIST")]
+    public async Task DisabledLayoutPersistenceSkipsDashboardRestoreAndSave(bool withPlugins)
+    {
+        using TempFolder folder = new();
+        ManualTimeProvider clock = new();
+        DashboardLayout defaultLayout = new([
+            new DashboardColumn(new WidgetId(1), "sample.clock", 1.0, WidgetPlacement.Docked, "{\"zone\":\"UTC\"}"),
+        ]);
+        SampleUi.WriteState(folder.Path, """
+            {"formatVersion":1,"page":{"id":"jobs","parameters":null},"dashboard":[
+            {"widget":1,"type":"sample.counter","share":1.0,"state":{"value":7}},
+            {"widget":2,"type":"other.missing","share":1.0,"state":{"x":1}},
+            {"widget":3,"share":-1,"state":{}}],
+            "detailsShares":{"messages":0.5},"parts":{"sample.filter":{"filter":"abc"}}}
+            """);
+
+        Action<CoreBuilder> configure = builder =>
+        {
+            builder.Time = clock;
+            builder.Widgets.DefaultLayout = defaultLayout;
+            builder.Widgets.DisableLayoutPersistence();
+            if (withPlugins)
+            {
+                TestComposition.WithTestKindOnly(builder);
+            }
+        };
+
+        await using (CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.Web,
+            configure: configure))
+        {
+            await TestComposition.AcceptAndLoadAsync(core);
+            await Assert.That(core.IsLayoutPersistenceEnabled).IsFalse();
+            await Assert.That(core.Pages.OpenPage.Value.Id).IsEqualTo("jobs");
+            await Assert.That(core.DetailsShares.Value.ShareOf("messages")).IsEqualTo(0.5);
+            await Assert.That(core.Dashboard.Value.Columns.Count).IsEqualTo(1);
+            await Assert.That(core.Dashboard.Value.Columns[0].TypeId).IsEqualTo("sample.clock");
+            await Assert.That(SampleUi.UiWarnings(core).Length).IsEqualTo(0);
+
+            // Live persistent widget mutations schedule no UI state save even past the 1 s debounce.
+            JsonCommandAnswer created = await core.Commands.Run("widget.create",
+                "{\"type\":\"sample.counter\",\"state\":{\"value\":42}}");
+            await Assert.That(created.Ok).IsTrue();
+            long counterId = WidgetCommandTests.IdOf(created);
+            await Assert.That((await core.Commands.Run("widget.setColor",
+                Invariant($"{{\"widget\":{counterId},\"color\":3}}"))).Ok).IsTrue();
+            await Assert.That((await core.Commands.Run("dashboard.move",
+                Invariant($"{{\"widget\":{counterId},\"index\":0}}"))).Ok).IsTrue();
+            await Assert.That((await core.Commands.Run("dashboard.resize",
+                Invariant($"{{\"left\":{counterId},\"right\":1,\"leftShare\":0.6}}"))).Ok).IsTrue();
+
+            int savesBeforeAdvance = 0;
+            core.Parts.Runtime.Ui.File.BeforeMove = () => Interlocked.Increment(ref savesBeforeAdvance);
+            clock.Advance(TimeSpan.FromSeconds(2));
+            await Assert.That(savesBeforeAdvance).IsEqualTo(0);
+            core.Parts.Runtime.Ui.File.BeforeMove = null;
+
+            foreach (string omitted in new[] { "dashboard.export", "dashboard.import", "dashboard.importUndo",
+                "dashboard.restoreKept", "dashboard.reset" })
+            {
+                CommandError error = Expect.Error(await core.Commands.Run(omitted));
+                await Assert.That(error.Code).IsEqualTo(CommandErrorCode.UnknownCommand);
+            }
+
+            await Assert.That(core.Parts.ApplicationSettings.GetSetting(BaseAppLimits.UiLayoutImportSize.Key)).IsNull();
+        }
+
+        string saved = await File.ReadAllTextAsync(folder.Combine("ui-state.json"));
+        await Assert.That(saved).Contains("\"id\":\"jobs\"");
+        await Assert.That(saved).Contains("\"messages\":0.5");
+        await Assert.That(saved).DoesNotContain("\"dashboard\"");
+        await Assert.That(saved).DoesNotContain("sample.counter");
+
+        // Next start shows the default dashboard again with zero dashboard warnings.
+        await using CoreComposition restarted = await new SampleUi().BuildAsync(folder.Path, StartMode.Web,
+            configure: configure);
+        await Assert.That(restarted.Pages.OpenPage.Value.Id).IsEqualTo("jobs");
+        await Assert.That(restarted.DetailsShares.Value.ShareOf("messages")).IsEqualTo(0.5);
+        await Assert.That(restarted.Dashboard.Value.Columns.Count).IsEqualTo(1);
+        await Assert.That(restarted.Dashboard.Value.Columns[0].TypeId).IsEqualTo("sample.clock");
+        await Assert.That(SampleUi.UiWarnings(restarted).Length).IsEqualTo(0);
+    }
+
+    /// <summary>Exercises <see cref="UiStateFile.Restore"/> directly against a synthetic stream seam.</summary>
+    /// <param name="path">The settings folder.</param>
+    /// <param name="stream">The stream to return, or null when <paramref name="openFactory"/> throws.</param>
+    /// <param name="expectedWarning">Text expected in the emitted Warning.</param>
+    /// <param name="openFactory">Optional custom open delegate.</param>
+    /// <returns>A task.</returns>
+    private static async Task _AssertStreamFallbackAsync(string path, Stream? stream, string expectedWarning,
+        Func<string, Stream>? openFactory = null)
+    {
+        _ = Directory.CreateDirectory(path);
+        UiStateStore store = new(TimeProvider.System);
+        PageRegistry pages = new(store);
+        _ = pages.TryFreeze(out _);
+        WidgetRegistry widgets = new();
+        DashboardState dashboard = new(store, widgets, TestLimits.Live(BaseAppLimits.UiWidgets),
+            TestLimits.Live(BaseAppLimits.UiLayoutImportSize));
+        DetailsSharesState details = new(store);
+        MessageHub messages = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries),
+            TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        store.AttachMessages(messages);
+        store.Freeze();
+        UiStateFile file = new(path, StartMode.Web, store, pages, dashboard, details,
+            TestLimits.Live(BaseAppLimits.UiStateFileSize), messages, TimeProvider.System)
+        {
+            OpenRead = openFactory ?? (_ => stream!),
+        };
+
+        file.Restore();
+
+        await Assert.That(pages.OpenPage.Value.Id).IsEqualTo(pages.StartPage);
+        await Assert.That(dashboard.Part.Value.Columns.Count).IsEqualTo(0);
+        MessageEntry[] warnings = [.. messages.Read().Where(static entry => entry.Type == MessageType.Warning)];
+        await Assert.That(warnings.Length).IsEqualTo(1);
+        await Assert.That(warnings[0].Text).Contains(expectedWarning);
+    }
+
+    /// <summary>A read-only stream reporting a controlled <see cref="Length"/> to test short and growing
+    /// reads.</summary>
+    /// <param name="data">The readable bytes.</param>
+    /// <param name="declaredLength">The length returned by <see cref="Length"/>.</param>
+    /// <param name="extraTrailingByte">Whether reads past <paramref name="declaredLength"/> still yield
+    /// bytes.</param>
+    private sealed class SyntheticLengthStream(byte[] data, long declaredLength, bool extraTrailingByte) : Stream
+    {
+        private int _Position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => declaredLength;
+
+        public override long Position
+        {
+            get => _Position;
+            set => _Position = (int)value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int limit = extraTrailingByte ? data.Length : Math.Min(data.Length, (int)declaredLength);
+            int remaining = Math.Max(0, limit - _Position);
+            int take = Math.Min(count, remaining);
+            if (take > 0)
+            {
+                Array.Copy(data, _Position, buffer, offset, take);
+                _Position += take;
+            }
+
+            return take;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     #endregion
 }
 

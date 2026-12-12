@@ -199,87 +199,46 @@ internal sealed class AgentLimitsMiddleware(RequestDelegate next)
 
         int bound = sizeCeiling >= int.MaxValue - 1 ? int.MaxValue - 1 : (int)sizeCeiling + 1;
         long? length = context.Request.ContentLength;
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length is { } known
+        int initialCapacity = length is { } known
             ? (int)Math.Min(known, bound)
-            : Math.Min(_FirstBuffer, bound));
+            : Math.Min(_FirstBuffer, bound);
+        using BoundedBodyBuffer bodyBuffer = new(ArrayPool<byte>.Shared, initialCapacity);
+        int read;
         try
         {
-            int read;
-            try
-            {
-                (buffer, read) = await _ReadAsync(context.Request.Body, buffer, bound, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge
-                && !context.Response.HasStarted)
-            {
-                await _RefuseAsync(context, StatusCodes.Status413PayloadTooLarge, BaseAppLimits.HitMessage(BaseAppLimits
-                    .AgentRequestSize,
-                    "The chunked request body is larger", sizeValue)).ConfigureAwait(false);
-                return;
-            }
-            catch (OperationCanceledException) when (timer.IsCancellationRequested && !original.IsCancellationRequested
-                && !context.Response.HasStarted)
-            {
-                context.Response.Headers.Connection = "close";
-                await _RefuseAsync(context, StatusCodes.Status408RequestTimeout, BaseAppLimits.HitMessage(BaseAppLimits
-                    .AgentRequestTime,
-                    Invariant($"The request body was not complete after {BaseAppLimits.AgentRequestTime.Format(timeValue)}"), timeValue)).ConfigureAwait(false);
-                return;
-            }
-
-            if (read > sizeCeiling)
-            {
-                await _RefuseAsync(context, StatusCodes.Status413PayloadTooLarge, BaseAppLimits.HitMessage(BaseAppLimits
-                    .AgentRequestSize,
-                    "The chunked request body is larger", sizeValue)).ConfigureAwait(false);
-                return;
-            }
-
-            // 4. The rest of the pipeline reads the buffered bytes; no handler reads from the network.
-            using MemoryStream body = new(buffer, 0, read, writable: false, publiclyVisible: false);
-            context.Request.Body = body;
-            context.Request.ContentLength = read;
-            await next(context).ConfigureAwait(false);
+            read = await bodyBuffer.ReadAsync(context.Request.Body, bound, cancellationToken).ConfigureAwait(false);
         }
-        finally
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge
+            && !context.Response.HasStarted)
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            await _RefuseAsync(context, StatusCodes.Status413PayloadTooLarge, BaseAppLimits.HitMessage(BaseAppLimits
+                .AgentRequestSize,
+                "The chunked request body is larger", sizeValue)).ConfigureAwait(false);
+            return;
         }
-    }
-
-    /// <summary>Reads the whole body into the rented buffer, growing it by doubling, never past
-    /// <paramref name="bound"/> bytes.</summary>
-    /// <param name="body">The request body.</param>
-    /// <param name="buffer">The rented buffer.</param>
-    /// <param name="bound">The most bytes to read (the ceiling plus one, so a larger body is seen).</param>
-    /// <param name="cancellationToken">The timer and the request.</param>
-    /// <returns>The (possibly replaced) buffer and the bytes read.</returns>
-    private static async Task<(byte[] Buffer, int Read)> _ReadAsync(Stream body, byte[] buffer, int bound,
-        CancellationToken cancellationToken)
-    {
-        int read = 0;
-        while (read < bound)
+        catch (OperationCanceledException) when (timer.IsCancellationRequested && !original.IsCancellationRequested
+            && !context.Response.HasStarted)
         {
-            if (read == buffer.Length)
-            {
-                byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min((long)buffer.Length * 2, bound));
-                buffer.AsSpan(0, read).CopyTo(larger);
-                ArrayPool<byte>.Shared.Return(buffer);
-                buffer = larger;
-            }
-
-            int n = await body.ReadAsync(buffer.AsMemory(read, Math.Min(buffer.Length, bound) - read),
-                cancellationToken).ConfigureAwait(false);
-            if (n == 0)
-            {
-                break;
-            }
-
-            read += n;
+            context.Response.Headers.Connection = "close";
+            await _RefuseAsync(context, StatusCodes.Status408RequestTimeout, BaseAppLimits.HitMessage(BaseAppLimits
+                .AgentRequestTime,
+                Invariant($"The request body was not complete after {BaseAppLimits.AgentRequestTime.Format(timeValue)}"), timeValue)).ConfigureAwait(false);
+            return;
         }
 
-        return (buffer, read);
+        if (read > sizeCeiling)
+        {
+            await _RefuseAsync(context, StatusCodes.Status413PayloadTooLarge, BaseAppLimits.HitMessage(BaseAppLimits
+                .AgentRequestSize,
+                "The chunked request body is larger", sizeValue)).ConfigureAwait(false);
+            return;
+        }
+
+        // 4. The rest of the pipeline reads the buffered bytes; no handler reads from the network.
+        using MemoryStream body = new(bodyBuffer.Buffer, 0, read, writable: false, publiclyVisible: false);
+        context.Request.Body = body;
+        context.Request.ContentLength = read;
+        await next(context).ConfigureAwait(false);
     }
 
     /// <summary>Writes a refusal in the REST error shape with code LimitExceeded.</summary>

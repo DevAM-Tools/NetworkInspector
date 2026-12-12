@@ -73,7 +73,7 @@ internal static class BlfSourceRegistration
         // setting
         // adds no ceiling of its own; the Core options class owns the rule.
         options.RegisterI64Alias(_MaxContainerOption, "Container size limit", "", BlfSourceOptions.DefaultMaxUncompressedContainerSize,
-            min: 0, description: "Largest uncompressed container in bytes; 0 disables the check.");
+            min: 0, max: Array.MaxLength, description: "Largest uncompressed container in bytes; 0 disables the check.");
 
         // Legacy numeric option. New requests can use the typed maxParallelDecompressions limit.
         options.RegisterI64Alias(_ConcurrencyOption, "Decompression threads", "", new BlfSourceOptions().MaxDecompressionConcurrency,
@@ -100,17 +100,32 @@ internal static class BlfSourceRegistration
         // Every number is inside its setting bounds, so the narrowing casts cannot lose information. The session
         // settings
         // are not used by this kind.
+        // Only apply legacy numeric aliases when explicitly supplied in the request, so untouched defaults never
+        // shadow typed request/profile live limits.
+        long? legacyPreload = values.GetSetting(FileSourceOptions.PreloadBudgetOption) is { HasExplicitValue: true }
+            ? OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption)
+            : null;
+        int? legacyCache = values.GetSetting(_CacheBudgetOption) is { HasExplicitValue: true }
+            ? (int)OptionValues.GetI64(values, _CacheBudgetOption)
+            : null;
+        long? legacyMaxContainer = values.GetSetting(_MaxContainerOption) is { HasExplicitValue: true }
+            ? OptionValues.GetI64(values, _MaxContainerOption)
+            : null;
+        int? legacyConcurrency = values.GetSetting(_ConcurrencyOption) is { HasExplicitValue: true }
+            ? (int)OptionValues.GetI64(values, _ConcurrencyOption)
+            : null;
+
         BlfSourceOptions options = new()
         {
             UiName = FileSourceOptions.GetUiName(values),
             LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
             ScanMode = FileSourceOptions.GetScanMode(values),
             ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
-            PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
-            CacheBudget = (int)OptionValues.GetI64(values, _CacheBudgetOption),
+            LegacyPreloadBudget = legacyPreload,
+            LegacyCacheBudget = legacyCache,
             TimestampTimeZone = zone,
-            MaxUncompressedContainerSize = OptionValues.GetI64(values, _MaxContainerOption),
-            MaxDecompressionConcurrency = (int)OptionValues.GetI64(values, _ConcurrencyOption),
+            LegacyMaxUncompressedContainerSize = legacyMaxContainer,
+            LegacyMaxDecompressionConcurrency = legacyConcurrency,
             FrameSlabSize = slab,
         };
 

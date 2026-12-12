@@ -93,6 +93,29 @@ internal sealed class TimeArithmeticTests
         await Assert.That(Timestamp.Subtract(new Timestamp(0L), new Timestamp(150L))).IsEqualTo(TimeSpan.FromTicks(-1));
     }
 
+    [Test]
+    public async Task DurationArithmeticHandlesIntermediateOverflowWhenResultFits()
+    {
+        // 92,233,720,368,547,759 ticks * 100 ns exceeds long.MaxValue, yet adding to MinValue lands at 92 ns.
+        TimeSpan largePositive = TimeSpan.FromTicks(92_233_720_368_547_759L);
+        TimeSpan largeNegative = TimeSpan.FromTicks(-92_233_720_368_547_759L);
+        Timestamp min = new(long.MinValue);
+        Timestamp max = new(long.MaxValue);
+
+        await Assert.That(Timestamp.Add(min, largePositive).AsNanos).IsEqualTo(92L);
+        await Assert.That((min + largePositive).AsNanos).IsEqualTo(92L);
+        await Assert.That(Timestamp.Subtract(max, largePositive).AsNanos).IsEqualTo(-93L);
+        await Assert.That((max - largePositive).AsNanos).IsEqualTo(-93L);
+        await Assert.That(Timestamp.Add(max, largeNegative).AsNanos).IsEqualTo(-93L);
+        await Assert.That(Timestamp.Subtract(min, largeNegative).AsNanos).IsEqualTo(92L);
+
+        // True out-of-range results still throw OverflowException.
+        await Assert.That(() => Timestamp.Add(max, TimeSpan.FromTicks(1))).Throws<OverflowException>();
+        await Assert.That(() => Timestamp.Subtract(min, TimeSpan.FromTicks(1))).Throws<OverflowException>();
+        await Assert.That(() => Timestamp.Add(min, TimeSpan.MaxValue)).Throws<OverflowException>();
+        await Assert.That(() => Timestamp.Subtract(max, TimeSpan.MaxValue)).Throws<OverflowException>();
+    }
+
     #endregion
 
     #region Current time

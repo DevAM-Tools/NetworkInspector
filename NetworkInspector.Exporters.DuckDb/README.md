@@ -82,13 +82,13 @@ FROM packets pk JOIN field_42 f USING (packet_id);
 
 | Table | Contents |
 | --- | --- |
-| `packets` | `packet_id INTEGER`, `timestamp_ns BIGINT`, optional `info VARCHAR`, optional `frame_bytes BLOB` (only with `FrameBytes = true`, CLI `duckdb:frames=true`; an empty frame is an empty BLOB, not NULL) |
-| `packet_buffers` | `packet_id INTEGER`, `buffer_index UTINYINT`, `bytes BLOB`: one row per additional packet buffer; only with `Buffers = true`, CLI `duckdb:buffers=true` |
-| `topology` | `packet_id`, `node_id`, `field_id`, `parent_node_id` (all `INTEGER`), optional `custom_text VARCHAR`; hierarchy shape only |
-| `catalog` | `field_id`, `name`, `ui_name`, `field_type`, `protocol_id`, `table_name`, `description` |
+| `packets` | `packet_id BIGINT`, `timestamp_ns BIGINT`, optional `info VARCHAR`, optional `frame_bytes BLOB` (only with `FrameBytes = true`, CLI `duckdb:frames=true`; an empty frame is an empty BLOB, not NULL) |
+| `packet_buffers` | `packet_id BIGINT`, `buffer_index UTINYINT`, `bytes BLOB`: one row per additional packet buffer; only with `Buffers = true`, CLI `duckdb:buffers=true` |
+| `topology` | `packet_id BIGINT`, `node_id INTEGER`, `field_id INTEGER`, `parent_node_id INTEGER`, optional `custom_text VARCHAR`; hierarchy shape only |
+| `catalog` | `field_id`, `name`, `ui_name`, `field_type`, `protocol_id`, `table_name`, `description` (ordered by ascending `field_id`) |
 | `protocols` | `protocol_id`, `name`, `ui_name` for every protocol in the stack |
 | `export_info` | `key`, `value`: the shape marker (`shape`, `fields`, `occurrences`, `layout_version`) |
-| `field_{id}` | `packet_id`, `node_id` (hierarchy) or `occurrence` (flat shapes), `value`, optional `custom_repr`, `custom_text` |
+| `field_{id}` | `packet_id BIGINT`, `node_id` (hierarchy) or `occurrence` (flat shapes), `value` (`value_timestamp_ns` for `Timestamp`), optional `custom_repr`, `custom_text` |
 
 Value types of `field_{id}.value`:
 
@@ -97,7 +97,7 @@ Value types of `field_{id}.value`:
 | `Bool` | `BOOLEAN` |
 | `I64` / `U64` | `BIGINT` / `UBIGINT` |
 | `F64` | `DOUBLE` |
-| `Timestamp` | `BIGINT` (nanoseconds) |
+| `Timestamp` | `BIGINT` (nanoseconds), column named `value_timestamp_ns` |
 | `String` | `VARCHAR` |
 | `IPv4Address` | `UINTEGER`: the address as a number (`192.168.1.1` is `3232235777`) |
 | `MacAddress` | `UBIGINT`: the 48-bit address as a number |
@@ -106,7 +106,7 @@ Value types of `field_{id}.value`:
 | `Uuid` | `UUID` (`value::VARCHAR` gives the text) |
 | `Bytes` | `BLOB` |
 
-- `packet_id` matches Core `PacketId`.
+- `packet_id` is stored as `BIGINT` (64-bit, aligned with Parquet `INT64`). On zero packets, `OnFinish()` creates and checkpoints a valid empty `.duckdb` file containing all base tables, `export_info`, and 0 rows in `packets`.
 - **Addresses are integers**, the big-endian reading of the address bytes, so `ORDER BY value` is the address order and
   `WHERE value BETWEEN 3232235776 AND 3232236031` selects `192.168.1.0/24`. The text forms of the rule below are rebuilt from the
   integers (IPv4 dotted from its four bytes, MAC and EUI-64 as hex pairs, IPv6 from the two 64-bit halves `value >> 64` and
@@ -201,7 +201,8 @@ ORDER BY tree.node_id;
 | `ToFile(path)` | Output `.duckdb` file, created on the first packet | required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
 | `WithMaxPacketsPerBlock(int)` | Flush and commit a batch after N packets (1 – `int.MaxValue`) | 50 000 |
-| `WithMaxBlockSize(long)` | Flush a batch at this estimated size (1 – `long.MaxValue`) | 16 MiB |
+| `WithMaxBlockSize(long)` | Flush a batch at this estimated size (`1 B` – `1 GiB`) | 16 MiB |
+| `WithLimits(ExporterLimits)` | Live limits (`export.maxBatchPackets`, `export.maxBatchSize`, `export.maxNestingDepth`) | catalog defaults |
 | `WithWriteMode(ExportWriteMode)` | `Background` writer thread or `Synchronous` writes on the caller thread | `Background` |
 | `WithContent(ExportContent)` | Shape, selected fields, and optional columns and tables (info, frame bytes (default off), additional buffers (default off), custom texts) | `DefaultContent` |
 | `WithTimestampSorted(bool)` | Declare non-decreasing timestamps | `false` |
@@ -268,7 +269,7 @@ database file is created; the exporter always creates a fresh file.
   caller's thread.
 - There is no stream, stdout, or `ToTarget` output: the DuckDB library opens and seeks the database file itself, so the host hands
   it a prepared path. A plugin registers it with `ExporterCreation.ForFile`; every other built-in format uses `ForStreams`.
-- If no packets arrive, no database file is created.
+- If no packets arrive (and no fatal error or pre-open cancellation occurred), `OnFinish()` creates and checkpoints a valid empty `.duckdb` database file with all base tables and 0 rows in `packets`.
 - In tolerant mode an unwritable path raises `ItemSkipped` and the export ends cleanly; strict mode aborts.
 - In the hierarchy shape a packet parsed without a field tree (`FieldTreeMode.Skip`) is skipped and counted: `ItemSkipped`
   carries `ExportErrorKind.SerializationError` and the message `Skip packets cannot be exported (HasFieldTree is false).`

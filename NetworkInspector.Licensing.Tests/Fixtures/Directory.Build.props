@@ -15,6 +15,7 @@
 
   <!-- A test run puts obj and bin of every fixture under its own temporary folder. -->
   <PropertyGroup Condition="'$(NiFixtureOutputRoot)' != ''">
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <BaseIntermediateOutputPath>$(NiFixtureOutputRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
     <BaseOutputPath>$(NiFixtureOutputRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
   </PropertyGroup>

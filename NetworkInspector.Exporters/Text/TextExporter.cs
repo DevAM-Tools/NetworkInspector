@@ -59,14 +59,12 @@ namespace NetworkInspector.Exporters.Text;
 /// </para>
 /// <para>
 /// <b>Control characters:</b> text that comes from a capture (values, custom texts, display texts) is written with C0
-/// control
-/// characters and DEL made visible (<c>\n</c>, <c>\r</c>, <c>\t</c>, else <c>\xHH</c>), the C1 controls U+0080–U+009F
-/// as
-/// <c>\u00HH</c>, and the backslash as <c>\\</c>, so no value can end a line, send a terminal escape sequence (the C1
-/// control
-/// U+009B is a control sequence introducer on terminals that honor C1), or imitate an escape that the exporter wrote.
-/// Unicode bidirectional controls are written as they are. The <c>|</c> and the two spaces that separate the parts of a
-/// selected-fields line are not escaped in values: the parts are for reading, not for parsing.
+/// control characters and DEL made visible (<c>\n</c>, <c>\r</c>, <c>\t</c>, else <c>\xHH</c>), C1 controls
+/// U+0080–U+009F as <c>\u00HH</c>, Unicode line separators (U+2028, U+2029) and bidirectional controls
+/// (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) as <c>\uHHHH</c>, and the backslash as <c>\\</c>, so no value
+/// can end a line, send a terminal escape sequence, reorder terminal output, or imitate an escape that the exporter
+/// wrote. The <c>|</c> and the two spaces that separate the parts of a selected-fields line are not escaped in values:
+/// the parts are for reading, not for parsing.
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> Not thread-safe. <see cref="OnPacket"/> and <see cref="OnFinish"/>
@@ -105,16 +103,16 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     private readonly TextDetailLevel _DetailLevel;
 
     /// <summary>
-    /// Maximum characters for string/bytes values. 0 = unlimited.
-    /// Limit: default 256 characters, 0 (unlimited) to <see cref="int.MaxValue"/>. Threat: a single huge value (for
-    /// example a large string or byte payload) inflating every output line and the memory held for formatting it.
-    /// Configurable by the library caller through <c>WithMaxTextLength</c>. Posture: secure by default (truncation is
-    /// on); unlimited output is an explicit opt-in. Why 256: a line stays readable in a terminal and a log viewer
-    /// (about three
-    /// screen lines), while the common protocol texts (names, addresses, short payload summaries) fit whole. Agreed by
-    /// the owner.
+    /// Explicit override for <see cref="ExporterLimits.MaxTextLength"/>; <see langword="null"/> defers to
+    /// <see cref="_Limits"/> or the catalog default (256 characters).
     /// </summary>
-    private readonly int _MaxTextLength;
+    private readonly LimitValue? _ExplicitMaxTextLength;
+
+    /// <summary>Optional live export limits bundle resolving text length and nesting depth.</summary>
+    private readonly ExporterLimits? _Limits;
+
+    /// <summary>Effective character limit for the packet currently being formatted; 0 means unlimited.</summary>
+    private int _CurrentMaxTextLength;
 
     /// <summary>Stops the export after this many written packets; 0 means no limit.</summary>
     private readonly int _TargetPacketCount;
@@ -204,7 +202,10 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <param name="uiName">Display name.</param>
     /// <param name="description">Optional description.</param>
     /// <param name="detailLevel">A defined detail level for the hierarchy shape.</param>
-    /// <param name="maxTextLength">Maximum characters per value; 0 means unlimited.</param>
+    /// <param name="explicitMaxTextLength">
+    /// Explicit text-length override, or <see langword="null"/> for live/default.
+    /// </param>
+    /// <param name="limits">Optional live export limits bundle.</param>
     /// <param name="targetPacketCount">Packets after which the export ends; 0 means no limit.</param>
     /// <param name="content">The validated content.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -213,7 +214,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         string uiName,
         string? description,
         TextDetailLevel detailLevel,
-        int maxTextLength,
+        LimitValue? explicitMaxTextLength,
+        ExporterLimits? limits,
         int targetPacketCount,
         ExportContent content,
         CancellationToken cancellationToken)
@@ -222,7 +224,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         UiName = uiName;
         Description = description;
         _DetailLevel = detailLevel;
-        _MaxTextLength = maxTextLength;
+        _ExplicitMaxTextLength = explicitMaxTextLength;
+        _Limits = limits;
         _TargetPacketCount = targetPacketCount;
         _Content = content;
         _IncludeCustomText = content.CustomText;
@@ -398,8 +401,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         // An export without packets still creates the output and writes a single newline, so the result is a valid
-        // (empty) text file as the exporter guide requires; skipped after an error so no output is started then.
-        if (!_Started && !_HasError)
+        // (empty) text file; skipped after a fatal error or pre-open cancellation so no output is started then.
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested)
         {
             _Started = true;
             _Output.Write("\n"u8);
@@ -431,7 +434,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = _InputIndex,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -503,7 +506,14 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         try
         {
-            _Started = true;
+            // Resolve live limits once per packet (explicit > live > default).
+            LimitValue effectiveTextLength = ExporterLimits.Resolve(
+                _ExplicitMaxTextLength, _Limits?.TextLength, ExporterLimits.MaxTextLength);
+            _CurrentMaxTextLength = effectiveTextLength.IsOff ? 0 : (int)effectiveTextLength.Value;
+
+            LimitValue effectiveDepth = ExporterLimits.Resolve(
+                null, _Limits?.Depth, ExporterLimits.NestingDepth);
+            int maxDepth = effectiveDepth.IsOff ? int.MaxValue : (int)effectiveDepth.Value;
 
             // Format the whole packet into the reusable buffer first and write it with one call at the end, so an
             // exception while walking the tree (for example a lazy field that fails to materialize) cannot leave a
@@ -512,6 +522,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             _Buffer.Reset();
 
             int packetNumber = PacketCount + 1;
+            int truncatedSubtrees = 0;
             if (_Stage is null && _DetailLevel == TextDetailLevel.Line)
             {
                 _WriteSummaryLine(packet, packetNumber);
@@ -520,7 +531,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             else if (_Stage is null)
             {
                 _WritePacketHeader(packet, packetNumber);
-                _WriteFieldTree(packet);
+                truncatedSubtrees = _WriteFieldTree(packet, maxDepth);
                 _WriteByteDumps(packet);
                 _WriteSeparator();
             }
@@ -533,6 +544,24 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
                 _WriteAllLines(packet, packetNumber);
             }
 
+            if (truncatedSubtrees > 0)
+            {
+                string truncationMessage = ExporterLimits.NestingDepth.HitMessage(
+                    Invariant($"{truncatedSubtrees} field subtree(s) exceeded the maximum nesting depth ") +
+                    Invariant($"in packet {_InputIndex}"),
+                    LimitValue.Of(maxDepth),
+                    "Change the maxNestingDepth export setting.");
+                if (!_ReportTruncation(truncationMessage))
+                {
+                    return false;
+                }
+            }
+
+            if (!_Started && !_Start())
+            {
+                return false;
+            }
+
             _Output!.Write(_Buffer
                 // OnPacket refuses packets once OnFinish ran, which is the only place that clears the output.
                 .WrittenSpan); // Invariant: output is non-null before OnFinish runs.
@@ -542,31 +571,41 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            if (ErrorCount < int.MaxValue)
-            {
-                ErrorCount++;
-            }
-
-            // The item counts as skipped in both modes (like in the other exporters); Strict then stops the export.
-            int index = _InputIndex;
-            if (SkippedCount < int.MaxValue)
-            {
-                SkippedCount++;
-            }
-
-            if (ErrorTolerance == ErrorToleranceMode.Strict)
-            {
-                _HasError = true;
-                return false;
-            }
-
             // A failed write of the output is an I/O error (the data was fine); anything else went wrong while
             // formatting the packet.
             ExportErrorKind kind = ex is IOException
                 ? ExportErrorKind.IoError
                 : ExportErrorKind.SerializationError;
-            _RaiseItemSkipped(index, kind, ex.Message);
+            return _Skip(kind, ex.Message);
+        }
+    }
+
+    /// <summary>Opens the output lazily on the first accepted packet; an open failure is fatal in both modes.</summary>
+    /// <returns><see langword="true"/> when the output opened; <see langword="false"/> on a fatal start
+    /// error.</returns>
+    private bool _Start()
+    {
+        try
+        {
+            _Output!.Write(ReadOnlySpan<byte>.Empty);
+            _Started = true;
             return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _HasError = true;
+            if (ErrorCount < int.MaxValue)
+            {
+                ErrorCount++;
+            }
+
+            ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+            {
+                ItemIndex = Math.Max(0, _InputIndex),
+                Kind = ex is IOException ? ExportErrorKind.IoError : ExportErrorKind.SerializationError,
+                Message = Invariant($"Text output could not be opened: {ex.Message}"),
+            });
+            return false;
         }
     }
 
@@ -591,8 +630,9 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
-    /// Counts one skipped packet and decides how the export goes on: Strict stops (without an event), Tolerant raises
-    /// <see cref="ItemSkipped"/> and continues. The item counts as skipped in both modes, like in the other exporters.
+    /// Counts one skipped packet, notifies <see cref="ItemSkipped"/>, and decides how the export goes on: Strict
+    /// latches the fatal error and returns <see langword="false"/> after notifying once for the triggering error;
+    /// Tolerant returns <see langword="true"/> and continues.
     /// </summary>
     /// <param name="kind">The error kind.</param>
     /// <param name="message">The reason.</param>
@@ -610,13 +650,36 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             SkippedCount++;
         }
 
+        _RaiseItemSkipped(index, kind, message);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _HasError = true;
             return false;
         }
 
-        _RaiseItemSkipped(index, kind, message);
+        return true;
+    }
+
+    /// <summary>
+    /// Reports a nesting-depth truncation: in tolerant mode the truncated packet is still written so
+    /// <see cref="ErrorCount"/> increments and <see cref="ItemSkipped"/> is raised without incrementing
+    /// <see cref="SkippedCount"/>; in strict mode the packet is dropped and the export stops.
+    /// </summary>
+    /// <param name="message">The limit-hit message.</param>
+    /// <returns><see langword="true"/> in tolerant mode; <see langword="false"/> in strict mode.</returns>
+    private bool _ReportTruncation(string message)
+    {
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            return _Skip(ExportErrorKind.MalformedData, message);
+        }
+
+        if (ErrorCount < int.MaxValue)
+        {
+            ErrorCount++;
+        }
+
+        _RaiseItemSkipped(_InputIndex, ExportErrorKind.MalformedData, message);
         return true;
     }
 
@@ -684,13 +747,9 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         {
             SelectedField field = fields[fieldIndex];
             bool first = true;
-            foreach (ref readonly RowFieldStage.Entry entry in stage.Entries)
+            for (int i = stage.FirstIndex(field.Id.Value); i >= 0; i = stage.Entries[i].Next)
             {
-                if (entry.FieldId != field.Id.Value)
-                {
-                    continue;
-                }
-
+                ref readonly RowFieldStage.Entry entry = ref stage.Entries[i];
                 if (first)
                 {
                     _Buffer.Write("  "u8);
@@ -884,18 +943,18 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         _Buffer.Write(numBuf[..lenWritten]);
         _Buffer.Write(" B"u8);
 
-        // Security: Threat = crafted packet payload / dissector summary containing C0, DEL, or C1 (U+009B CSI) terminal
-        // escape sequences or megabyte text lines flooding interactive stdout. Mitigation = read via
-        // ExportTextReader.ReadInfo
-        // (refusing faulted lazy formatters) and encode via _WriteSpan, which escapes all C0/DEL/C1 controls and
-        // backslashes
-        // and bounds output at _MaxTextLength (default 256). Rejected alternative = writing raw packet.Info. Residual
-        // risk = none.
-        string info = ExportTextReader.ReadInfo(packet);
-        if (info.Length > 0)
+        // Security: Threat = crafted packet payload / dissector summary containing C0, DEL, C1 (U+009B CSI), line
+        // separator, or bidi control sequences or megabyte text lines flooding interactive stdout. Mitigation = read
+        // via ExportTextReader.ReadInfo (refusing faulted lazy formatters) only when Content.Info is enabled, and
+        // encode via _WriteSpan, which escapes all controls/bidi and bounds output at _CurrentMaxTextLength.
+        if (_Content.Info)
         {
-            _Buffer.Write("  "u8);
-            _WriteSpan(info, _MaxTextLength);
+            string info = ExportTextReader.ReadInfo(packet);
+            if (info.Length > 0)
+            {
+                _Buffer.Write("  "u8);
+                _WriteSpan(info, _CurrentMaxTextLength);
+            }
         }
 
         _Buffer.WriteByte((byte)'\n');
@@ -909,30 +968,42 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     private void _WriteSeparator() => _Buffer.Write("\n"u8);
 
     /// <summary>
-    /// Writes the protocol field tree starting from the packet root field.
+    /// Writes the protocol field tree starting from the packet root field, bounded by <paramref name="maxDepth"/>.
     /// The root field itself is not printed; its children begin the output.
     /// </summary>
     /// <param name="packet">The packet whose field tree is written; it must have one.</param>
-    private void _WriteFieldTree(Packet packet)
+    /// <param name="maxDepth">
+    /// Maximum 1-based inclusive nesting depth allowed by <see cref="ExporterLimits.NestingDepth"/>.
+    /// </param>
+    /// <returns>Number of subtrees omitted because they exceeded <paramref name="maxDepth"/>.</returns>
+    private int _WriteFieldTree(Packet packet, int maxDepth)
     {
         Field root = packet.RootField();
         // Full text dump must include lazy protocol trees (same policy as JSON/PBF).
         if (!root.IsValid || !root.HasChildren(materialize: true))
         {
-            return;
+            return 0;
         }
 
         FieldTreeCursor tree = new(root);
-        int depthLimit = _DetailLevel == TextDetailLevel.Summary
+        bool isSummary = _DetailLevel == TextDetailLevel.Summary;
+        int depthLimit = isSummary
             ? 1
-            : int.MaxValue;
+            : maxDepth;
+        int truncated = 0;
         while (tree.MoveNext(depthLimit))
         {
             if (!tree.Leaving)
             {
                 _WriteField(tree.Node, tree.Depth);
+                if (!isSummary && tree.Depth == maxDepth && tree.Node.HasChildren(materialize: true))
+                {
+                    truncated++;
+                }
             }
         }
+
+        return truncated;
     }
 
     /// <summary>
@@ -1092,7 +1163,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         // capture text.
         if (hasText)
         {
-            _WriteSpan(text, _MaxTextLength);
+            _WriteSpan(text, _CurrentMaxTextLength);
             return;
         }
 
@@ -1121,7 +1192,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         if (hasRepresentation)
         {
-            _WriteSpan(representation, _MaxTextLength);
+            _WriteSpan(representation, _CurrentMaxTextLength);
             return;
         }
 
@@ -1152,7 +1223,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
                 return;
             }
 
-            _WriteSpan(data.ToString(null, CultureInfo.InvariantCulture), _MaxTextLength);
+            _WriteSpan(data.ToString(null, CultureInfo.InvariantCulture), _CurrentMaxTextLength);
             return;
         }
 
@@ -1165,7 +1236,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         // A deferred string whose formatter threw fails the packet with the cause, not a line with the stand-in text.
         if (data.Type == FieldType.String && ExportTextReader.TryReadString(in data, out string text))
         {
-            _WriteSpan(text, _MaxTextLength);
+            _WriteSpan(text, _CurrentMaxTextLength);
             return;
         }
 
@@ -1198,7 +1269,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         // Fallback: ToString() — one allocation, covers exotic or future value types, and is reached when the value
         // cannot report
         // its size or formatting into the buffer failed.
-        _WriteSpan(data.ToString(null, CultureInfo.InvariantCulture), _MaxTextLength);
+        _WriteSpan(data.ToString(null, CultureInfo.InvariantCulture), _CurrentMaxTextLength);
     }
 
     #endregion
@@ -1414,7 +1485,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <returns>The candidate bytes as a vectorized set.</returns>
     private static SearchValues<byte> _CreateControlBytes()
     {
-        byte[] controls = new byte[0x23];
+        byte[] controls = new byte[0x25];
         for (int i = 0; i < 0x20; i++)
         {
             controls[i] = (byte)i;
@@ -1423,6 +1494,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         controls[0x20] = 0x7F;
         controls[0x21] = (byte)'\\';
         controls[0x22] = 0xC2;
+        controls[0x23] = 0xD8;
+        controls[0x24] = 0xE2;
         return SearchValues.Create(controls);
     }
 
@@ -1430,7 +1503,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <returns>The escaped characters as a vectorized set.</returns>
     private static SearchValues<char> _CreateControlChars()
     {
-        char[] controls = new char[0x22 + 0x20];
+        char[] controls = new char[0x22 + 0x20 + 14];
         for (int i = 0; i < 0x20; i++)
         {
             controls[i] = (char)i;
@@ -1438,9 +1511,23 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         controls[0x20] = '\x7F';
         controls[0x21] = '\\';
+        int pos = 0x22;
         for (int i = 0x80; i <= 0x9F; i++)
         {
-            controls[0x22 + i - 0x80] = (char)i;
+            controls[pos++] = (char)i;
+        }
+
+        controls[pos++] = '\u061C';
+        controls[pos++] = '\u200E';
+        controls[pos++] = '\u200F';
+        for (int i = 0x2028; i <= 0x202E; i++)
+        {
+            controls[pos++] = (char)i;
+        }
+
+        for (int i = 0x2066; i <= 0x2069; i++)
+        {
+            controls[pos++] = (char)i;
         }
 
         return SearchValues.Create(controls);
@@ -1538,6 +1625,37 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
                     // candidate.
                     _Buffer.WriteByte(control);
                     break;
+                case 0xD8 when index + 1 < utf8.Length && utf8[index + 1] == 0x9C:
+                    // U+061C (Arabic Letter Mark): written as \u061c, then both bytes are consumed.
+                    _Buffer.Write("\\u061c"u8);
+                    utf8 = utf8[(index + 2)..];
+                    continue;
+                case 0xD8:
+                    _Buffer.WriteByte(control);
+                    break;
+                case 0xE2 when index + 2 < utf8.Length && utf8[index + 1] == 0x80
+                    && utf8[index + 2] is 0x8E or 0x8F or (>= 0xA8 and <= 0xAE):
+                    {
+                        byte low = (byte)(utf8[index + 2] & 0x3F);
+                        _Buffer.Write("\\u20"u8);
+                        _Buffer.WriteByte(digits[low >> 4]);
+                        _Buffer.WriteByte(digits[low & 0x0F]);
+                        utf8 = utf8[(index + 3)..];
+                        continue;
+                    }
+                case 0xE2 when index + 2 < utf8.Length && utf8[index + 1] == 0x81
+                    && utf8[index + 2] is >= 0xA6 and <= 0xA9:
+                    {
+                        byte low = (byte)(0x40 | (utf8[index + 2] & 0x3F));
+                        _Buffer.Write("\\u20"u8);
+                        _Buffer.WriteByte(digits[low >> 4]);
+                        _Buffer.WriteByte(digits[low & 0x0F]);
+                        utf8 = utf8[(index + 3)..];
+                        continue;
+                    }
+                case 0xE2:
+                    _Buffer.WriteByte(control);
+                    break;
                 case (byte)'\n':
                     _Buffer.Write("\\n"u8);
                     break;
@@ -1576,7 +1694,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             return 2;
         }
 
-        if (value is >= 0x80 and <= 0x9F)
+        if (value is (>= 0x80 and <= 0x9F) or 0x061C or 0x200E or 0x200F
+            or (>= 0x2028 and <= 0x202E) or (>= 0x2066 and <= 0x2069))
         {
             return 6;
         }
@@ -1590,16 +1709,15 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
-    /// Writes already-encoded UTF-8 text, cut after at most <see cref="_MaxTextLength"/> output characters (0 means no
-    /// limit;
-    /// an escaped control character counts with its escaped width), and appends the ellipsis only when something was
-    /// cut.
+    /// Writes already-encoded UTF-8 text, cut after at most <see cref="_CurrentMaxTextLength"/> output characters
+    /// (0 means no limit; an escaped control character counts with its escaped width), and appends the ellipsis only
+    /// when something was cut.
     /// </summary>
     /// <param name="utf8">The encoded text.</param>
     private void _WriteUtf8Truncated(ReadOnlySpan<byte> utf8)
     {
-        int keep = _MaxTextLength > 0
-            ? _Utf8PrefixLength(utf8, _MaxTextLength)
+        int keep = _CurrentMaxTextLength > 0
+            ? _Utf8PrefixLength(utf8, _CurrentMaxTextLength)
             : utf8.Length;
         _WriteVisibleUtf8(utf8[..keep]);
         if (keep < utf8.Length)
@@ -1742,7 +1860,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <summary>
     /// Writes bytes as space-separated upper-case hex (the default text of a bytes value), cut at whole bytes within
-    /// <see cref="_MaxTextLength"/> characters when a limit is set. Shared by the tree lines and the flat shapes.
+    /// <see cref="_CurrentMaxTextLength"/> characters when a limit is set. Shared by the tree and flat shapes.
     /// </summary>
     /// <param name="span">The bytes to write.</param>
     /// <remarks>
@@ -1753,11 +1871,11 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     private void _WriteBytesHex(ReadOnlySpan<byte> span)
     {
         // Each byte renders as two hex digits plus one separator between bytes, so n bytes take 3n - 1 characters. The
-        // largest n that stays within the character limit is (limit + 1) / 3 rounded down; rounding up would let the
-        // output exceed the limit by a character (limit 4 would print "AA BB", five characters).
-        int maxBytes = _MaxTextLength == 0
+        // largest n that stays within the character limit is ((long)limit + 1L) / 3L rounded down; 64-bit arithmetic
+        // prevents signed 32-bit overflow near int.MaxValue.
+        int maxBytes = _CurrentMaxTextLength == 0
             ? span.Length
-            : Math.Min(span.Length, (_MaxTextLength + 1) / 3);
+            : (int)Math.Min(span.Length, ((long)_CurrentMaxTextLength + 1L) / 3L);
 
         ReadOnlySpan<byte> nibbles = "0123456789ABCDEF"u8;
         Span<byte> pair = stackalloc byte[2];
@@ -1775,7 +1893,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             _Buffer.Write(pair);
         }
 
-        if (_MaxTextLength > 0 && span.Length > maxBytes)
+        if (_CurrentMaxTextLength > 0 && span.Length > maxBytes)
         {
             _WriteString("…");
         }
@@ -1863,8 +1981,11 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         /// <summary>The detail level of the hierarchy shape.</summary>
         private TextDetailLevel _DetailLevel = TextDetailLevel.Standard;
 
-        /// <summary>Maximum characters for string/bytes display values. 0 = unlimited. Default: 256.</summary>
-        private int _MaxTextLength = 256;
+        /// <summary>Explicit text-length override; <see langword="null"/> defers to live or default limits.</summary>
+        private LimitValue? _ExplicitMaxTextLength;
+
+        /// <summary>Optional live export limits bundle.</summary>
+        private ExporterLimits? _Limits;
 
         /// <summary>Packets after which the export ends; 0 means no limit.</summary>
         private int _TargetPacketCount;
@@ -1960,22 +2081,37 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         /// <summary>
-        /// Sets the maximum number of characters for string and bytes field values.
-        /// Values longer than this are cut after that many characters and get an ellipsis (<c>…</c>); a value that fits
-        /// is
-        /// written as it is. The ellipsis does not count toward the limit; an escaped control character counts with its
-        /// escaped
-        /// width (<c>\n</c> is two characters).
-        /// Set to 0 for unlimited output. Default: 256. With 0, one very large value is formatted completely and the
-        /// exporter's scratch buffer grows to its size, so unlimited is only advisable for trusted input.
+        /// Sets the maximum number of characters for string and bytes field values using
+        /// <see cref="ExporterLimits.MaxTextLength"/>. Values longer than this are cut after that many characters and
+        /// get an ellipsis (<c>…</c>); a value that fits is written as it is. Pass <see cref="LimitValue.Off"/> for
+        /// unlimited output (zero is rejected).
         /// </summary>
-        /// <param name="maxLength">Maximum characters; 0 means unlimited.</param>
+        /// <param name="maxLength">
+        /// Maximum output characters within <see cref="ExporterLimits.MaxTextLength"/>, or
+        /// <see cref="LimitValue.Off"/>.
+        /// </param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxLength"/> is negative.</exception>
-        public Builder WithMaxTextLength(int maxLength)
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="maxLength"/> is outside the allowed range.
+        /// </exception>
+        public Builder WithMaxTextLength(LimitValue maxLength)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
-            _MaxTextLength = maxLength;
+            ExporterLimits.ValidateValue(maxLength, ExporterLimits.MaxTextLength, nameof(maxLength));
+            _ExplicitMaxTextLength = maxLength;
+            return this;
+        }
+
+        /// <summary>
+        /// Binds live export limits (text length and nesting depth) resolved per packet unless overridden explicitly on
+        /// the builder.
+        /// </summary>
+        /// <param name="limits">The live limits bundle.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
             return this;
         }
 
@@ -2057,7 +2193,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             }
 
             return new TextExporter(
-                _Output, _UiName, _Description, _DetailLevel, _MaxTextLength,
+                _Output, _UiName, _Description, _DetailLevel, _ExplicitMaxTextLength, _Limits,
                 _TargetPacketCount, _Content, _CancellationToken);
         }
     }

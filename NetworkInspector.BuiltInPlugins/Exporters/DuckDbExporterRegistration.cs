@@ -75,6 +75,7 @@ internal static class DuckDbExporterRegistration
     {
         ExportContentOptions.RegisterContent(options, DuckDbExporter.DefaultContent, _Members);
         ExportContentOptions.RegisterBatching(options);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
         options.RegisterEnumSetting(_StorageVersionOption, "Storage version", "", (ulong)DuckDbExporter.DefaultStorageVersion,
             EnumSettingMetadata.FromPairs(
             [
@@ -132,11 +133,18 @@ internal static class DuckDbExporterRegistration
                     .ToFile(request.FilePath)
                     .WithContent(content!) // Invariant: only the CSV "packets" shape has no content.
                     .WithWriteMode(batching.WriteMode)
-                    .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
-                    .WithMaxBlockSize(batching.MaxBatchBytes)
-                    .WithLimits(ExportContentOptions.ReadLimits(values))
+                    .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
                     .WithStorageVersion(storageVersion)
                     .WithCancellationToken(request.CancellationToken);
+                if (batching.HasExplicitPackets)
+                {
+                    builder.WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch);
+                }
+
+                if (batching.HasExplicitBytes)
+                {
+                    builder.WithMaxBlockSize(batching.MaxBatchBytes);
+                }
 
                 // Zero means "not set": the builder refuses zero, so the call is skipped and the engine decides.
                 if (memoryLimit != 0)

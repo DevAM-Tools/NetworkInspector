@@ -412,18 +412,24 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         ? _TitleOf(type)
         : column.TypeId;
 
-    /// <summary>The top row's tools, built per render in the window language: Add widget and the Dashboard menu, each a
-    /// toggle of
-    /// the popover of its id (pressed while it is open).
+    /// <summary>Whether dashboard layout persistence is enabled for this run (controls the dashboard menu).</summary>
+    private bool _LayoutPersistenceEnabled => _Composition.IsLayoutPersistenceEnabled;
+
+    /// <summary>The top row's tools, built per render in the window language: Add widget and (while layout persistence
+    /// is enabled) the Dashboard menu, each a toggle of the popover of its id (pressed while it is open).
     /// Sync: the UI tests (data-tool=dash-add, dash-menu; data-popover).
     /// </summary>
-    private IReadOnlyList<Tool> _Tools =>
-    [
-        new(_AddId, _T.AddWidget, Icons.Add, _T.AddWidget, () => _ToggleAsync(_AddId), state: () => new ToolState(
-            Pressed: _Popovers.IsOpen(_AddId))),
-        new(_MenuId, _T.DashboardMenu, Icons.More, _T.DashboardMenu, () => _ToggleAsync(_MenuId),
-            state: () => new ToolState(Pressed: _Popovers.IsOpen(_MenuId))),
-    ];
+    private IReadOnlyList<Tool> _Tools => _LayoutPersistenceEnabled
+        ? [
+            new(_AddId, _T.AddWidget, Icons.Add, _T.AddWidget, () => _ToggleAsync(_AddId), state: () => new ToolState(
+                Pressed: _Popovers.IsOpen(_AddId))),
+            new(_MenuId, _T.DashboardMenu, Icons.More, _T.DashboardMenu, () => _ToggleAsync(_MenuId),
+                state: () => new ToolState(Pressed: _Popovers.IsOpen(_MenuId))),
+        ]
+        : [
+            new(_AddId, _T.AddWidget, Icons.Add, _T.AddWidget, () => _ToggleAsync(_AddId), state: () => new ToolState(
+                Pressed: _Popovers.IsOpen(_AddId))),
+        ];
 
     /// <summary>Opens or closes a popover of the top row.</summary>
     /// <param name="id">The popover id, also the id of the tool that toggles it.</param>
@@ -648,8 +654,13 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             return;
         }
 
-        Limit limit = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
-            .UiLayoutImportSize.Key)!; // Non-null: core limit.
+        if (_Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.UiLayoutImportSize.Key)
+            is not { } limit)
+        {
+            _Toasts.Show(done, ToastKind.Success);
+            return;
+        }
+
         string size = limit.Definition.Format(LimitValue.Of(bytes));
         _Toasts.Show(Invariant($"{done} {_T.LayoutAboveImportLimit(size, limit.Definition.Format(limit.Value))}"),
             ToastKind.Warning);

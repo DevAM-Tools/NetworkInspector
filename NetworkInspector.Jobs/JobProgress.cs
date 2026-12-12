@@ -21,9 +21,6 @@ public sealed class JobProgress
 {
     #region Configuration and state
 
-    /// <summary>Marks an unset start or end timestamp; a TimeProvider timestamp is never this value.</summary>
-    private const long _Unset = long.MinValue;
-
     /// <summary>The clock that turns the start and end timestamps into elapsed time and rate.</summary>
     private readonly TimeProvider _Time;
 
@@ -43,13 +40,21 @@ public sealed class JobProgress
     /// <summary>Units in total; -1 while unknown. Accessed via 64-bit atomic helpers.</summary>
     private long _Total = -1;
 
-    /// <summary>TimeProvider timestamp of the start; <see cref="_Unset"/> before. Written once under the
-    /// seqlock.</summary>
-    private long _StartTimestamp = _Unset;
+    /// <summary>TimeProvider timestamp of the start; valid once <see cref="_HasStarted"/> is non-zero. Written once
+    /// under the seqlock.</summary>
+    private long _StartTimestamp;
 
-    /// <summary>TimeProvider timestamp of the end; <see cref="_Unset"/> before. Written once under the
-    /// seqlock.</summary>
-    private long _EndTimestamp = _Unset;
+    /// <summary>TimeProvider timestamp of the end; valid once <see cref="_HasEnded"/> is non-zero. Written once under
+    /// the seqlock.</summary>
+    private long _EndTimestamp;
+
+    /// <summary>Non-zero once <see cref="MarkStarted"/> has recorded <see cref="_StartTimestamp"/>, keeping every
+    /// signed 64-bit timestamp (including <see cref="long.MinValue"/>) valid.</summary>
+    private int _HasStarted;
+
+    /// <summary>Non-zero once <see cref="MarkEnded"/> has recorded <see cref="_EndTimestamp"/>, freezing subsequent
+    /// progress writes.</summary>
+    private int _HasEnded;
 
     /// <summary>Creates the progress of one job; only the manager calls it.</summary>
     /// <param name="time">The manager's clock.</param>
@@ -75,7 +80,7 @@ public sealed class JobProgress
         }
 
         long sequence = _BeginWrite();
-        if (_ReadInt64(ref _EndTimestamp) == _Unset)
+        if (Volatile.Read(ref _HasEnded) == 0)
         {
             Volatile.Write(ref _Status, text);
         }
@@ -97,7 +102,7 @@ public sealed class JobProgress
 
         double clamped = Math.Clamp(fraction, 0, 1);
         long sequence = _BeginWrite();
-        if (_ReadInt64(ref _EndTimestamp) == _Unset)
+        if (Volatile.Read(ref _HasEnded) == 0)
         {
             Volatile.Write(ref _Fraction, clamped);
         }
@@ -120,7 +125,7 @@ public sealed class JobProgress
         }
 
         long sequence = _BeginWrite();
-        if (_ReadInt64(ref _EndTimestamp) == _Unset)
+        if (Volatile.Read(ref _HasEnded) == 0)
         {
             _WriteInt64(ref _Count, done);
             _WriteInt64(ref _Total, total);
@@ -147,7 +152,7 @@ public sealed class JobProgress
         long sequence = _BeginWrite();
         try
         {
-            if (_ReadInt64(ref _EndTimestamp) == _Unset)
+            if (Volatile.Read(ref _HasEnded) == 0)
             {
                 _WriteInt64(ref _Count, checked(_ReadInt64(ref _Count) + delta));
             }
@@ -159,7 +164,7 @@ public sealed class JobProgress
     }
 
     /// <summary>Whether the job has already recorded its end timestamp.</summary>
-    private bool _IsEnded() => _ReadInt64(ref _EndTimestamp) != _Unset;
+    private bool _IsEnded() => Volatile.Read(ref _HasEnded) != 0;
 
     /// <summary>Starts a write: moves the 64-bit sequence from even to odd with one compare-exchange.</summary>
     /// <returns>The even sequence before the write.</returns>
@@ -233,13 +238,16 @@ public sealed class JobProgress
                 long total = _ReadInt64(ref _Total);
                 long start = _ReadInt64(ref _StartTimestamp);
                 long end = _ReadInt64(ref _EndTimestamp);
+                bool hasStarted = Volatile.Read(ref _HasStarted) != 0;
+                bool hasEnded = Volatile.Read(ref _HasEnded) != 0;
 
-                // Invariant: all six loads finish before the second sequence load; acquire alone does not keep them
-                // before it. Capturing start and end inside the seqlock pairs count and elapsed timestamps atomically.
+                // Invariant: all loads finish before the second sequence load; acquire alone does not keep them
+                // before it. Capturing start/end and their presence flags inside the seqlock pairs count and elapsed
+                // timestamps atomically.
                 Interlocked.MemoryBarrier();
                 if (_ReadInt64(ref _Sequence) == before)
                 {
-                    elapsed = _Elapsed(start, end);
+                    elapsed = _Elapsed(hasStarted, start, hasEnded, end);
                     return _Compose(status, fraction, count, total, elapsed);
                 }
             }
@@ -248,17 +256,17 @@ public sealed class JobProgress
         }
     }
 
-    /// <summary>Computes non-negative monotonic elapsed time from the captured timestamps.</summary>
-    private TimeSpan _Elapsed(long start, long end)
+    /// <summary>Computes non-negative monotonic elapsed time from the captured timestamps and presence flags.</summary>
+    private TimeSpan _Elapsed(bool hasStarted, long start, bool hasEnded, long end)
     {
-        if (start == _Unset)
+        if (!hasStarted)
         {
             return TimeSpan.Zero;
         }
 
-        long until = end == _Unset
-            ? _Time.GetTimestamp()
-            : end;
+        long until = hasEnded
+            ? end
+            : _Time.GetTimestamp();
         TimeSpan duration = _Time.GetElapsedTime(start, until);
         return duration > TimeSpan.Zero
             ? duration
@@ -291,6 +299,7 @@ public sealed class JobProgress
     {
         long sequence = _BeginWrite();
         _WriteInt64(ref _StartTimestamp, timestamp);
+        Volatile.Write(ref _HasStarted, 1);
         _EndWrite(sequence);
     }
 
@@ -300,6 +309,7 @@ public sealed class JobProgress
     {
         long sequence = _BeginWrite();
         _WriteInt64(ref _EndTimestamp, timestamp);
+        Volatile.Write(ref _HasEnded, 1);
         _EndWrite(sequence);
     }
 

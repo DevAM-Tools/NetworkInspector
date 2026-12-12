@@ -15,7 +15,7 @@ namespace NetworkInspector.Exporters.Tests.Parquet;
 internal sealed class ParquetExporterTests
 {
     [Test]
-    public async Task EmptyExportCreatesNoDirectory()
+    public async Task EmptyExportCreatesValidEmptyDataset()
     {
         using TestDir dir = new("parquet_empty");
         string outputPath = Path.Combine(dir.DirectoryPath, "dataset");
@@ -27,7 +27,9 @@ internal sealed class ParquetExporterTests
 
         exporter.OnFinish();
 
-        await Assert.That(Directory.Exists(outputPath)).IsFalse();
+        await Assert.That(Directory.Exists(outputPath)).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(outputPath, "export_info.parquet"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(outputPath, "packets.parquet"))).IsTrue();
     }
 
     [Test]
@@ -349,8 +351,7 @@ internal sealed class ParquetExporterTests
         using (ParquetExporter exporter = ParquetExporter.CreateBuilder()
             .ToTarget(target)
             .WithMaxPacketsPerBlock(10_000)
-            .WithMaxBlockSize(long
-                .MaxValue) // only the packet limit decides here; the default 16 MiB estimate would flush earlier
+            .WithMaxBlockSize(ExporterLimits.MaxBatchSizeCeiling)
             .Build())
         {
             foreach (Packet packet in PacketGenerators.CreateEthernetUdpPackets(25_000))
@@ -487,7 +488,7 @@ internal sealed class ParquetExporterTests
 
     #region Late packets and metadata
 
-    /// <summary>A packet after <c>OnFinish</c> is refused and creates no directory, file, or count.</summary>
+    /// <summary>A packet after <c>OnFinish</c> is refused and writes no packet rows.</summary>
     [Test]
     public async Task APacketAfterFinishIsRefusedAndChangesNothing()
     {
@@ -499,7 +500,7 @@ internal sealed class ParquetExporterTests
         bool accepted = exporter.OnPacket(PacketGenerators.CreateEthernetUdpPackets(1)[0]);
 
         await Assert.That(accepted).IsFalse();
-        await Assert.That(Directory.Exists(outputPath)).IsFalse();
+        await Assert.That(Directory.Exists(outputPath)).IsTrue();
         await Assert.That(exporter.WrittenCount).IsEqualTo(0);
     }
 
@@ -728,11 +729,14 @@ internal sealed class ParquetExporterTests
         {
             using ParquetRowGroupReader rowGroup = reader.OpenRowGroupReader(i);
             long rowCount = rowGroup.RowCount;
-            int[] idBuffer = new int[rowCount];
+            long[] idBuffer = new long[rowCount];
             long[] tsBuffer = new long[rowCount];
-            await rowGroup.ReadAsync<int>(packetIdField, idBuffer, null, CancellationToken.None);
+            await rowGroup.ReadAsync<long>(packetIdField, idBuffer, null, CancellationToken.None);
             await rowGroup.ReadAsync<long>(timestampField, tsBuffer, null, CancellationToken.None);
-            packetIds.AddRange(idBuffer);
+            foreach (long id in idBuffer)
+            {
+                packetIds.Add((int)id);
+            }
             timestamps.AddRange(tsBuffer);
         }
 

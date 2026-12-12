@@ -195,7 +195,7 @@ internal static class ExportContentOptions
     /// <remarks>
     /// Limits (§4.2), shown to the end user in the descriptions: <c>batchPackets</c> 1 to 2 147 483 647, default 50
     /// 000;
-    /// <c>batchBytes</c> 1 to <see cref="long.MaxValue"/> bytes, default 16 MiB. Threat: memory exhaustion — a batch
+    /// <c>batchBytes</c> 1 to 1 073 741 824 bytes (1 GiB), default 16 MiB. Threat: memory exhaustion — a batch
     /// stays in
     /// memory until it is written, and with a writer thread two batches exist. Configurable by the CLI user and the
     /// library
@@ -215,7 +215,8 @@ internal static class ExportContentOptions
                 + "memory until it is written, and with background writing two batches exist, so this limits memory. Raise it on hosts "
                 + "with memory to spare for fewer, larger writes; lower it when memory is tight.");
         options.RegisterI64Setting(BatchBytesOption, "Bytes per batch", "", ExporterLimits.BatchBytes.Default, min: 1,
-            description: "Estimated size in bytes at which a batch is written (1 to 9223372036854775807, default 16777216 = 16 MiB). "
+            max: ExporterLimits.MaxBatchSizeCeiling,
+            description: "Estimated size in bytes at which a batch is written (1 to 1073741824 = 1 GiB, default 16777216 = 16 MiB). "
                 + "The estimate is below the real memory use, and with background writing two batches exist, so this limits memory. Raise "
                 + "it on hosts with memory to spare for fewer, larger writes; lower it when memory is tight.");
     }
@@ -354,9 +355,11 @@ internal static class ExportContentOptions
         ExportWriteMode mode = ReadWriteMode(values);
 
         // The registered range (1 to int.MaxValue) makes the narrowing cast safe.
+        bool hasExplicitPackets = values.GetSetting(BatchPacketsOption) is { HasExplicitValue: true };
+        bool hasExplicitBytes = values.GetSetting(BatchBytesOption) is { HasExplicitValue: true };
         int packets = (int)OptionValues.GetI64(values, BatchPacketsOption);
         long bytes = OptionValues.GetI64(values, BatchBytesOption);
-        return new BatchingOptions(mode, packets, bytes);
+        return new BatchingOptions(mode, packets, bytes, hasExplicitPackets, hasExplicitBytes);
     }
 
     /// <summary>Reads the write mode.</summary>
@@ -498,5 +501,13 @@ internal static class ExportContentOptions
 /// <param name="WriteMode">Whether full batches are written on a writer thread or by the call that completed
 /// them.</param>
 /// <param name="MaxPacketsPerBatch">Packets per batch, 1 to <see cref="int.MaxValue"/>.</param>
-/// <param name="MaxBatchBytes">Estimated bytes per batch, 1 to <see cref="long.MaxValue"/>.</param>
-internal readonly record struct BatchingOptions(ExportWriteMode WriteMode, int MaxPacketsPerBatch, long MaxBatchBytes);
+/// <param name="MaxBatchBytes">Estimated bytes per batch, 1 to
+/// <see cref="ExporterLimits.MaxBatchSizeCeiling"/>.</param>
+/// <param name="HasExplicitPackets">Whether the caller explicitly set the <c>batchPackets</c> option.</param>
+/// <param name="HasExplicitBytes">Whether the caller explicitly set the <c>batchBytes</c> option.</param>
+internal readonly record struct BatchingOptions(
+    ExportWriteMode WriteMode,
+    int MaxPacketsPerBatch,
+    long MaxBatchBytes,
+    bool HasExplicitPackets = false,
+    bool HasExplicitBytes = false);

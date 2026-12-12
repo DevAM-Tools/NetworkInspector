@@ -35,7 +35,8 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
     ArrowLeft until B stops shrinking, then clicks A's move-right button. After the drag both windows show C, A, B, D,
     after the key press B is narrower in both windows and `commands.log` holds exactly one `dashboard.move` and one
     `dashboard.resize` for the two gestures, B never gets narrower than its minimum width, and the move button puts A
-    after B. Catches a drag that sends a command per pointer move, arrangement seen in one window only, and a minimum
+    after B. Cancelling a divider drag (`pointercancel`) restores the prior preview shares with no `dashboard.resize` command,
+    and extreme `dashboard.resize` splits keep finite positive shares or refuse cleanly without mutating state. Catches a drag that sends a command per pointer move, stuck preview shares after `pointercancel`, non-finite resize shares, arrangement seen in one window only, and a minimum
     width that does not hold.
 - **Out:** two windows arranging at the same moment: the commands run in order on queue `app` (code test of
     the dashboard commands in Step 27).
@@ -101,8 +102,9 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
 - **Content:** The core composition starts with `RunOverride("ui.widgets", "3")`, then with `"off"`, then without an
     override. With 3, three `widget.create` calls succeed, the fourth answers `LimitExceeded` with the hit sentence naming
     `ui.widgets`, 4 widgets, and the limit 3, and after `widget.close` of the second a new create succeeds with id 4, not
-    2; with `off`, 70 creates succeed; unset, the 65th is refused. Catches an off-by-one at the limit, an off that still
-    bounds, and an id reused after close.
+    2; with `off`, 70 creates succeed; unset, the 65th is refused; and exhausting the `Int64` widget id space refuses single
+    and batch creates, resets, and imports atomically without mutation. Catches an off-by-one at the limit, an off that still
+    bounds, an id reused after close, and `Int64` id overflow mutating state.
 - **State:** active · **Status:** ✅
 
 ### TEST-WIDGET-FRAME
@@ -350,7 +352,7 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
     state on `CoreComposition`. Calling `DisableLayoutPersistence()` after `Build()` or `BuildAsync()` throws
     `InvalidOperationException`. Catches a broken default, non-idempotent opt-out, missing composition state, or
     post-freeze mutation.
-- **State:** active · **Status:** ⬜
+- **State:** active · **Status:** ✅
 
 ### TEST-WIDGET-NO-PERSIST
 
@@ -368,7 +370,7 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
     the dashboard layout from the saved list, the written `ui-state.json` preserves the open page and details share with
     no `"dashboard"` property, and a second start opens with the default dashboard again. Catches leaked widget state on
     disk, false saved claims, timer-driven dashboard saves, or restored stale layouts.
-- **State:** active · **Status:** ⬜
+- **State:** active · **Status:** ✅
 
 ### TEST-WIDGET-NO-MENU
 
@@ -386,7 +388,7 @@ Cards that prove the dashboard, widget types, arranging, detaching, the widget f
     `ui.layoutImportSize`, `settings.set` refuses it as unknown, and starting with `--set ui.layoutImportSize=1MiB` fails
     with exit code 2. Catches a dead menu control, leaked layout commands on any agent surface, orphan limit warnings, or
     broken live widget interaction.
-- **State:** active · **Status:** ⬜
+- **State:** active · **Status:** ✅
 
 ### TEST-WIDGET-DEFAULT-LAYOUT
 

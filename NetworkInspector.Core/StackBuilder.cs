@@ -667,9 +667,11 @@ public sealed class StackBuilder : IStackBuilder
         // is
         // the dense list index, which is what lets the built Stack resolve it by array indexing.
         string name = protocol.Name;
+        string uiName = protocol.UiName;
+        string? description = protocol.Description;
         _ValidateName(name);
-        _ValidateUiName(protocol.UiName);
-        _ValidateDescription(protocol.Description, nameof(protocol));
+        _ValidateUiName(uiName);
+        _ValidateDescription(description, nameof(protocol));
 
         // One name, one registration: protocols, fields and aliases share one namespace for conflicts, and the first
         // registration keeps the name. Rejected: three independent namespaces (the filter resolves protocol → field →
@@ -696,7 +698,7 @@ public sealed class StackBuilder : IStackBuilder
         // dropped because it no longer matches the list.
         _GuardIndexAllocation(_Protocols.Count, "protocol");
         ProtocolId id = new(_Protocols.Count);
-        ProtocolInfo info = new(id, name, protocol.UiName, protocol.Description);
+        ProtocolInfo info = new(id, name, uiName, description);
         _Protocols.Add(info);
         _ProtocolInstances.Add(protocol);
         _ProtocolNameMap[name] = id;
@@ -806,6 +808,10 @@ public sealed class StackBuilder : IStackBuilder
         _ValidateName(name);
         _ValidateUiName(uiName);
         _ValidateDescription(description, nameof(description));
+        if (!Enum.IsDefined(fieldType))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fieldType), fieldType, "Unknown field type.");
+        }
         if (indexGroup is not null)
         {
             _ValidateName(indexGroup);

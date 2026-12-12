@@ -122,7 +122,7 @@ internal sealed class LayerTextTests
     {
         using MemoryStream stream = new();
         using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel
-            .Full).WithMaxTextLength(0).Build())
+            .Full).WithMaxTextLength(LimitValue.Off).Build())
         {
             bool accepted = exporter.OnPacket(packet);
             exporter.OnFinish();

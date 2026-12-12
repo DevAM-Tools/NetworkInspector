@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
 // license information.
 
 namespace NetworkInspector.Exporters.Tests.Asc;
@@ -434,7 +434,7 @@ internal sealed class AscExporterTests
         int skippedRaised = 0;
         exporter.ItemSkipped += (_, _) => Interlocked.Increment(ref skippedRaised);
 
-        byte[] oversized = new byte[1519];
+        byte[] oversized = new byte[9019];
         bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 0L, oversized));
 
         // Tolerant mode: OnFrame still returns true so the loop can continue
@@ -451,7 +451,7 @@ internal sealed class AscExporterTests
         using AscExporter exporter = AscExporter.CreateBuilder().ToStream(ms).Build();
         exporter.ErrorTolerance = ErrorToleranceMode.Strict;
 
-        byte[] oversized = new byte[1519];
+        byte[] oversized = new byte[9019];
         bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 0L, oversized));
 
         await Assert.That(accepted).IsFalse();

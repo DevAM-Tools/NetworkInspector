@@ -263,10 +263,23 @@ export function observe(dashboard, bridge) {
     }
   };
 
+  const onCancel = (event) => {
+    if (split !== null && split.pointer === event.pointerId) {
+      const { pair } = split;
+      pair.left.style.setProperty("--share", String(pair.leftShare));
+      pair.right.style.setProperty("--share", String(pair.rightShare));
+      split = null;
+    }
+
+    if (drag !== null && drag.pointer === event.pointerId) {
+      endDrag();
+    }
+  };
+
   dashboard.addEventListener("pointerdown", onDown);
   dashboard.addEventListener("pointermove", onMove);
   dashboard.addEventListener("pointerup", onUp);
-  dashboard.addEventListener("pointercancel", endDrag);
+  dashboard.addEventListener("pointercancel", onCancel);
   dashboard.addEventListener("keydown", onKey);
   dashboard.addEventListener("dblclick", onDoubleClick);
 
@@ -283,7 +296,7 @@ export function observe(dashboard, bridge) {
       dashboard.removeEventListener("pointerdown", onDown);
       dashboard.removeEventListener("pointermove", onMove);
       dashboard.removeEventListener("pointerup", onUp);
-      dashboard.removeEventListener("pointercancel", endDrag);
+      dashboard.removeEventListener("pointercancel", onCancel);
       dashboard.removeEventListener("keydown", onKey);
       dashboard.removeEventListener("dblclick", onDoubleClick);
       document.removeEventListener("keydown", onDragKey, true);

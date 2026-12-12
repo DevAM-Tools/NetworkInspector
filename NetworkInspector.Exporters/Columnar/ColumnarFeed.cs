@@ -34,18 +34,19 @@ internal static class ColumnarFeed
     /// <param name="packet">The packet the exporter was asked to write.</param>
     /// <param name="kind">The error kind when the method returns <see langword="false"/>.</param>
     /// <param name="message">The reason when the method returns <see langword="false"/>.</param>
+    /// <param name="rollbackOnNestingTruncation">Whether to roll back the packet if nesting depth truncates.</param>
     /// <returns><see langword="true"/> when the packet is part of the batch; the batch is unchanged
     /// otherwise.</returns>
     internal static bool TryAdd(
         ColumnarPacketBatch batch, ExportFieldCollector? collector, Packet packet, out ExportErrorKind kind,
-            out string? message)
+        out string? message, bool rollbackOnNestingTruncation = false)
     {
         try
         {
             if (collector is null)
             {
                 // All-or-nothing: a throwing AddPacket leaves the batch as it was, so only this packet is skipped.
-                batch.AddPacket(packet);
+                batch.AddPacket(packet, rollbackOnNestingTruncation);
                 kind = default;
                 message = null;
                 return true;
@@ -63,6 +64,9 @@ internal static class ColumnarFeed
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Roll back any open staging left behind by a mid-packet exception in FeedTree/TryCommit.
+            batch.Discard();
+
             // Expected failure at the boundary of the batch (a value that does not fit its column, a faulty text):
             // reported as an
             // error event by the exporter, not thrown through the caller's loop.

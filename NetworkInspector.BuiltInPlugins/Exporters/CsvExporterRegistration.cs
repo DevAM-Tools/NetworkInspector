@@ -71,6 +71,7 @@ internal static class CsvExporterRegistration
         options.RegisterBoolSetting(_BomOption, "Byte order mark", "", true,
             description: "Write a UTF-8 byte order mark so that spreadsheet programs detect the encoding.");
         ExportContentOptions.RegisterContent(options, CsvExporter.ContentTemplate, _Members);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
         options.RegisterStringSetting(_SeparatorOption, "Occurrence separator", "", "|",
             description: "Text between the occurrences of one field in a cell when a field occurs more than once in a packet (the "
                 + "selected-fields layout). Must not contain a line break. Default '|'.");
@@ -158,6 +159,7 @@ internal static class CsvExporterRegistration
                     .WithBom(bom)
                     .WithFormulaNeutralization(neutralizeFormulas)
                     .WithOccurrenceSeparator(separator)
+                    .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
                     .WithCancellationToken(request.CancellationToken);
 
                 // No content means the packet rows with the default columns (the format default shape "packets"); a

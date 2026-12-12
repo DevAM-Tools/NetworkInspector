@@ -539,15 +539,18 @@ public sealed partial class SettingsManager
         HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> deleted = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> owned = _ReadOwnedGroupFiles(storeLock);
+        byte[]? preflightManifest = null;
         bool completed = false;
         try
         {
             long maxBytes = _LiveMaxFileSize.Ceiling;
+            List<(string FileName, byte[]? Bytes)> staged = [];
+            HashSet<string> nextOwned = new(owned, StringComparer.OrdinalIgnoreCase);
             foreach (IGrouping<string, GroupEdit> group in edits.GroupBy(static edit => edit.Stem, StringComparer
                 .Ordinal))
             {
                 // Per group file: read the current content (other managers may have changed it), apply this call's
-                // keys, and write back. Reading under the lock is what makes this a merge instead of an overwrite.
+                // keys, and validate serialized size before mutating any file on disk.
                 string fileName = group.Key + ".json";
                 JsonObject obj = _ParseGroupObject(fileName, storeLock.ReadGroupFile(fileName, maxBytes));
                 foreach (GroupEdit edit in group)
@@ -567,12 +570,44 @@ public sealed partial class SettingsManager
 
                 if (obj.Count == 0)
                 {
+                    staged.Add((fileName, null));
+                    nextOwned.Remove(fileName);
+                }
+                else
+                {
+                    byte[] bytes = _SerializeGroupObject(obj);
+                    if (bytes.LongLength > maxBytes)
+                    {
+                        throw new JsonException(_OversizedText(fileName));
+                    }
+
+                    staged.Add((fileName, bytes));
+                    nextOwned.Add(fileName);
+                }
+            }
+
+            if (staged.Count > 0)
+            {
+                byte[] manifestBytes = _SerializeOwnedGroupFiles(nextOwned);
+                if (manifestBytes.LongLength > maxBytes)
+                {
+                    // Invariant: callers verify _Store is non-null before acquiring the lock.
+                    throw new JsonException(_OversizedText(_Store!.ManifestLabel));
+                }
+
+                preflightManifest = manifestBytes;
+            }
+
+            foreach ((string fileName, byte[]? bytes) in staged)
+            {
+                if (bytes is null)
+                {
                     storeLock.DeleteGroupFile(fileName);
                     deleted.Add(fileName);
                 }
                 else
                 {
-                    storeLock.WriteGroupFile(fileName, _SerializeGroupObject(obj));
+                    storeLock.WriteGroupFile(fileName, bytes);
                     written.Add(fileName);
                 }
             }
@@ -583,7 +618,7 @@ public sealed partial class SettingsManager
         {
             // Record ownership for everything written or deleted; on success commit the store lock before updating
             // in-memory known-file state.
-            _RecordOwnership(storeLock, owned, written, deleted, completed);
+            _RecordOwnership(storeLock, owned, written, deleted, completed, preflightManifest);
         }
     }
 
@@ -597,12 +632,15 @@ public sealed partial class SettingsManager
     /// <param name="written">The file names the merge wrote.</param>
     /// <param name="deleted">The file names the merge deleted.</param>
     /// <param name="mergeCompleted">Whether the merge finished without an error.</param>
+    /// <param name="preflightManifest">Pre-serialized manifest bytes validated before disk writes when the merge
+    /// succeeded.</param>
     private void _RecordOwnership(
         ISettingsStoreLock storeLock,
         HashSet<string> owned,
         HashSet<string> written,
         HashSet<string> deleted,
-        bool mergeCompleted)
+        bool mergeCompleted,
+        byte[]? preflightManifest)
     {
         if (_Store is null)
         {
@@ -620,9 +658,19 @@ public sealed partial class SettingsManager
         {
             try
             {
-                owned.UnionWith(written);
-                owned.ExceptWith(deleted);
-                storeLock.WriteOwnedManifest(_SerializeOwnedGroupFiles(owned));
+                byte[] manifestBytes;
+                if (mergeCompleted && preflightManifest is not null)
+                {
+                    manifestBytes = preflightManifest;
+                }
+                else
+                {
+                    owned.UnionWith(written);
+                    owned.ExceptWith(deleted);
+                    manifestBytes = _SerializeOwnedGroupFiles(owned);
+                }
+
+                storeLock.WriteOwnedManifest(manifestBytes);
             }
             catch (Exception ex) when (!mergeCompleted && ex is IOException or UnauthorizedAccessException)
             {

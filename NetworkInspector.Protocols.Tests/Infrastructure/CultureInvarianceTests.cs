@@ -27,7 +27,7 @@ internal sealed class CultureInvarianceTests
             using (TextExporter exporter = TextExporter.CreateBuilder()
                 .ToStream(stream)
                 .WithDetailLevel(TextDetailLevel.Full)
-                .WithMaxTextLength(0)
+                .WithMaxTextLength(LimitValue.Off)
                 .Build())
             {
                 _ = exporter.OnPacket(packet);

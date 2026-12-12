@@ -181,56 +181,12 @@ internal static class RestCommands
         long ceiling = runner.Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
             .CommandsParametersSize.Key)!.Ceiling;
         int bound = ceiling >= int.MaxValue - 1 ? int.MaxValue - 1 : (int)ceiling + 1;
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Min(_FirstBuffer, bound));
-        try
-        {
-            int read = 0;
-            if (hasBody)
-            {
-                (buffer, read) = await _ReadBoundedAsync(context.Request.Body, buffer, bound, context.RequestAborted)
-                    .ConfigureAwait(false);
-            }
-
-            CommandCallOptions options = new(targets.Count == 1 ? targets[0] : null, dryRun, confirm);
-            await RunAsync(context, runner, name, buffer.AsMemory(0, read), options).ConfigureAwait(false);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-    }
-
-    /// <summary>Reads at most <paramref name="bound"/> bytes, growing the rented buffer by doubling.</summary>
-    /// <param name="body">The body.</param>
-    /// <param name="buffer">The rented buffer.</param>
-    /// <param name="bound">The most bytes.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The (possibly replaced) buffer and the bytes read.</returns>
-    private static async Task<(byte[] Buffer, int Read)> _ReadBoundedAsync(Stream body, byte[] buffer, int bound,
-        CancellationToken cancellationToken)
-    {
-        int read = 0;
-        while (read < bound)
-        {
-            if (read == buffer.Length)
-            {
-                byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min((long)buffer.Length * 2, bound));
-                buffer.AsSpan(0, read).CopyTo(larger);
-                ArrayPool<byte>.Shared.Return(buffer);
-                buffer = larger;
-            }
-
-            int n = await body.ReadAsync(buffer.AsMemory(read, Math.Min(buffer.Length, bound) - read),
-                cancellationToken).ConfigureAwait(false);
-            if (n == 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-
-        return (buffer, read);
+        using BoundedBodyBuffer bodyBuffer = new(ArrayPool<byte>.Shared, Math.Min(_FirstBuffer, bound));
+        int read = hasBody
+            ? await bodyBuffer.ReadAsync(context.Request.Body, bound, context.RequestAborted).ConfigureAwait(false)
+            : 0;
+        CommandCallOptions options = new(targets.Count == 1 ? targets[0] : null, dryRun, confirm);
+        await RunAsync(context, runner, name, bodyBuffer.Buffer.AsMemory(0, read), options).ConfigureAwait(false);
     }
 
     /// <summary>Reads an optional flag: absent is false; exactly <c>true</c> or <c>false</c> once.</summary>

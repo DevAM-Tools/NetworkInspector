@@ -5,10 +5,9 @@ namespace NetworkInspector.Exporters;
 
 /// <summary>
 /// Stores previously seen field payloads for same-as-previous detection in the PBF Standard
-/// block builder. Compares <see cref="FieldValueData"/> (via
+/// block builder and JSON Compact writer. Compares <see cref="FieldValueData"/> (via
 /// <see cref="FieldValueData.Equals(FieldValueData)"/>) and optional custom representation /
 /// custom text strings — no string formatting of values.
-/// Distinct from <see cref="PreviousFieldStore"/> (JSON Compact; typed <see cref="FieldValue"/>).
 /// <para>
 /// One snapshot is kept per field ID, holding the last serialized occurrence of that field (whichever packet or
 /// tree position it came from). Container fields without a value overwrite the snapshot with an empty one, so a
@@ -35,10 +34,11 @@ internal sealed class PreviousFieldValueStore
     // array holds one Snapshot (a few tens of bytes) per field ID for the whole export, so 2048 entries cost on the
     // order of
     // 100 KiB and give one array load per comparison; beyond that the dictionary holds only the IDs that occurred. The
-    // caller
-    // passes the field count of its stack, so the dense path runs for every stack up to this size.
-    // PreviousFieldStore uses the same value.
-    private const int _DenseThreshold = 2048;
+    // caller passes the field count of its stack, so the dense path runs for every stack up to this size.
+    /// <summary>Largest field count that uses dense array storage before switching to a dictionary.</summary>
+    internal const int DenseThreshold = 2048;
+
+    private const int _DenseThreshold = DenseThreshold;
 
     /// <summary>
     /// Last occurrence of a field. The <see cref="FieldValueData"/> is kept by value. A string payload is an immutable
@@ -135,8 +135,10 @@ internal sealed class PreviousFieldValueStore
         Snapshot previous = _GetPrevious(fieldIdValue);
         uint flags = 0;
 
-        // Nothing to compare against (first occurrence, or a container on either side): all parts are written in full.
-        if (previous.HasValue && hasValue)
+        // Nothing to compare against (first occurrence, or a container/FieldType.None on either side): all parts are
+        // written in full.
+        bool effectiveHasValue = hasValue && data.Type != FieldType.None;
+        if (previous.HasValue && effectiveHasValue)
         {
             // Each part is flagged independently, so a field whose value repeats but whose text changed still saves the
             // value. A null custom text is never flagged (absent is simply not written), and the strings use ordinal
@@ -159,7 +161,7 @@ internal sealed class PreviousFieldValueStore
             }
         }
 
-        Snapshot current = hasValue
+        Snapshot current = effectiveHasValue
             ? _Capture(previous, in data, customRepresentation, customText)
             : default;
         _SetPrevious(fieldIdValue, current);
@@ -180,6 +182,11 @@ internal sealed class PreviousFieldValueStore
     private static Snapshot _Capture(
         Snapshot previous, in FieldValueData data, string? customRepresentation, string? customText)
     {
+        if (data.Type == FieldType.String && ExportTextReader.TryReadString(in data, out string settled))
+        {
+            return new Snapshot(FieldValueData.NewString(settled), customRepresentation, customText, ownedBytes: null);
+        }
+
         if (data.Type != FieldType.Bytes || !data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
         {
             return new Snapshot(data, customRepresentation, customText, ownedBytes: null);
@@ -249,6 +256,28 @@ internal sealed class PreviousFieldValueStore
         }
 
         _SparseValues![fieldIdValue] = current;
+    }
+
+    /// <summary>Reads back stored custom texts for a field ID (used by retention tests).</summary>
+    /// <param name="fieldIdValue">The field ID.</param>
+    /// <param name="customRepresentation">Stored custom representation, or <see langword="null"/>.</param>
+    /// <param name="customText">Stored custom text, or <see langword="null"/>.</param>
+    /// <returns>
+    /// <see langword="true"/> when a snapshot with a value is stored for <paramref name="fieldIdValue"/>.
+    /// </returns>
+    internal bool TryGetStoredTexts(int fieldIdValue, out string? customRepresentation, out string? customText)
+    {
+        Snapshot snapshot = _GetPrevious(fieldIdValue);
+        if (!snapshot.HasValue)
+        {
+            customRepresentation = null;
+            customText = null;
+            return false;
+        }
+
+        customRepresentation = snapshot.CustomRepresentation;
+        customText = snapshot.CustomText;
+        return true;
     }
 
     #endregion

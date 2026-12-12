@@ -7,15 +7,13 @@ namespace NetworkInspector.BaseApp.Access;
 /// standard output,
 /// compared in fixed time, and replaced by Rotate.</summary>
 /// <remarks>
-/// Thread safety: the token is one immutable byte array (the 43 ASCII characters of the base64url text) published with
-/// <c>Volatile.Write</c>; <see cref="Matches"/> reads it once. <see cref="SwitchOn"/>, <see cref="TryRotate"/>, and
-/// <see cref="SwitchOff"/> change it under one <see cref="Lock"/> whose critical section holds no I/O (generate,
-/// publish, update the
-/// redactor); the output line is written after that lock is released, under a second lock that only orders the lines
-/// and prints the
+/// Thread safety: the token byte array (the 43 ASCII characters of the base64url text) is guarded by one short
+/// <see cref="Lock"/> (<see cref="_Change"/>) across <see cref="SwitchOn"/>, <see cref="TryRotate"/>,
+/// <see cref="SwitchOff"/>, <see cref="TryRead"/>, and <see cref="Matches"/> so retired arrays are never zeroed while
+/// a reader still uses them; <see cref="IsOn"/> is one volatile read. No I/O runs under <see cref="_Change"/>: the
+/// output line is written after that lock is released, under a second lock that only orders the lines and prints the
 /// token current at that moment, so the last line on standard output is always the live token. I/O under that second
-/// lock is
-/// intended: it guards nothing else and one short line is written.
+/// lock is intended: it guards nothing else and one short line is written.
 /// <para>Security: the token grants control of the application. It is never written to a file, a log, a message, a
 /// command log, the
 /// journal, an attach record, an address, or an error text; the <see cref="SecretRedactor"/> learns the live value and
@@ -186,11 +184,14 @@ internal sealed class AccessToken(TextWriter output, SecretRedactor redactor, IM
     /// <returns><see langword="false"/> when the check is off.</returns>
     public bool TryRead([NotNullWhen(true)] out string? token)
     {
-        byte[]? bytes = Volatile.Read(ref _Token);
-        token = bytes is null
-            ? null
-            : Encoding.ASCII.GetString(bytes);
-        return token is not null;
+        lock (_Change)
+        {
+            byte[]? bytes = _Token;
+            token = bytes is null
+                ? null
+                : Encoding.ASCII.GetString(bytes);
+            return token is not null;
+        }
     }
 
     /// <summary>Compares a presented token in fixed time; an empty or absent token, or any token while off, never
@@ -201,15 +202,19 @@ internal sealed class AccessToken(TextWriter output, SecretRedactor redactor, IM
     /// compare in fixed time.</remarks>
     public bool Matches(ReadOnlySpan<char> presented)
     {
-        byte[]? token = Volatile.Read(ref _Token);
-        if (token is null || presented.IsEmpty || presented.Length > _MaxPresented)
+        if (presented.IsEmpty || presented.Length > _MaxPresented)
         {
             return false;
         }
 
         Span<byte> utf8 = stackalloc byte[_MaxPresented * 3];
         int written = Encoding.UTF8.GetBytes(presented, utf8);
-        return written == token.Length && CryptographicOperations.FixedTimeEquals(utf8[..written], token);
+        lock (_Change)
+        {
+            byte[]? token = _Token;
+            return token is not null && written == token.Length
+                && CryptographicOperations.FixedTimeEquals(utf8[..written], token);
+        }
     }
 
     #endregion

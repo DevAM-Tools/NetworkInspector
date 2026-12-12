@@ -9,15 +9,15 @@ namespace NetworkInspector.Exporters.DuckDb;
 /// <para>
 /// Table layout:
 /// <list type="bullet">
-///   <item><c>packets(packet_id INTEGER, timestamp_ns BIGINT [, info VARCHAR] [, frame_bytes BLOB])</c>
-///     — one row per packet. <c>packet_id</c> matches Core <see cref="PacketId"/> (<see cref="int"/>).</item>
-///   <item><c>packet_buffers(packet_id INTEGER, buffer_index UTINYINT, bytes BLOB)</c> — only with
+///   <item><c>packets(packet_id BIGINT, timestamp_ns BIGINT [, info VARCHAR] [, frame_bytes BLOB])</c>
+///     — one row per packet. <c>packet_id</c> is 64-bit <c>BIGINT</c> (aligned with Parquet <c>INT64</c>).</item>
+///   <item><c>packet_buffers(packet_id BIGINT, buffer_index UTINYINT, bytes BLOB)</c> — only with
 /// <see cref="ExportContent.Buffers"/>: one row per additional packet buffer (index 1 to 255: reassembled datagrams,
 /// TCP PDUs,
 /// decoded bodies), ascending by index within a packet; a packet without additional buffers has no row. A bound empty
 /// buffer is
 ///     an empty BLOB, never NULL. Sync: README § Table Layout.</item>
-///   <item><c>topology(packet_id INTEGER, node_id INTEGER, field_id INTEGER, parent_node_id INTEGER
+///   <item><c>topology(packet_id BIGINT, node_id INTEGER, field_id INTEGER, parent_node_id INTEGER
 /// [, custom_text VARCHAR])</c> — one row per field-tree node, only in the <see cref="ExportShape.Hierarchy"/>
 /// shape
 ///     (the flat shapes have no node ids to relate and no topology table). <c>custom_text</c> (only with
@@ -36,7 +36,7 @@ namespace NetworkInspector.Exporters.DuckDb;
 ///     <c>fields</c>, <c>occurrences</c>, <c>layout_version</c>; see <see cref="ExportInfo"/>), written once when the
 ///     writer is created.
 ///   </item>
-///   <item><c>field_{id}(packet_id INTEGER, node_id|occurrence INTEGER, value &lt;type&gt;
+///   <item><c>field_{id}(packet_id BIGINT, node_id|occurrence INTEGER, value &lt;type&gt;
 ///     [, custom_repr VARCHAR] [, custom_text VARCHAR])</c>
 /// — one row per field occurrence; the second column is <c>node_id</c> in the hierarchy shape and <c>occurrence</c> (0
 /// for the
@@ -154,8 +154,15 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
 
     /// <summary>Set by the first <see cref="Dispose"/>; makes a second call a no-op.</summary>
     private bool _Disposed;
+
+    /// <summary>Final destination path when replacing an existing database; else <see langword="null"/>.</summary>
     private readonly string? _Destination;
+
+    /// <summary>Sibling staging path written until publication; <see langword="null"/> when writing directly.</summary>
     private readonly string? _Staging;
+
+    /// <summary>Whether <see cref="_Staging"/> was moved into <see cref="_Destination"/>.</summary>
+    private bool _Published;
 
     /// <summary>
     /// Opens a fresh DuckDB file at <paramref name="path"/>, applies the optional resource settings, creates the base
@@ -211,11 +218,14 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             : "occurrence";
         _IncludeCustomRepresentation = content.CustomRepresentation;
         _IncludeCustomText = content.CustomText;
+        _EnsureSafePaths(path);
         _CheckNoWal(path);
         if (File.Exists(path))
         {
             _Destination = path;
             _Staging = Path.Combine(Path.GetDirectoryName(path)!, Invariant($".export-{Guid.NewGuid():N}.duckdb"));
+            DirectoryExportTarget.EnsureUnlinked(new FileInfo(_Staging));
+            DirectoryExportTarget.EnsureUnlinked(new FileInfo(_Staging + ".wal"));
             path = _Staging;
         }
 
@@ -252,6 +262,25 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         }
     }
 
+    /// <summary>
+    /// Rejects symbolic links and reparse points on the destination database, its sibling <c>.wal</c>, and its
+    /// immediate parent directory without rejecting OS ancestor symlinks.
+    /// </summary>
+    /// <param name="path">Full path of the target database file.</param>
+    private static void _EnsureSafePaths(string path)
+    {
+        string? parentDir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(parentDir))
+        {
+            DirectoryExportTarget.EnsureUnlinked(new DirectoryInfo(parentDir));
+        }
+
+        DirectoryExportTarget.EnsureUnlinked(new FileInfo(path));
+        DirectoryExportTarget.EnsureUnlinked(new FileInfo(path + ".wal"));
+    }
+
+    /// <summary>Refuses replacing a database that still has an active write-ahead log sidecar.</summary>
+    /// <param name="path">Target database path.</param>
     private static void _CheckNoWal(string path)
     {
         if (File.Exists(path + ".wal"))
@@ -282,27 +311,22 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         if (_Content.Shape == ExportShape.Hierarchy)
         {
             topologySql =
-                "CREATE TABLE IF NOT EXISTS topology(packet_id INTEGER, node_id INTEGER, field_id INTEGER, parent_node_id INTEGER"
+                "CREATE TABLE IF NOT EXISTS topology(packet_id BIGINT, node_id INTEGER, field_id INTEGER, parent_node_id INTEGER"
                 + (_IncludeCustomText ? ", custom_text VARCHAR" : string.Empty)
                 + ");";
         }
 
-        // The buffer table exists exactly when the content asks for buffers (also with no row, so a reader sees "none
-        // were
-        // present" instead of a missing table), and it is a table of its own: a buffer row belongs to a packet, not to
-        // a field, so
-        // it never touches the field tables (the field tree leads).
         string bufferSql = string.Empty;
         if (_Content.Buffers)
         {
-            bufferSql = "CREATE TABLE IF NOT EXISTS packet_buffers(packet_id INTEGER, buffer_index UTINYINT, bytes BLOB);";
+            bufferSql = "CREATE TABLE IF NOT EXISTS packet_buffers(packet_id BIGINT, buffer_index UTINYINT, bytes BLOB);";
         }
 
         using (DuckDBCommand ddl = _Connection.CreateCommand())
         {
             // New catalog columns are appended only, so positional readers of older exports keep working.
             ddl.CommandText =
-                "CREATE TABLE IF NOT EXISTS packets(packet_id INTEGER, timestamp_ns BIGINT"
+                "CREATE TABLE IF NOT EXISTS packets(packet_id BIGINT, timestamp_ns BIGINT"
                 + (_Content.Info ? ", info VARCHAR" : string.Empty)
                 + (_Content.FrameBytes ? ", frame_bytes BLOB" : string.Empty)
                 + ");"
@@ -533,7 +557,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         for (int i = 0; i < packetIds.Length; i++)
         {
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(timestamps[i]);
             if (includeInfo)
             {
@@ -571,7 +595,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             // _AppendBlob writes an empty buffer as an empty BLOB: a bound empty buffer must stay distinguishable from
             // NULL.
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(indexes[i]);
             _AppendBlob(row, batch.GetBufferBytes(i)).EndRow();
         }
@@ -591,7 +615,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         foreach (ref readonly TopologyNode node in topology)
         {
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(node.PacketId)
+                .AppendValue((long)node.PacketId)
                 .AppendValue(node.NodeId)
                 .AppendValue(node.FieldId)
                 .AppendValue(node.ParentNodeId);
@@ -672,18 +696,16 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             textColumns += ", custom_text VARCHAR";
         }
 
+        string valueColumnName = fieldType == FieldType.Timestamp
+            ? "value_timestamp_ns"
+            : "value";
         StringBuilder sql = new();
-        sql.Append(CultureInfo.InvariantCulture, $"CREATE TABLE IF NOT EXISTS {tableName}(packet_id INTEGER, {_PositionColumn} INTEGER, ");
-        sql.Append(CultureInfo.InvariantCulture, $"value {valueType}{textColumns});");
+        sql.Append(CultureInfo.InvariantCulture, $"CREATE TABLE IF NOT EXISTS {tableName}(packet_id BIGINT, {_PositionColumn} INTEGER, ");
+        sql.Append(CultureInfo.InvariantCulture, $"{valueColumnName} {valueType}{textColumns});");
 
-        // Perf: DuckDB.NET 1.5.6.1 appends 128-bit integers only as BigInteger, which allocates per value; two UBIGINT
-        // halves and
-        // one set-based INSERT per batch (_MoveStagedRows) keep the per-value path allocation-free. The TEMP table
-        // lives in memory
-        // and is emptied in the same transaction, so a failed batch rolls back both.
         if (fieldType == FieldType.IPv6Address)
         {
-            sql.Append(CultureInfo.InvariantCulture, $"CREATE TEMP TABLE IF NOT EXISTS stage_{tableName}(packet_id INTEGER, ");
+            sql.Append(CultureInfo.InvariantCulture, $"CREATE TEMP TABLE IF NOT EXISTS stage_{tableName}(packet_id BIGINT, ");
             sql.Append(CultureInfo.InvariantCulture, $"{_PositionColumn} INTEGER, value_hi UBIGINT, value_lo UBIGINT{textColumns});");
         }
 
@@ -830,7 +852,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         ReadOnlySpan<string?> customTexts = bag.CustomTextSpan;
         for (int i = 0; i < values.Length; i++)
         {
-            IDuckDBAppenderRow row = appender.CreateRow().AppendValue(packetIds[i]).AppendValue(positions[i])
+            IDuckDBAppenderRow row = appender.CreateRow().AppendValue((long)packetIds[i]).AppendValue(positions[i])
                 .AppendValue(values[i]);
             _EndRow(row, customRepresentations, customTexts, i);
         }
@@ -854,7 +876,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         ReadOnlySpan<string?> customTexts = bag.CustomTextSpan;
         for (int i = 0; i < values.Length; i++)
         {
-            IDuckDBAppenderRow row = appender.CreateRow().AppendValue(packetIds[i]).AppendValue(positions[i])
+            IDuckDBAppenderRow row = appender.CreateRow().AppendValue((long)packetIds[i]).AppendValue(positions[i])
                 .AppendValue(values[i]);
             _EndRow(row, customRepresentations, customTexts, i);
         }
@@ -874,7 +896,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         ReadOnlySpan<string?> customTexts = bag.CustomTextSpan;
         for (int i = 0; i < values.Length; i++)
         {
-            IDuckDBAppenderRow row = appender.CreateRow().AppendValue(packetIds[i]).AppendValue(positions[i])
+            IDuckDBAppenderRow row = appender.CreateRow().AppendValue((long)packetIds[i]).AppendValue(positions[i])
                 .AppendValue(values[i]);
             _EndRow(row, customRepresentations, customTexts, i);
         }
@@ -894,7 +916,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         ReadOnlySpan<string?> customTexts = bag.CustomTextSpan;
         for (int i = 0; i < values.Length; i++)
         {
-            IDuckDBAppenderRow row = appender.CreateRow().AppendValue(packetIds[i]).AppendValue(positions[i])
+            IDuckDBAppenderRow row = appender.CreateRow().AppendValue((long)packetIds[i]).AppendValue(positions[i])
                 .AppendValue(values[i]);
             _EndRow(row, customRepresentations, customTexts, i);
         }
@@ -915,7 +937,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         ReadOnlySpan<string?> customTexts = bag.CustomTextSpan;
         for (int i = 0; i < values.Length; i++)
         {
-            IDuckDBAppenderRow row = appender.CreateRow().AppendValue(packetIds[i]).AppendValue(positions[i]);
+            IDuckDBAppenderRow row = appender.CreateRow().AppendValue((long)packetIds[i]).AppendValue(positions[i]);
             row = _AppendNullableString(row, values[i]);
             _EndRow(row, customRepresentations, customTexts, i);
         }
@@ -938,7 +960,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         for (int i = 0; i < packetIds.Length; i++)
         {
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i]);
             row = _AppendBlob(row, bag.GetBlob(i));
             _EndRow(row, customRepresentations, customTexts, i);
@@ -976,7 +998,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             }
 
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i])
                 .AppendValue((uint?)address.RawValue);
             _EndRow(row, customRepresentations, customTexts, i);
@@ -1004,7 +1026,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             }
 
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i])
                 .AppendValue((ulong?)address.RawValue);
             _EndRow(row, customRepresentations, customTexts, i);
@@ -1032,7 +1054,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             }
 
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i])
                 .AppendValue((ulong?)identifier.RawValue);
             _EndRow(row, customRepresentations, customTexts, i);
@@ -1066,7 +1088,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             }
 
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i])
                 .AppendValue((ulong?)address.High)
                 .AppendValue((ulong?)address.Low);
@@ -1106,7 +1128,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
 
             uuid.ToBytes(uuidBytes);
             IDuckDBAppenderRow row = appender.CreateRow()
-                .AppendValue(packetIds[i])
+                .AppendValue((long)packetIds[i])
                 .AppendValue(positions[i])
                 .AppendValue((Guid?)new Guid(uuidBytes, bigEndian: true));
             _EndRow(row, customRepresentations, customTexts, i);
@@ -1205,11 +1227,11 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
                 _CheckNoWal(_Destination!);
             }
             File.Move(_Staging, _Destination!, overwrite: true);
+            _Published = true;
         }
     }
 
-    /// <summary>Appends one <c>catalog</c> row per distinct field ID observed; skipped when no field was
-    /// observed.</summary>
+    /// <summary>Appends one <c>catalog</c> row per distinct field ID observed in ascending field-ID order.</summary>
     private void _WriteCatalog()
     {
         if (_Catalog.Count == 0)
@@ -1217,8 +1239,11 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             return;
         }
 
+        List<FieldCatalogEntry> sortedEntries = [.. _Catalog.Values];
+        sortedEntries.Sort(static (a, b) => a.FieldIdValue.CompareTo(b.FieldIdValue));
+
         using DuckDBAppender appender = _Connection.CreateAppender("catalog");
-        foreach (FieldCatalogEntry entry in _Catalog.Values)
+        foreach (FieldCatalogEntry entry in sortedEntries)
         {
             IDuckDBAppenderRow row = appender.CreateRow()
                 .AppendValue(entry.FieldIdValue)
@@ -1248,7 +1273,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         }
         finally
         {
-            if (_Staging is not null)
+            if (_Staging is not null && !_Published)
             {
                 File.Delete(_Staging + ".wal");
                 File.Delete(_Staging);

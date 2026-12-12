@@ -260,14 +260,15 @@ internal sealed class DashboardCommandHandlers(BaseServices services)
     {
         // A reset gives every column a new id, so every widget of the layout before it is gone (hidden entries too).
         IReadOnlyList<DashboardColumn> before = services.Ui.Dashboard.Part.Value.Columns;
-        DashboardLayout after = services.Ui.Dashboard.Reset(context.DryRun);
+        DashboardLayout? after = services.Ui.Dashboard.Reset(context.DryRun, out CommandError? error);
+        if (after is null)
+        {
+            return _Answer(null, error);
+        }
+
         if (!context.DryRun)
         {
-            foreach (DashboardColumn column in before)
-            {
-                services.Ui.Popups.CancelForWidget(column.Widget);
-                services.Ui.Dashboard.Registry.StatusRoute?.Forget(column.Widget);
-            }
+            _Forget(before);
         }
 
         return _Ok(after);

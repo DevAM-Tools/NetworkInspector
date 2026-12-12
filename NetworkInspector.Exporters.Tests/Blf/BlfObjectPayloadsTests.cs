@@ -108,21 +108,14 @@ internal sealed class BlfObjectPayloadsTests
     }
 
     [Test]
-    public async Task TryBuildCanXlChannelFramePayloadEmptyDataDlcZero()
+    public async Task TryBuildCanXlChannelFramePayloadEmptyDataIsRejected()
     {
         byte[] xl = SocketCanGenerators.BuildCanXl(0x01, []);
         PooledBuffer buffer = new(128);
         try
         {
             bool built = BlfObjectPayloads.TryBuildCanXlChannelFramePayload(xl, 1, buffer);
-            byte[] payload = buffer.WrittenSpan.ToArray();
-            ushort dlc = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(18));
-            ushort dataLength = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(20));
-
-            await Assert.That(built).IsTrue();
-            await Assert.That(payload.Length).IsEqualTo(104);
-            await Assert.That(dlc).IsEqualTo((ushort)0);
-            await Assert.That(dataLength).IsEqualTo((ushort)0);
+            await Assert.That(built).IsFalse();
         }
         finally
         {

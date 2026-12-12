@@ -97,6 +97,72 @@ internal sealed class PluginLifecycleTests
         await Assert.That(contexts.LogOf("Life.After").Single().Text).IsEqualTo("started");
     }
 
+    [Test, Property("Card", "TEST-PLUGIN-LIMIT-STOP")]
+    public async Task SlowStoppingCallbackDoesNotStallShutdownOfHealthyPlugin()
+    {
+        using LoaderHarness harness = new("life-slow-cancel-cb");
+        using LifecycleContexts contexts = new();
+        using ManualResetEventSlim releaseCallback = new(false);
+        using ManualResetEventSlim callbackEntered = new(false);
+        TaskCompletionSource healthyStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        PluginLoadReport loaded = await harness.LoadAsync([], [
+            new CallbackStopPlugin(
+                "Life.Healthy",
+                static (_, _) => ValueTask.CompletedTask,
+                ct =>
+                {
+                    _ = ct;
+                    _ = healthyStopped.TrySetResult();
+                    return ValueTask.CompletedTask;
+                }),
+            new CallbackStopPlugin(
+                "Life.SlowCallback",
+                (ctx, ct) =>
+                {
+                    _ = ct;
+                    _ = ctx.Stopping.Register(() =>
+                    {
+                        callbackEntered.Set();
+                        releaseCallback.Wait(TimeSpan.FromSeconds(5));
+                    });
+                    return ValueTask.CompletedTask;
+                },
+                static _ => ValueTask.CompletedTask),
+        ]);
+
+        try
+        {
+            PluginLoadReport started = await PluginLifecycle.StartAsync(
+                loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
+                LoaderHarness.Texts, CancellationToken.None);
+
+            // Stop runs in reverse load order: Life.SlowCallback gets SignalStopping first.
+            // Life.Healthy must stop even while Life.SlowCallback's cancellation callback is still blocked.
+            Task stopTask = PluginLifecycle.StopAsync(
+                started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts).AsTask();
+            await healthyStopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stopTask.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            releaseCallback.Set();
+        }
+    }
+
+    /// <summary>Minimal plugin allowing custom StartAsync and StopAsync callbacks.</summary>
+    private sealed class CallbackStopPlugin(
+        string name,
+        Func<IPluginContext, CancellationToken, ValueTask> onStart,
+        Func<CancellationToken, ValueTask> onStop) : INamedTestPlugin
+    {
+        public string Name => name;
+        public void Configure(IPluginBuilder builder) => _ = builder;
+        public ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken) =>
+            onStart(context, cancellationToken);
+        public ValueTask StopAsync(CancellationToken cancellationToken) => onStop(cancellationToken);
+    }
+
     [Test]
     public async Task ACancelledStartTokenStopsTheWholeStart()
     {
@@ -509,8 +575,11 @@ internal sealed class PluginLifecycleTests
 
         string[] stops = [.. calls.Where(static call => call.EndsWith(".Stop", StringComparison.Ordinal))];
         await Assert.That(stops).IsEquivalentTo(["Life.C.Stop", "Life.CallbackThrows.Stop", "Life.A.Stop"], CollectionOrdering.Matching);
-        await Assert.That(contexts.LogOf("Life.CallbackThrows").Any(static entry => entry.Text.StartsWith("A Stopping callback failed", StringComparison.Ordinal)))
-            .IsTrue();
+        // Stopping callbacks run asynchronously via CancelAsync so slow callbacks never stall shutdown.
+        await Assert.That(SpinWait.SpinUntil(
+            () => contexts.LogOf("Life.CallbackThrows").Any(static entry =>
+                entry.Text.StartsWith("A Stopping callback failed", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(5))).IsTrue();
     }
 
     #endregion

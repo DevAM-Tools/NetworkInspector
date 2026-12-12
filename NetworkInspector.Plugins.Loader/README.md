@@ -124,7 +124,16 @@ contributor, a call that does not end within `plugins.callTimeout` is abandoned,
 
 ```csharp
 PluginCalls calls = new(Live(PluginLimits.AbandonedCalls), texts);
-calls.PluginFaulted += (_, fault) => registry.Disable(fault.PluginName, fault.Reason);
+// PluginFaulted runs on the initiating caller's thread and may fire concurrently for different plugins.
+// Serialize Disable calls (after loading/commit completes) because PluginRegistry has a single-writer contract.
+Lock faultWriter = new();
+calls.PluginFaulted += (_, fault) =>
+{
+    lock (faultWriter)
+    {
+        registry.Disable(fault.PluginName, fault.Reason);
+    }
+};
 PluginGuard guard = new(calls, Live(PluginLimits.CallTimeout), texts);
 
 // Cheap callbacks on the caller's thread; everything that may block on a pool thread with the time limit.

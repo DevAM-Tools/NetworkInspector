@@ -53,7 +53,7 @@ static void WriteAsc(IEnumerable<Frame> frames)
 | CAN XL | `CANXL` / `XLFF`; at least 12 bytes, length 1..2048 |
 | LIN | 6-bit id, checksum, `CSM` model |
 | FlexRay | hex cycle and byte count |
-| Ethernet | `ETH` line, hex length, no FCS, at most 1518 bytes |
+| Ethernet | `ETH` line, hex length, no FCS, at most 9,018 bytes (jumbo) |
 
 Other link types, and frames outside these limits, are skipped and reported through `ItemSkipped`. A write failure is
 reported as `IoError` when the output stream threw an `IOException` and as `SerializationError` for any other exception.
@@ -65,6 +65,7 @@ reported as `IoError` when the output stream threw an `IOException` and as `Seri
 | `ToFile` / `ToStream` / `ToStdout` / `ToTarget` | Output target (`ToTarget` takes a host `IExportTarget` and writes the one entry `Main`) | required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
 | `WithTimestampDecimals(int)` | Fraction digits, `MinTimestampDecimals` (6) to `MaxTimestampDecimals` (9) | 6 |
+| `WithTimestampTimeZone(TimeZoneInfo)` | Time zone for the absolute header timestamp | `TimeZoneInfo.Utc` |
 | `WithTargetFrameCount(int)` | Stop after N frames (`0` = no limit) | 0 |
 | `WithCancellationToken` | Cooperative cancellation | none |
 
@@ -88,8 +89,8 @@ reported as `IoError` when the output stream threw an `IOException` and as `Seri
   names the declared and the present bytes. The advisory is not counted as skipped or as an error, and later cut frames are
   written the same way without another event. A well-formed frame is written unchanged.
 - The channel is resolved once per interface: `blf.channel`, else `asc.channel`, else a trailing number ≥ 1 in the
-  interface name, else 1. An unusable channel property falls back to channel 1. A negative channel cannot be written:
-  the frames of that interface are skipped (`ItemSkipped`, `SerializationError`).
+  interface name, else 1. An invalid, negative, or out-of-range channel property skips that interface's frames
+  (`ItemSkipped`, `SerializationError`).
 
 ## Limits And Thread-Safety Notes
 

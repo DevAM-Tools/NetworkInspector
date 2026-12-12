@@ -57,7 +57,7 @@ Cards proving the standalone licensing runtime library (`NetworkInspector.Licens
 - **Proves:** REQ-LICENSING-FILE-STORE
 - **Class:** trust-boundary
 - **Layer:** unit
-- **Content:** The test exercises `FileLicenseConsentStore`: writes exact 72-byte `sha256 {hash}\n` marker, replaces a damaged regular marker, preserves foreign files with zero leftover `.tmp` files, and refuses a junctioned/symlinked root folder on both read and write.
+- **Content:** The test exercises `FileLicenseConsentStore`: normalizes a relative root folder to its full path at construction (unaffected by later working-directory changes), writes exact 72-byte `sha256 {hash}\n` marker, replaces a damaged regular marker, preserves foreign files with zero leftover `.tmp` files, and refuses a junctioned/symlinked root folder on both read and write.
 - **State:** active · **Status:** ✅
 
 ### TEST-LICENSING-CONSENT-GATE
@@ -65,7 +65,7 @@ Cards proving the standalone licensing runtime library (`NetworkInspector.Licens
 - **Proves:** REQ-LICENSING-CONSENT-GATE
 - **Class:** concurrency
 - **Layer:** unit
-- **Content:** The test verifies `LicenseInventory.Empty` starts `Closed`, startup unreadable storage records `InitialMarkerWarning`, re-entrant store and `Opened` callbacks run outside internal locks without deadlocking, a losing concurrent write never sets `MarkerProblem` once `Accepted`, `AcceptedThisRunOnly` promotes cleanly to `Accepted` on `Refresh()` without firing `Opened` twice, and `Broken` refuses all acceptance attempts.
+- **Content:** The test verifies `LicenseInventory.Empty` starts `Closed`, startup unreadable storage records `InitialMarkerWarning`, re-entrant store and `Opened` callbacks run outside internal locks without deadlocking, a throwing `Opened` subscriber still lets later `Opened` subscribers run and keeps `TryAccept`/`Refresh` succeeding, a losing concurrent write never sets `MarkerProblem` once `Accepted`, `AcceptedThisRunOnly` promotes cleanly to `Accepted` on `Refresh()` without firing `Opened` twice, and `Broken` refuses all acceptance attempts.
 - **State:** active · **Status:** ✅
 
 ### TEST-LICENSING-BUILD-CLOSURE
@@ -105,7 +105,7 @@ Cards proving the standalone licensing runtime library (`NetworkInspector.Licens
 - **Proves:** REQ-LICENSING-BUILD-CONFINEMENT
 - **Class:** trust-boundary
 - **Layer:** unit
-- **Content:** The test verifies `ConfinedFile` accepts a junctioned `--packages` root for confined package files while refusing escaping `PackagePath` (`NILIC003`), escaping junctions inside a package (`NILIC002`), and whitespace-only license texts (`NILIC003`), and confirms `--package-inputs` is never written when collection fails.
+- **Content:** The test verifies canonical path collisions among output paths or between output and input paths fail before touching disk, `ConfinedFile` accepts a junctioned `--packages` root for confined package files while refusing escaping `PackagePath` (`NILIC003`), escaping junctions inside a package (`NILIC002`), and whitespace-only license texts (`NILIC003`), and confirms `--package-inputs` is never written when collection fails.
 - **State:** active · **Status:** ✅
 
 ### TEST-LICENSING-AGENT-GUIDE

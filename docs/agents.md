@@ -383,3 +383,4 @@ ProcessResult status = await InProcessVerb.RunAsync(sample.SettingsPath, new Str
 - [NetworkInspector.Filter](agents/filter.md) — compiling field-tree filters, streaming skip-parse observers, and editor completions directly from .NET code.
 - [NetworkInspector.Jobs](agents/jobs.md) — starting async/blocking jobs, reporting zero-allocation progress, cooperative cancellation, display text bounding, and bounded shutdown.
 - [NetworkInspector.Licensing](agents/licensing.md) — reading, merging, hashing, summarizing, filtering license inventories, running standalone consent gates, and invoking the offline build collector CLI.
+- [NetworkInspector.Exporters](agents/exporters.md) — exporting frames (PCAPNG, BLF, ASC) and parsed packets (Text, CSV, JSON, PBF, Parquet, DuckDB) with uniform lifecycle, error tolerance, and limits.

@@ -36,11 +36,15 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <summary>Cancellation token of the export; a cancelled token ends the export at the next frame.</summary>
     private readonly CancellationToken _CancellationToken;
 
-    /// <summary>Snap length in bytes, 1 to <see cref="int.MaxValue"/> (the builder guarantees the range); also written
-    /// into every IDB.</summary>
-    private readonly uint _SnapLength;
+    /// <summary>
+    /// Explicit snap length override from builder, or <see langword="null"/> to defer to live/default.
+    /// </summary>
+    private readonly LimitValue? _ExplicitSnapLength;
 
-    /// <summary>Timestamp resolution as a decimal power-of-ten exponent, 0 to 19 (the builder guarantees the
+    /// <summary>Optional live exporter limits bound to this exporter.</summary>
+    private readonly ExporterLimits? _Limits;
+
+    /// <summary>Timestamp resolution as a decimal power-of-ten exponent, 0 to 9 (the builder guarantees the
     /// range).</summary>
     private readonly byte _TsResolution;
 
@@ -66,6 +70,12 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId, LinkType), uint> _Interfaces = new();
 
     /// <summary>
+    /// Cached invalid interface/link-type pairs whose IDB write failed with a non-I/O error so later frames skip
+    /// immediately without retrying IDB serialization.
+    /// </summary>
+    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId, LinkType), string> _FailedInterfaces = new();
+
+    /// <summary>
     /// Names of the options the writer left out of the IDB being written. Reused for every IDB (cleared before each
     /// write), so reporting costs nothing for the common interface whose metadata fits.
     /// </summary>
@@ -74,12 +84,17 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <summary>PCAPNG interface id of the next IDB; ids are dense from 0 in IDB order (EPBs refer to them).</summary>
     private uint _NextInterfaceId;
 
+    /// <summary>Final estimated byte count captured when the writer is released.</summary>
     private long _FinalBytes;
 
     /// <summary>Whether a fatal error stopped the export (strict skip, failed start, or failed finish).</summary>
     private bool _HasError;
 
+    /// <summary>Zero-based index of the last offered frame; -1 before the first frame.</summary>
     private int _InputIndex = -1;
+
+    /// <summary>Whether the one-per-export advisory for pre-1970 timestamp clamping has already been emitted.</summary>
+    private bool _EarlyTsClampNotified;
 
     /// <summary>Whether the lazy init ran (successfully or not); it runs at most once.</summary>
     private bool _Started;
@@ -91,7 +106,10 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <param name="output">The output target.</param>
     /// <param name="uiName">The display name.</param>
     /// <param name="description">The optional description.</param>
-    /// <param name="snapLength">Snap length in bytes, validated by the builder.</param>
+    /// <param name="explicitSnapLength">
+    /// Explicit snap length override, or <see langword="null"/> for live/default.
+    /// </param>
+    /// <param name="limits">Optional live exporter limits.</param>
     /// <param name="tsResolution">Timestamp resolution exponent, validated by the builder.</param>
     /// <param name="shbOptions">Builder-set SHB options; null when none was set.</param>
     /// <param name="targetFrameCount">Frame limit; 0 means unlimited.</param>
@@ -100,7 +118,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         ExportOutput output,
         string uiName,
         string? description,
-        uint snapLength,
+        LimitValue? explicitSnapLength,
+        ExporterLimits? limits,
         byte tsResolution,
         ShbOptions? shbOptions,
         int targetFrameCount,
@@ -110,11 +129,17 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         UiName = uiName;
         Description = description;
         _CancellationToken = cancellationToken;
-        _SnapLength = snapLength;
+        _ExplicitSnapLength = explicitSnapLength;
+        _Limits = limits;
         _TsResolution = tsResolution;
         _ShbOptions = shbOptions;
         _TargetFrameCount = targetFrameCount;
     }
+
+    /// <summary>Resolves the effective snap length with <c>explicit &gt; live &gt; default</c> precedence.</summary>
+    /// <returns>The effective snap length (<see cref="LimitValue.Off"/> means IDB snaplen 0 / no truncation).</returns>
+    private LimitValue _EffectiveSnapLength() =>
+        ExporterLimits.Resolve(_ExplicitSnapLength, _Limits?.SnapLength, ExporterLimits.PcapngSnapLength);
 
     /// <summary>Creates a new builder for configuring the exporter.</summary>
     /// <returns>A builder with the defaults; an output must be set before <see cref="Builder.Build"/>.</returns>
@@ -253,7 +278,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// </summary>
     private void _FinalizeFile()
     {
-        if (!_Started && !_HasError && _Output is not null)
+        if (!_Started && !_HasError && !_CancellationToken.IsCancellationRequested && _Output is not null)
         {
             _Start(null);
         }
@@ -292,7 +317,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = _InputIndex,
+            ItemIndex = Math.Max(0, _InputIndex),
             Kind = kind,
             Message = message,
         });
@@ -320,33 +345,32 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         LinkType linkType = frame.LinkType;
         (FrameInterfaceRegistry, FrameInterfaceId, LinkType) key = (frame.Registry, interfaceId, linkType);
 
-        // Probe the dictionary without mutating it yet.  The interface ID is
-        // committed to the dict only after WriteInterfaceDescription succeeds so
-        // that a write failure in tolerant mode does not leave a dangling entry:
-        // future EPBs for the same interface would reference an IDB that was never
-        // written, producing a structurally invalid PCAPNG file.
+        // Fast-reject interface/link-type pairs that previously failed IDB serialization.
+        if (_FailedInterfaces.TryGetValue(key, out string? cachedFailure))
+        {
+            return _HandleSkip(new ExportErrorEventArgs
+            {
+                ItemIndex = _InputIndex,
+                Kind = ExportErrorKind.SerializationError,
+                Message = cachedFailure,
+            });
+        }
+
+        // Probe the dictionary without mutating it yet.
         bool needsIdb = !_Interfaces.TryGetValue(key, out uint pcapngId);
         if (needsIdb)
         {
-            // Tentative ID — promoted to the dict only on successful IDB write below.
             pcapngId = _NextInterfaceId;
         }
 
-        // Prepare frame data — truncate to snap_length if needed.
-        // Frame has no on-wire orig_len: EPB original_len is this payload length
-        // (before this write's snap truncation).
+        // Prepare frame data — truncate to effective snap length when finite.
+        LimitValue effectiveSnap = _EffectiveSnapLength();
+        uint idbSnapLength = effectiveSnap.IsOff ? 0u : (uint)effectiveSnap.Value;
         ReadOnlySpan<byte> data = frame.Data.Span;
         uint originalLength = (uint)data.Length;
-        // _SnapLength is constrained to <= int.MaxValue by the builder, so the
-        // (int) cast below is lossless.
-        int snapLengthInt = (int)_SnapLength;
-        if (data.Length > snapLengthInt)
+        if (!effectiveSnap.IsOff && data.Length > effectiveSnap.Value)
         {
-            // Security: the cut itself is a format feature (the EPB keeps the original length), but a silent truncation
-            // would lose data without the caller knowing. The caller is told once per export (like the BLF timestamp
-            // clamp)
-            // and every cut frame is counted. Rejected: one event per frame, which would flood a session of jumbo
-            // frames.
+            int snapLengthInt = (int)effectiveSnap.Value;
             data = data[..snapLengthInt];
             if (TruncatedFrameCount < int.MaxValue)
             {
@@ -359,10 +383,21 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
                 {
                     ItemIndex = _InputIndex,
                     Kind = ExportErrorKind.SerializationError,
-                    Message = Invariant($"PCAPNG: frames longer than the snap length ({_SnapLength} bytes) are truncated; ")
-                        + "raise it with WithSnapLength. Further truncations are counted in TruncatedFrameCount.",
+                    Message = Invariant($"PCAPNG: frames longer than the snap length ({effectiveSnap.Value} bytes) ")
+                        + "are truncated; raise it with WithSnapLength. Further truncations are counted in TruncatedFrameCount.",
                 });
             }
+        }
+
+        if (frame.Timestamp.AsNanos < 0 && !_EarlyTsClampNotified)
+        {
+            _EarlyTsClampNotified = true;
+            ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+            {
+                ItemIndex = _InputIndex,
+                Kind = ExportErrorKind.SerializationError,
+                Message = "PCAPNG: pre-1970 frame timestamp clamped to 0 (reported once per export).",
+            });
         }
 
         // Preserve the registry display name as IDB if_name so NI→PCAPNG→NI keeps eth0 etc.
@@ -400,11 +435,10 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             {
                 _OmittedOptions.Clear();
                 _Writer!.WriteInterfaceDescription(
-                    linkType, _SnapLength, _TsResolution, idbName, fcsLength, idbDescription, idbProperties,
+                    linkType, idbSnapLength, _TsResolution, idbName, fcsLength, idbDescription, idbProperties,
                         _OmittedOptions);
                 // IDB written successfully — now commit the interface mapping so that
-                // subsequent frames can reuse the same ID.  Doing this after the write
-                // means a write failure cannot leave a dangling dict entry.
+                // subsequent frames can reuse the same ID.
                 _Interfaces[key] = _NextInterfaceId++;
                 interfaceCommitted = true;
             }
@@ -412,17 +446,20 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Any error during write — skip frame with error reporting. Only an I/O failure is an I/O error: a caller
-            // that
-            // retries on another disk for IoError must not retry a serialization problem.
             ExportErrorKind kind = ex is IOException
                 ? ExportErrorKind.IoError
                 : ExportErrorKind.SerializationError;
+            string failureMessage = Invariant($"Write failed: {ex.Message}");
+            if (needsIdb && !interfaceCommitted && ex is not IOException)
+            {
+                _FailedInterfaces[key] = failureMessage;
+            }
+
             failure = new ExportErrorEventArgs
             {
                 ItemIndex = _InputIndex,
                 Kind = kind,
-                Message = Invariant($"Write failed: {ex.Message}"),
+                Message = failureMessage,
             };
         }
 
@@ -468,14 +505,13 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             ErrorCount++;
         }
 
+        ItemSkipped?.Invoke(this, error);
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _HasError = true;
             return false;
         }
 
-        // Tolerant mode: fire event and continue
-        ItemSkipped?.Invoke(this, error);
         return true;
     }
 
@@ -514,17 +550,29 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             return false;
         }
 
+        List<string>? omittedShb = null;
         try
         {
             // SHB write may throw on a broken stream — surface as an export error
             // through the standard pipeline rather than escaping to the caller.
             _Writer = new PcapngWriter(underlyingStream);
-            _Writer.WriteSectionHeader(_EffectiveShbOptions(firstFrame));
+            _Writer.WriteSectionHeader(_EffectiveShbOptions(firstFrame, ref omittedShb));
         }
         catch (Exception ex)
         {
             _ReportStartFailure(Invariant($"PCAPNG SHB write failed: {ex.Message}"));
             return false;
+        }
+
+        if (omittedShb is { Count: > 0 })
+        {
+            ItemSkipped?.Invoke(this, new ExportErrorEventArgs
+            {
+                ItemIndex = Math.Max(0, _InputIndex),
+                Kind = ExportErrorKind.SerializationError,
+                Message = Invariant($"PCAPNG SHB: inherited capture options omitted (> 65535 UTF-8 bytes): ")
+                    + Invariant($"{string.Join(", ", omittedShb)}."),
+            });
         }
 
         return true;
@@ -556,8 +604,9 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// </summary>
     /// <param name="firstFrame">The first frame, or null for an empty export (then only the builder's options
     /// apply).</param>
+    /// <param name="omitted">Lazily allocated list receiving oversized inherited option keys.</param>
     /// <returns>The options to write, or null when there are none.</returns>
-    private ShbOptions? _EffectiveShbOptions(Frame? firstFrame)
+    private ShbOptions? _EffectiveShbOptions(Frame? firstFrame, ref List<string>? omitted)
     {
         FrameInterfaceInfo? info = firstFrame is { HasInterface: true } frame
             ? frame.Registry.Get(frame.InterfaceId)
@@ -567,10 +616,12 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             return _ShbOptions;
         }
 
-        string? hardware = _ShbOptions?.Hardware ?? _TextProperty(info, PcapInterfacePropertyKeys.CaptureHardware);
-        string? os = _ShbOptions?.Os ?? _TextProperty(info, PcapInterfacePropertyKeys.CaptureOs);
-        string? application = _ShbOptions?.Application ?? _TextProperty(info, PcapInterfacePropertyKeys
-            .CaptureApplication);
+        string? hardware = _ShbOptions?.Hardware
+            ?? _BoundedTextProperty(info, PcapInterfacePropertyKeys.CaptureHardware, ref omitted);
+        string? os = _ShbOptions?.Os
+            ?? _BoundedTextProperty(info, PcapInterfacePropertyKeys.CaptureOs, ref omitted);
+        string? application = _ShbOptions?.Application
+            ?? _BoundedTextProperty(info, PcapInterfacePropertyKeys.CaptureApplication, ref omitted);
         if (hardware is null && os is null && application is null)
         {
             return _ShbOptions;
@@ -585,14 +636,30 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         };
     }
 
-    /// <summary>A non-empty string property, or null.</summary>
+    /// <summary>
+    /// Reads a non-empty string property when its UTF-8 encoding fits a 16-bit PCAPNG option (≤ 65,535 bytes);
+    /// records oversized keys into <paramref name="omitted"/> instead of crashing SHB creation.
+    /// </summary>
     /// <param name="info">The interface whose properties are read.</param>
     /// <param name="key">The property key.</param>
-    /// <returns>The property text; null when the property is missing, not a string, or empty.</returns>
-    private static string? _TextProperty(FrameInterfaceInfo info, string key) =>
-        info.Properties.TryGetValue(key, out object? value) && value is string { Length: > 0 } text
-            ? text
-            : null;
+    /// <param name="omitted">Lazily allocated list receiving oversized option keys.</param>
+    /// <returns>The property text when valid and bounded; <see langword="null"/> otherwise.</returns>
+    private static string? _BoundedTextProperty(FrameInterfaceInfo info, string key, ref List<string>? omitted)
+    {
+        if (!info.Properties.TryGetValue(key, out object? value) || value is not string { Length: > 0 } text)
+        {
+            return null;
+        }
+
+        if (Encoding.UTF8.GetByteCount(text) > ushort.MaxValue)
+        {
+            omitted ??= [];
+            omitted.Add(key);
+            return null;
+        }
+
+        return text;
+    }
 
     #endregion
 
@@ -623,13 +690,13 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <summary>Cancellation token of the export.</summary>
         private CancellationToken _CancellationToken;
 
-        // Snap length limit: frames longer than this are truncated on export (original length is kept in the EPB).
-        // Default is the readers' default packet size cap (PcapConstants.DefaultSnapLength, 262 144 bytes), which is
-        // also written into every IDB; configurable by the caller through WithSnapLength up to int.MaxValue.
-        // Raising it is opt-in, so by default larger frames lose their tail bytes; the exporter reports the first such
-        // frame (TruncatedFrameCount counts them).
-        /// <summary>Snap length in bytes.</summary>
-        private uint _SnapLength = PcapConstants.DefaultSnapLength;
+        /// <summary>
+        /// Optional explicit snap length override; <see langword="null"/> defers to live/default (128 MiB).
+        /// </summary>
+        private LimitValue? _ExplicitSnapLength;
+
+        /// <summary>Optional live exporter limits bound via <see cref="WithLimits"/>.</summary>
+        private ExporterLimits? _Limits;
 
         // Nanoseconds are the native resolution of NI timestamps, so the default loses no precision.
         /// <summary>Timestamp resolution as a decimal power-of-ten exponent.</summary>
@@ -726,54 +793,62 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             return this;
         }
 
-        /// <summary>
-        /// Sets the maximum captured packet length in bytes (must be &gt; 0 and ≤ <see cref="int.MaxValue"/>).
-        /// Frames longer than this are truncated; the EPB keeps the original length. The first truncated frame raises
-        /// one
-        /// advisory <see cref="ItemSkipped"/> event, and <see cref="TruncatedFrameCount"/> counts them all.
-        /// </summary>
-        /// <param name="length">Snap length in bytes.</param>
+        /// <summary>Binds live exporter limits (used for <see cref="ExporterLimits.PcapngSnapLength"/>).</summary>
+        /// <param name="limits">The live exporter limits.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is zero or above
-        /// <see cref="int.MaxValue"/>.</exception>
-        public Builder WithSnapLength(uint length)
+        /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
+        public Builder WithLimits(ExporterLimits limits)
         {
-            // Zero snap length would truncate every captured payload to empty,
-            // producing a PCAPNG file where no packet data is preserved.
-            if (length == 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(length), "Snap length must be greater than 0.");
-            }
-            // The slicing path uses (int)_SnapLength; reject values that would
-            // overflow to a negative int and produce a corrupt slice / exception.
-            if (length > int.MaxValue)
-            {
-                throw new ArgumentOutOfRangeException(nameof(length),
-                    "Snap length must be ≤ int.MaxValue.");
-            }
-            _SnapLength = length;
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
             return this;
         }
 
         /// <summary>
-        /// Sets the timestamp resolution as a decimal power-of-ten exponent (0..19).
-        /// 6 is microseconds and 9 is nanoseconds. Binary resolutions (bit 7 set) are rejected
-        /// because this writer divides nanoseconds by a power of ten. Resolutions finer than nanoseconds saturate:
-        /// timestamps of about 1.8e18 nanoseconds since the epoch fit only up to resolution 10, so finer values
-        /// produce <see cref="ulong.MaxValue"/> ticks for realistic timestamps.
+        /// Sets the maximum captured packet length using a <see cref="LimitValue"/> (range 1 B to 2,147,483,612 B, or
+        /// <see cref="LimitValue.Off"/> to write IDB snaplen 0 with no snap truncation).
         /// </summary>
-        /// <param name="resolution">Decimal exponent of the tick length (6 = microseconds, 9 = nanoseconds).</param>
+        /// <param name="snapLength">Snap length value or <see cref="LimitValue.Off"/>.</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentOutOfRangeException">
-        /// <paramref name="resolution"/> is above 19 or has bit 7 set.
+        /// <paramref name="snapLength"/> is outside the allowed range.
+        /// </exception>
+        public Builder WithSnapLength(LimitValue snapLength)
+        {
+            _ExplicitSnapLength = ExporterLimits.ValidateValue(
+                snapLength, ExporterLimits.PcapngSnapLength, nameof(snapLength));
+            return this;
+        }
+
+        /// <summary>
+        /// Sets the maximum captured packet length in bytes (must be 1 to 2,147,483,612 B).
+        /// </summary>
+        /// <param name="length">Snap length in bytes.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="length"/> is 0 or above 2,147,483,612.
+        /// </exception>
+        public Builder WithSnapLength(uint length) => WithSnapLength(LimitValue.Of(length));
+
+        /// <summary>
+        /// Sets the timestamp resolution as a decimal power-of-ten exponent (0..9).
+        /// 6 is microseconds and 9 is nanoseconds. Binary resolutions (bit 7 set) and exponents above 9 are rejected
+        /// so 64-bit timestamps remain overflow-free across the full <see cref="Timestamp"/> range.
+        /// </summary>
+        /// <param name="resolution">
+        /// Decimal exponent of the tick length (0..9; 6 = microseconds, 9 = nanoseconds).
+        /// </param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="resolution"/> is above 9 or has bit 7 set.
         /// </exception>
         public Builder WithTimestampResolution(byte resolution)
         {
-            if ((resolution & 0x80) != 0 || resolution > 19)
+            if ((resolution & 0x80) != 0 || resolution > 9)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(resolution),
-                    "Timestamp resolution must be a decimal power-of-ten exponent from 0 through 19.");
+                    "Timestamp resolution must be a decimal power-of-ten exponent from 0 through 9.");
             }
 
             _TsResolution = resolution;
@@ -885,7 +960,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
                 _Output,
                 _UiName,
                 _Description,
-                _SnapLength,
+                _ExplicitSnapLength,
+                _Limits,
                 _TsResolution,
                 shbOptions,
                 _TargetFrameCount,

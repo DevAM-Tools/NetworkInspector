@@ -89,7 +89,8 @@ internal sealed record CloseReport(int Windows, IReadOnlyList<CloseImpactLine> L
         IReadOnlyList<CloseSection> sections = SectionsOf(texts, JobItems(jobs, composition.Targets), AgentNames(
             agents), otherWindows, lines,
             askingWindow);
-        return new CloseReport(windows, lines, sections, LostEdits(rows, texts, composition.Targets), SavedList(texts));
+        return new CloseReport(windows, lines, sections, LostEdits(rows, texts, composition.Targets),
+            SavedList(texts, composition.IsLayoutPersistenceEnabled));
     }
 
     #endregion
@@ -362,21 +363,24 @@ internal sealed record CloseReport(int Windows, IReadOnlyList<CloseImpactLine> L
 
     #region Saved list
 
-    /// <summary>What the base saves and restores at the next start: the open page, the dashboard layout, the heights of
-    /// the details
-    /// panels (the UI state file), the applied settings, and the appearance (the profile).</summary>
+    /// <summary>What the base saves and restores at the next start: the open page, the dashboard layout (when layout
+    /// persistence is enabled), the heights of the details panels (the UI state file), the applied settings, and the
+    /// appearance (the profile).</summary>
     /// <param name="texts">The texts.</param>
-    /// <returns>The five entries in that order.</returns>
+    /// <param name="layoutPersistence">Whether dashboard layout persistence is enabled.</param>
+    /// <returns>The entries in that order.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="texts"/> is null.</exception>
     /// <remarks>
     /// Sync: <c>UiStateFile</c> of NetworkInspector.BaseApp.Core (what it writes) and the profile settings; no window
     /// position
     /// is restored, so none is listed.</remarks>
-    internal static IReadOnlyList<string> SavedList(BaseTexts texts)
+    internal static IReadOnlyList<string> SavedList(BaseTexts texts, bool layoutPersistence = true)
     {
         ArgumentNullException.ThrowIfNull(texts);
-        return [texts.SavedOpenPage, texts.SavedDashboardLayout, texts.SavedDetailsHeights, texts.SavedAppliedSettings,
-            texts.SavedAppearance];
+        return layoutPersistence
+            ? [texts.SavedOpenPage, texts.SavedDashboardLayout, texts.SavedDetailsHeights, texts.SavedAppliedSettings,
+                texts.SavedAppearance]
+            : [texts.SavedOpenPage, texts.SavedDetailsHeights, texts.SavedAppliedSettings, texts.SavedAppearance];
     }
 
     #endregion

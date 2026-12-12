@@ -6,10 +6,10 @@ namespace NetworkInspector.Plugins;
 /// <summary>
 /// Collects the contributions of one plugin while it is configured. Using the builder after
 /// <see cref="IPluginModule{TBuilder}.Configure"/>
-/// returned (and the higher tier methods ran) throws <see cref="InvalidOperationException"/>. Every violation of a
-/// registration rule throws inside the configure call, so that the plugin is marked as failed and the application
-/// continues
-/// without it. Staging: nothing is visible before <see cref="IPluginBuilderStage.Commit"/>;
+/// returned (and the higher tier methods ran) throws <see cref="InvalidOperationException"/>. Add methods validate
+/// local registration metadata while <c>Configure</c> runs; the host probes callbacks and checks names against other
+/// plugins at <see cref="IPluginBuilderStage.Commit"/>, and a failed commit rejects the plugin so the application
+/// continues without it. Staging: nothing is visible before <see cref="IPluginBuilderStage.Commit"/>;
 /// <see cref="IPluginBuilderStage.Discard"/>
 /// drops it. Thread safety: single-threaded; called on the loading thread only.
 /// </summary>

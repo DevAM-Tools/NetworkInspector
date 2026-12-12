@@ -155,7 +155,7 @@ Cards that prove the generic plugin system: kinds, metadata scan, gate, paths, o
 - **Proves:** REQ-PLUGIN-ISOLATION
 - **Class:** boundary
 - **Layer:** unit
-- **Content:** With `plugins.stopTimeout` at 1 s, a plugin whose `StopAsync` finishes after 0.5 s stops without a message. `HangingPlugin` hanging in `StopAsync` is left after about 1 s with one message holding the hit sentence naming `plugins.stopTimeout`, and the plugins before it in reverse order still stop; with the limit `off` a stop of 1.5 s is awaited. Run with [NotInParallel]. Catches an exit that never ends.
+- **Content:** With `plugins.stopTimeout` at 1 s, a plugin whose `StopAsync` finishes after 0.5 s stops without a message. `HangingPlugin` hanging in `StopAsync` is left after about 1 s with one message holding the hit sentence naming `plugins.stopTimeout`, and the plugins before it in reverse order still stop; a blocking synchronous callback registered on `Stopping` does not delay stop past `plugins.stopTimeout`; with the limit `off` a stop of 1.5 s is awaited. Run with [NotInParallel]. Catches an exit that never ends or a synchronous `Stopping` callback blocking the supervisor.
 - **State:** active · **Status:** ✅
 
 ### TEST-PLUGIN-LIMIT-CALL
@@ -300,7 +300,7 @@ Cards that prove the generic plugin system: kinds, metadata scan, gate, paths, o
 - **Proves:** REQ-PLUGIN-HOST-VERSION
 - **Class:** error
 - **Layer:** unit
-- **Content:** A loader for application `Sample Application` 1.4.0 scans a generated plugin with `[PluginRequiresHost("2.0.0")]` and one with the informational version `1.0`. The first is `Skipped: needs Sample Application 2.0.0 or newer, this is 1.4.0` and its row shows the requirement `2.0.0 ≤ host`; the second is `Skipped: version '1.0' is not a semantic version`; after `LoadAsync` both stay `Skipped` and neither assembly is in `AppDomain.CurrentDomain.GetAssemblies()`. Catches a plugin loaded for a host it cannot run on, or a version that is compared as text.
+- **Content:** A loader for application `Sample Application` 1.4.0 scans a generated plugin with `[PluginRequiresHost("2.0.0")]` and one with the informational version `1.0`, and direct `SemanticVersion` construction is tested at and above the 256-character canonical limit. The first is `Skipped: needs Sample Application 2.0.0 or newer, this is 1.4.0` and its row shows the requirement `2.0.0 ≤ host`; the second is `Skipped: version '1.0' is not a semantic version`; after `LoadAsync` both stay `Skipped` and neither assembly is in `AppDomain.CurrentDomain.GetAssemblies()`; and constructing a `SemanticVersion` whose canonical text exceeds 256 characters throws `ArgumentException`. Catches a plugin loaded for a host it cannot run on, a version compared as text, or a constructed version that parsing refuses.
 - **Out:** the edges of the requirement (TEST-PLUGIN-HOST-VERSION-BOUNDS); no requirement (TEST-PLUGIN-HOST-VERSION-ABSENT)
 - **State:** active · **Status:** ✅
 

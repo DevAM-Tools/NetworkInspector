@@ -90,7 +90,7 @@ the exporter's own observer is not written: `OnPacket` skips it and fires `ItemS
 writing an empty record. Every exporter with a hierarchy shape (Text, JSON, CSV, DuckDB, Parquet, PBF) refuses a hierarchy packet
 without a field tree with an explicit check and no exception: `ExportErrorKind.SerializationError` with the message
 `Skip packets cannot be exported (HasFieldTree is false).`; the packet is skipped and counted (in `ErrorToleranceMode.Strict` the
-export ends instead, without an event). A new exporter with a hierarchy shape reports the same kind and message. The three columnar
+export ends instead after notifying `ItemSkipped` once for the triggering error). A new exporter with a hierarchy shape reports the same kind and message. The three columnar
 exporters share one implementation (§9.6); Text, JSON, and CSV carry the check in their own packet intake. Exporters without a
 hierarchy shape (PCAPNG, BLF, ASC) read the frame and have no such condition.
 
@@ -405,32 +405,31 @@ Return `false` when:
 ### 7.4 OnFinish
 
 - Checks `if (_Finished) return;` and sets `_Finished = true` first — double-finish is safe, also after a failure.
-- If never started: either produce an empty-but-valid file (preferred) or skip output.
+- If never started (and no fatal error or pre-open cancellation occurred): initialize and write a valid empty output.
 - Runs the shared finish sequence `ExporterFinish.Run` (§9.4): trailer and final flush, then every release step.
 
 ### 7.5 Empty Export Behaviour
 
-When `OnFinish()` is called without any items being written, the exporter should
-produce a **valid but empty** output file where the format supports it:
+When `OnFinish()` is called without any items being written (and without a fatal error or pre-open cancellation), every exporter produces a **valid empty** output file or dataset:
 
 | Format | Empty export result |
 |--------|-------------------|
-| CSV | May produce header-only file or 0-byte file until first packet |
-| JSON | Valid `[]` or `{}` |
+| CSV | Valid header-only file (configured BOM + header row; 0-byte file if both are off) |
+| JSON | Valid `[]` (`Compact`, `Pretty`, `Array`) or 0-byte file (`Lines`) |
 | PCAPNG | Valid SHB block |
-| BLF | Valid LOGG file header |
-| ASC | Valid header + empty trigger block |
-| PBF | Valid magic + header + trailer + magic |
-| Text | Single newline |
-| Parquet | No directory/files created |
-| DuckDB | No database file created |
+| BLF | Valid 144-byte `LOGG` file header (`object_count = 0`, Unix epoch timestamp in configured time zone) |
+| ASC | Valid header (Unix epoch timestamp in configured time zone) + empty `Begin Triggerblock` / `End TriggerBlock` |
+| PBF | Valid magic + deterministic header + empty trailer + magic |
+| Text | Single newline (`\n`) |
+| Parquet | Valid dataset directory with `export_info.parquet` + 0-row `packets.parquet` (and seeded `catalog.parquet` for `SelectedFields`) |
+| DuckDB | Valid checkpointed `.duckdb` file with all base tables, `export_info`, and 0 rows in `packets` |
 
 ---
 
 ## 8. Output Targets
 
 Use `ExportOutput` as the abstraction for the output of a single-file format. It opens the one entry,
-`ExportEntryName.Main`, of an `IExportTarget` on the first write, so an export that writes nothing opens nothing:
+`ExportEntryName.Main`, of an `IExportTarget` lazily on the first write (or on `OnFinish()` for a valid empty export):
 
 ```csharp
 ExportOutput.File(path)         // FileExportTarget: FileStream + BufferedStream (4 MiB), owns stream
@@ -610,7 +609,7 @@ flowchart TD
 |-------|------|
 | Write mode | `WithWriteMode(ExportWriteMode.Background)` (default) writes on a thread named `"{format} export writer"`; `Synchronous` writes inside the call that completed the batch and starts no thread. |
 | Memory | Background: two batches (one filling, one writing). Synchronous: one. The caller waits when it is a whole batch ahead; that wait is the back pressure that keeps memory bounded. |
-| Batch size | `WithMaxPacketsPerBlock` (1 – `int.MaxValue`, default 50 000) and `WithMaxBlockSize` (1 – `long.MaxValue`, default 16 MiB); BLF: `WithMaxContainerSize` (64 KiB – 64 MiB, default 10 MiB). Threat: memory exhaustion (a batch is held until written); posture: secure by default. An out-of-range value is refused with a message that names the range (`BatchLimits`). |
+| Batch size | `WithMaxPacketsPerBlock` (`1` – `int.MaxValue`, default `50 000`) and `WithMaxBlockSize` (`1 B` – `1 GiB`, default `16 MiB`); BLF: `WithMaxContainerSize` (`64 KiB` – `64 MiB`, default `10 MiB`). Threat: memory exhaustion (a batch is held until written); posture: secure by default. An out-of-range value is refused with a message that names the range (`BatchLimits` / `ExporterLimits`). |
 | Error timing | A failed write is never raised on the writer thread: it becomes a `LostBatch` that the exporter takes on its own thread. In background mode the caller sees it **one batch later** (at the latest in `OnFinish`); in synchronous mode in the very call. The batch is emptied either way, its packets leave `WrittenCount` and count as skipped, and exactly one `ItemSkipped` is raised per lost batch. |
 | Caller streams | In background mode the caller must not read, write, seek, or dispose a stream passed with `ToStream` / `ToStdout` until `OnFinish` returned. `OnFinish` joins the writer thread before it writes the trailer (PBF) or patches the header (BLF), so the complete file is in the stream when it returns. Use `Synchronous` to keep every write on the calling thread. |
 | Finish order | `Complete` writes the last batch and joins the thread; then the exporter drains lost batches; then it completes its output (catalog, trailer, header patch) so that it states only what was written. |
@@ -1109,8 +1108,8 @@ it; the frame exporters (PCAPNG, BLF, ASC) have no such option, and `-f pcapng:b
 
 | Format | Buffers (`Buffers = true`, plugin option `buffers=true`) |
 |--------|----------------------------------------------------------|
-| DuckDB | table `packet_buffers(packet_id INTEGER, buffer_index UTINYINT, bytes BLOB)`, created when the member is on (also without a row) |
-| Parquet | file `packet_buffers.parquet` (`packet_id` INT32, `buffer_index` UINT8, `bytes` BYTE_ARRAY), created with the first buffer row |
+| DuckDB | table `packet_buffers(packet_id BIGINT, buffer_index UTINYINT, bytes BLOB)`, created when the member is on (also without a row) |
+| Parquet | file `packet_buffers.parquet` (`packet_id` INT64, `buffer_index` UINT8, `bytes` BYTE_ARRAY), created with the first buffer row |
 | PBF Columnar | block field 16: three parallel columns (packet ids as base and differences, indexes, bytes); omitted when the block has no row |
 | PBF Standard | packet field 7, repeated: a sub-message with the index (1) and the bytes (2) |
 | JSON | packet key `buffers`: `[{"index":1,"bytes":"<Base64>"}]`, in every style and shape; no key for a packet without buffers |

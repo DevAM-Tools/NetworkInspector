@@ -120,6 +120,75 @@ internal sealed class SettingsSaveChangedTests
         await Assert.That(() => manager.Unset("g.x")).Throws<PersistenceSettingsException>();
     }
 
+    [Test, Property("Card", "TEST-SETTING-FILESIZE-DEFAULT"), Property("Card", "TEST-SETTING-MERGE-KEYS")]
+    public async Task SaveAndSaveChangedRefuseGroupExceedingMaxFileSizeAndPreserveExistingContent()
+    {
+        using SettingsTempFolder folder = new();
+        SettingsLimitValues tight = new() { MaxFileSize = LimitValue.Of(1024) };
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, tight);
+        Setting text = Setting.String("g.text", "Text", "g", "");
+        Setting other = Setting.I64("h.num", "Num", "h", 0);
+        manager.RegisterSetting(text);
+        manager.RegisterSetting(other);
+
+        // First persist small readable values so we can prove they survive a refused save.
+        text.SetPendingValue(SettingValue.String("small"));
+        other.SetPendingValue(SettingValue.I64(42));
+        manager.ApplyChanges();
+        manager.Save();
+        string originalG = File.ReadAllText(folder.Combine("g.json"));
+        string originalH = File.ReadAllText(folder.Combine("h.json"));
+
+        // Exceed 1024 UTF-8 bytes with multi-byte non-ASCII text and verify Save, SaveChanged, and SaveChangedAsync
+        // all refuse before writing either group file.
+        text.SetPendingValue(SettingValue.String(new string('ä', 600)));
+        other.SetPendingValue(SettingValue.I64(99));
+        manager.ApplyChanges();
+
+        await Assert.That(manager.Save).Throws<PersistenceSettingsException>()
+            .WithMessageContaining(SettingsLimits.MaxFileSize.Key);
+        await Assert.That(() => manager.SaveChanged(["h.num", "g.text"])).Throws<PersistenceSettingsException>()
+            .WithMessageContaining(SettingsLimits.MaxFileSize.Key);
+        await Assert.That(async () => await manager.SaveChangedAsync(["h.num", "g.text"]))
+            .Throws<PersistenceSettingsException>()
+            .WithMessageContaining(SettingsLimits.MaxFileSize.Key);
+
+        // Neither group file changed on disk and a fresh manager reloads the old readable content cleanly.
+        await Assert.That(File.ReadAllText(folder.Combine("g.json"))).IsEqualTo(originalG);
+        await Assert.That(File.ReadAllText(folder.Combine("h.json"))).IsEqualTo(originalH);
+
+        // When settings.maxFileSize is off, the same large save succeeds.
+        using SettingsManager unlimited = new(folder.Path, TestLayout.Default,
+            new SettingsLimitValues { MaxFileSize = LimitValue.Off });
+        Setting uText = Setting.String("g.text", "Text", "g", "");
+        unlimited.RegisterSetting(uText);
+        uText.SetPendingValue(SettingValue.String(new string('ä', 600)));
+        unlimited.ApplyChanges();
+        unlimited.SaveChanged(["g.text"]);
+        await Assert.That(new FileInfo(folder.Combine("g.json")).Length).IsGreaterThan(1024L);
+    }
+
+    [Test, Property("Card", "TEST-SETTING-SAVE-SPARSE")]
+    public async Task SaveRefusesManifestExceedingMaxFileSizeBeforeWritingGroups()
+    {
+        using SettingsTempFolder folder = new();
+        SettingsLimitValues tight = new() { MaxFileSize = LimitValue.Of(1024) };
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, tight);
+        // 120 groups with 10-char filenames exceed 1024 bytes in the ownership manifest while each group is tiny.
+        for (int i = 0; i < 120; i++)
+        {
+            string group = Invariant($"grp{i:D4}");
+            Setting s = Setting.I64(Invariant($"{group}.k"), "K", group, 0);
+            manager.RegisterSetting(s);
+            s.SetPendingValue(SettingValue.I64(1));
+        }
+        manager.ApplyChanges();
+
+        await Assert.That(manager.Save).Throws<PersistenceSettingsException>()
+            .WithMessageContaining(SettingsLimits.MaxFileSize.Key);
+        await Assert.That(Directory.EnumerateFiles(folder.Path, "*.json").Any()).IsFalse();
+    }
+
     #endregion
 
     #region Unset

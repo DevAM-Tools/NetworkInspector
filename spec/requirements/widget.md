@@ -6,9 +6,13 @@ own window.
 ### Widget
 
 - **REQ-WIDGET-ARRANGE** — The user shall reorder widgets by dragging the header and by move buttons, and resize two
-    neighbors by dragging the divider or with arrow keys; minimum widths hold; each finished gesture is one command.
+    neighbors by dragging the divider or with arrow keys; minimum widths hold, `dashboard.resize` preserves strictly positive
+    finite width shares (refusing unrepresentable splits without mutating state), a cancelled divider drag (`pointercancel`)
+    restores the prior preview shares without sending a command, and each finished gesture is one command.
   - **Done when:** The user drags widget C before A, then narrows B by keyboard; the order and widths change in every
-    window, and the command log shows one `dashboard.move` and one `dashboard.resize`.
+    window, and the command log shows one `dashboard.move` and one `dashboard.resize`; cancelling a divider drag restores the
+    prior visual widths with no `dashboard.resize`; and extreme `dashboard.resize` splits keep finite positive shares or
+    refuse cleanly without corrupting the layout.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Dashboard/DashboardPage.razor.js`](../../NetworkInspector.BaseApp/Dashboard/DashboardPage.razor.js) `observe`, [`NetworkInspector.BaseApp/Dashboard/DashboardBridge.cs`](../../NetworkInspector.BaseApp/Dashboard/DashboardBridge.cs) `DashboardBridge`
@@ -36,9 +40,11 @@ own window.
   - **Built in:** [`NetworkInspector.BaseApp/Dashboard/DetachedWindows.cs`](../../NetworkInspector.BaseApp/Dashboard/DetachedWindows.cs) `DetachLauncher.OpenAsync`, [`NetworkInspector.BaseApp/Dashboard/DetachedPage.razor.cs`](../../NetworkInspector.BaseApp/Dashboard/DetachedPage.razor.cs) `DetachedPage`
 - **REQ-WIDGET-TYPES** — The system shall let the application and plugins register widget types with a typed state, a
     creation popup, a minimum width, and an agent read; widgets are created by one command from every route (add control,
-    menu, code, agents) with a never-reused id; the number of widgets shall be a limit.
+    menu, code, agents) with a never-reused 64-bit id (refusing single or batch widget-id allocations atomically when the
+    `Int64` id space would overflow without partially mutating state); the number of widgets shall be a limit.
   - **Done when:** The user adds a counter widget from the add control, an agent adds a second one with `widget.create`;
-    both exist with different ids; the widget beyond the limit is refused with the hit sentence.
+    both exist with different ids; exhausting the `Int64` widget id space refuses single and batch creates/resets/imports
+    atomically without mutation; and the widget beyond the limit is refused with the hit sentence.
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp/Widgets/WidgetBuilder.cs`](../../NetworkInspector.BaseApp/Widgets/WidgetBuilder.cs) `WidgetBuilder.Add`, [`NetworkInspector.BaseApp/Widgets/WidgetRegistration.cs`](../../NetworkInspector.BaseApp/Widgets/WidgetRegistration.cs) `WidgetRegistration.CreateAsync`
@@ -159,8 +165,9 @@ own window.
     showing the dashboard menu as before; an application calling `DisableLayoutPersistence` once or twice starts with
     layout persistence off and exposes that state on the composed core; calling `DisableLayoutPersistence` after `Build`
     or `BuildAsync` throws `InvalidOperationException`.
-  - **State:** active · **Met:** ⬜
+  - **State:** active · **Met:** ✅
   - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/Widgets.cs`](../../NetworkInspector.BaseApp.Core/Ui/Widgets.cs) `WidgetRegistry.DisableLayoutPersistence`, [`NetworkInspector.BaseApp/Widgets/WidgetBuilder.cs`](../../NetworkInspector.BaseApp/Widgets/WidgetBuilder.cs) `WidgetBuilder.DisableLayoutPersistence`, [`NetworkInspector.BaseApp.Core/CoreComposition.cs`](../../NetworkInspector.BaseApp.Core/CoreComposition.cs) `CoreComposition.IsLayoutPersistenceEnabled`
 - **REQ-WIDGET-NO-PERSIST** — While dashboard layout persistence is disabled, the system shall start the dashboard with
     the application's default layout (or empty when none is configured) without reading or restoring any `"dashboard"`
     entry from `ui-state.json` and without invoking `dashboard.restoreKept` (including when plugins are enabled), shall
@@ -177,8 +184,9 @@ own window.
     dry run, and exits; no save is scheduled by dashboard commands, both the close question and `app.exit` omit the
     dashboard layout from the saved list, the written `ui-state.json` keeps the open page and details share with no
     `"dashboard"` property, and the next start shows the default dashboard again.
-  - **State:** active · **Met:** ⬜
+  - **State:** active · **Met:** ✅
   - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Ui/UiStateFile.cs`](../../NetworkInspector.BaseApp.Core/Ui/UiStateFile.cs) `UiStateFile`, [`NetworkInspector.BaseApp.Core/CoreComposition.cs`](../../NetworkInspector.BaseApp.Core/CoreComposition.cs) `CoreComposition`, [`NetworkInspector.BaseApp/Hosting/CloseReport.cs`](../../NetworkInspector.BaseApp/Hosting/CloseReport.cs) `CloseReport.SavedList`
 - **REQ-WIDGET-NO-MENU** — While dashboard layout persistence is disabled, the dashboard page shall omit the dashboard
     menu control and its popover (export, copy, import, paste, undo import, reset layout) from the top row, the system
     shall omit `dashboard.export`, `dashboard.import`, `dashboard.importUndo`, `dashboard.restoreKept`, and
@@ -196,8 +204,9 @@ own window.
     `dashboard.restoreKept`, and `dashboard.reset` with `UnknownCommand`; Settings omits `ui.layoutImportSize`, an
     existing entry in `application/ui.json` raises no warning, and `--set ui.layoutImportSize=1MiB` fails with exit
     code 2.
-  - **State:** active · **Met:** ⬜
+  - **State:** active · **Met:** ✅
   - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Dashboard/DashboardPage.razor.cs`](../../NetworkInspector.BaseApp/Dashboard/DashboardPage.razor.cs) `DashboardPage`, [`NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs) `BaseCommandSet`, [`NetworkInspector.BaseApp.Core/CoreBuilder.cs`](../../NetworkInspector.BaseApp.Core/CoreBuilder.cs) `CoreBuilder`
 - **REQ-WIDGET-DEFAULT-LAYOUT** — The system shall let an application declare its default layout (including an empty
     0-widget layout) through a typed builder (referencing registered widget types with optional typed state, width share,
     and palette color, without manual widget IDs or raw JSON, validating non-null type, finite positive share, and valid
